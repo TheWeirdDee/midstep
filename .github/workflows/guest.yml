@@ -1,0 +1,31 @@
+# The scripts that run inside a machine, in the images they run in, on real Linux. A container is enough to test
+# scripts, and proves nothing about capture or forks.
+name: Guest scripts
+on:
+  push:
+    branches: [main]
+    paths: [shim/**, fixtures/**, runner-image/**, bench/src/**, contract/**, .github/workflows/guest.yml]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  guest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Driver image
+        run: node fixtures/test/container.ts "$(sed -n "s/^const DRIVER_IMAGE = '\(.*\)';/\1/p" bench/src/cli.ts)"
+      - name: Runner image
+        run: |
+          docker build -f runner-image/Dockerfile -t midstep-runner .
+          node fixtures/test/container.ts midstep-runner
