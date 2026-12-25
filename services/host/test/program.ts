@@ -25,6 +25,14 @@ docker('cp', `${container}:/app`, dir);
 docker('rm', container);
 
 let role: string | null = 'original';
+/** A worker always says what the machine is made of, and the SDK relies on it. */
+const machine = {
+  id: 'mch_00000000000000000001',
+  name: 'x',
+  shape: { cpus: 2, memory: 4 * 1024 ** 3, kind: 'KIND_OCI', devices: [] },
+  phase: 'PHASE_RUNNING',
+  wanted: 'PHASE_RUNNING',
+};
 const definition = loadSync('virtax/cluster/hosted.proto', { includeDirs: [join(dir, 'app', 'proto')], keepCase: true });
 const { virtax } = loadPackageDefinition(definition) as unknown as { virtax: { cluster: { Hosted: ServiceClientConstructor } } };
 const worker = new Server();
@@ -32,7 +40,7 @@ worker.addService(virtax.cluster.Hosted.service, {
   WhoIs: (call: { request: { address: string } }, answer: (error: object | null, machine?: object) => void) => {
     assert.equal(call.request.address, '127.0.0.1');
     if (role === null) answer({ code: status.NOT_FOUND, details: 'no machine on this worker has this address' });
-    else answer(null, { id: 'mch_00000000000000000001', name: 'x', labels: { 'midstep.ns': 'ns', 'midstep.role': role } });
+    else answer(null, { ...machine, labels: { 'midstep.ns': 'ns', 'midstep.role': role } });
   },
   Call: () => undefined,
 });
