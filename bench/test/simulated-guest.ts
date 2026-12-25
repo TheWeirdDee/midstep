@@ -1,0 +1,226 @@
+import { createHash, randomBytes } from 'node:crypto';
+import type { ExecResult, VirtaxPort } from '../../controller/src/virtax/port.ts';
+
+type Fields = Record<string, string>;
+interface Step {
+  readonly name: string;
+  readonly script: string;
+  readonly ordinal: number;
+  readonly nonce: string;
+  kind: 'pre' | 'failure';
+  barrier: string;
+  code: number | null;
+  question: { id: string; fields: Fields } | null;
+}
+interface Memory {
+  nonce: string;
+  keeper: string;
+  count: number;
+  postgres: string;
+  runs: number;
+  files: Record<string, string>;
+  steps: Step[];
+  log: string;
+}
+
+/** Ways in which a cluster could fail to do what Midstep rests on. The driver has to notice each of them. */
+export interface Faults {
+  memoryLost?: boolean;
+  postgresRestarted?: boolean;
+  forkHasNetwork?: boolean;
+  copyRunsStep?: boolean;
+  sharedDatabase?: boolean;
+  noGit?: boolean;
+}
+
+/**
+ * A pretend machine for testing the driver's judgement. It keeps just enough state to be copied by a capture, and
+ * follows the step shell's conversation. It is no evidence of anything about virtax. Only tests may use it.
+ */
+export function simulateGuests(port: VirtaxPort, faults: Faults = {}): VirtaxPort {
+  const machines = new Map<string, Memory>();
+  const points = new Map<string, Memory>();
+  const shared = { runs: 0 };
+  let ids = 0;
+
+  const ask = (step: Step, fields: Fields) => (step.question = { id: `${(ids += 1)}-1`, fields: { nonce: step.nonce, ...fields } });
+  const register = (step: Step) =>
+    ask(step, {
+      op: 'register',
+      kind: step.kind,
+      ordinal: String(step.ordinal),
+      script: createHash('sha256').update(step.script).digest('hex'),
+      shim: '1',
+    });
+  const run = (memory: Memory, step: Step) => {
+    step.code = step.script.includes('assert-order.sh') ? 1 : 0;
+    if (step.code === 1) memory.runs += 1;
+    if (step.code === 1 && faults.sharedDatabase === true) shared.runs += 1;
+    ask(step, { op: 'finish', ordinal: String(step.ordinal), exit: String(step.code), ms: '5' });
+  };
+  const end = (memory: Memory, step: Step) => {
+    step.question = null;
+    memory.files[`/run/midstep/driver/${step.name}.ms`] = '30\n';
+    memory.files[`/run/midstep/driver/${step.name}.code`] = `${step.code}\n`;
+  };
+  const answered = (memory: Memory, step: Step, line: string) => {
+    const [verdict = '', detail = ''] = line.split(' ');
+    const { op } = step.question!.fields;
+    if (verdict === 'hold' && faults.copyRunsStep !== true) {
+      step.question = null;
+      memory.log += `hold: ${detail}\n`;
+    } else if (op === 'finish') {
+      if (step.code === 0) end(memory, step);
+      else {
+        step.kind = 'failure';
+        register(step);
+      }
+    } else if (verdict === 'registered') {
+      step.barrier = detail;
+      ask(step, { op: 'arm', barrier: detail });
+    } else if (verdict === 'wait') {
+      if (op === 'register') register(step);
+      else ask(step, { op: 'poll', barrier: step.barrier });
+    } else if (step.kind === 'pre') run(memory, step);
+    else end(memory, step);
+  };
+
+  const result = (stdout = '', code = 0, stderr = ''): ExecResult => ({
+    code,
+    stdout: new TextEncoder().encode(stdout),
+    stderr: new TextEncoder().encode(stderr),
+    truncated: false,
+  });
+  const fixture = (): Memory => ({
+    nonce: '',
+    keeper: '',
+    count: 0,
+    postgres: '',
+    runs: 0,
+    files: {},
+    steps: [],
+    log: '',
+  });
+  const exec = async (machine: string, command: readonly string[]): Promise<ExecResult> => {
+    const memory = machines.get(machine)!;
+    const [program = '', ...args] = command;
+    const name = program.split('/').at(-1);
+    const shell = name === 'bash' ? (args[1] ?? '') : '';
+    const fork = (await port.machine(machine)).role === 'fork';
+    const orders = () => `postgres_started=${memory.postgres}\ncheck_runs=${memory.runs}\norder=1|sale|1999\norder=4|refund|-1250\n`;
+    if (name === 'uname') return result('6.12.0-test\n');
+    if (shell.includes('id -u')) return result('postgres\n');
+    if (shell.includes('setup.sh')) {
+      Object.assign(memory, { nonce: randomBytes(16).toString('hex'), keeper: '40:1234', postgres: '2026-12-25 10:00:00+00' });
+      return result();
+    }
+    if (shell.includes('network-step.sh')) return result('', fork && faults.forkHasNetwork !== true ? 1 : 0);
+    if (shell.includes('seq ')) {
+      const times = Number(/seq (\d+)/.exec(shell)![1]);
+      memory.runs += times;
+      if (faults.sharedDatabase === true) for (const other of machines.values()) if (other !== memory) other.runs += times;
+      return result();
+    }
+    if (name === 'nonce') {
+      memory.count += 3;
+      return result(`nonce=${memory.nonce}\ncount=${memory.count}\nkeeper=${memory.keeper}\n`);
+    }
+    if (name === 'orders' || (name === 'midstep-probe' && args[0] === 'orders')) return result(orders());
+    if (name === 'run-step') {
+      const step: Step = {
+        name: args[0]!,
+        script: memory.files[args[1]!]!,
+        ordinal: memory.steps.length + 1,
+        nonce: randomBytes(16).toString('hex'),
+        kind: 'pre',
+        barrier: '',
+        code: null,
+        question: null,
+      };
+      memory.steps.push(step);
+      register(step);
+      return result();
+    }
+    if (args[0] === '--take') {
+      const open = memory.steps.flatMap((step) => (step.question === null ? [] : [step.question]));
+      return result(
+        open
+          .map(
+            ({ id, fields }) =>
+              `id=${id}\n${Object.entries(fields)
+                .map(([k, v]) => `${k}=${v}\n`)
+                .join('')}\n`,
+          )
+          .join(''),
+      );
+    }
+    if (args[0] === '--give') {
+      const step = memory.steps.find((s) => s.question?.id === args[1]);
+      if (step !== undefined) answered(memory, step, args[2]!);
+      return result();
+    }
+    if (name === 'cat') return memory.files[args[0]!] === undefined ? result('', 1) : result(memory.files[args[0]!]);
+    if (name === 'tail') return result(memory.log);
+    if (name === 'reach.sh') {
+      const open = !fork || faults.forkHasNetwork === true;
+      const names = ['ipv4', 'ipv6', 'dns', 'metadata', ...args.map((arg) => arg.split('=')[0]!)];
+      const reached = open ? ['ipv4', 'dns'] : [];
+      return result(
+        [...names.map((n) => `${reached.includes(n) ? 'reached' : 'blocked'} ${n}`), `reached_count=${reached.length}`].join('\n'),
+      );
+    }
+    if (name === 'midstep-quarantine') {
+      for (const step of memory.steps) step.question = null;
+      return result();
+    }
+    if (name === 'midstep-replay') {
+      const patched = args.includes('--patch');
+      if (patched && faults.noGit === true) return result('', 3, 'midstep-replay: the change does not apply\n');
+      return result(
+        patched ? 'All orders are valid.\n' : '4|refund|-1250\n',
+        0,
+        `\nmidstep-replay-result exit=${patched ? 0 : 1} ms=20 timeout=0\n`,
+      );
+    }
+    return result();
+  };
+
+  return {
+    ...port,
+    async bootMachine(spec) {
+      const id = await port.bootMachine(spec);
+      machines.set(id, fixture());
+      return id;
+    },
+    async capture(spec) {
+      const id = await port.capture(spec);
+      points.set(id, structuredClone(machines.get(spec.machine)!));
+      return id;
+    },
+    async startFork(spec) {
+      const id = await port.startFork(spec);
+      const memory = structuredClone(points.get(spec.point)!);
+      if (faults.memoryLost === true) Object.assign(memory, { nonce: randomBytes(16).toString('hex'), keeper: '40:9999' });
+      if (faults.postgresRestarted === true) memory.postgres = '2026-12-25 11:00:00+00';
+      machines.set(id, memory);
+      return id;
+    },
+    exec,
+    async writeFile(machine, path, data) {
+      machines.get(machine)!.files[path] = String(data);
+    },
+    async openTerminal() {
+      let typed: (text: string) => void = () => undefined;
+      const input = new Promise<string>((resolve) => (typed = resolve));
+      return {
+        output: (async function* () {
+          yield new TextEncoder().encode((await input).includes('6 * 7') ? 'midstep-42\r\n' : '');
+        })(),
+        exit: new Promise<number>(() => undefined),
+        write: async (data) => typed(String(data)),
+        resize: async () => undefined,
+        close: async () => undefined,
+      };
+    },
+  };
+}

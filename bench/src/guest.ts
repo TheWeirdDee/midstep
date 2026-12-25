@@ -1,0 +1,130 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import type { ExecResult, VirtaxPort } from '../../controller/src/virtax/port.ts';
+import { CheckFailed } from './checks.ts';
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const decode = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
+export const STATE = '/run/midstep';
+
+export interface Facts {
+  readonly nonce: string;
+  readonly count: number;
+  /** Process id and start time. A process that was started again has another. */
+  readonly keeper: string;
+  readonly postgresStarted: string;
+  readonly checkRuns: number;
+  readonly orders: readonly string[];
+}
+
+/** One machine of the driver's, original or fork, reached only over the management channel. */
+export class DriverGuest {
+  readonly machine: string;
+  readonly #port: VirtaxPort;
+
+  constructor(port: VirtaxPort, machine: string) {
+    this.#port = port;
+    this.machine = machine;
+  }
+
+  async exec(command: readonly string[], options: { user?: string; timeoutMs?: number } = {}): Promise<ExecResult & { text: string }> {
+    const result = await this.#port.exec(this.machine, command, { user: 'root', timeoutMs: 30_000, ...options });
+    return { ...result, text: decode(result.stdout) + decode(result.stderr) };
+  }
+
+  async must(command: readonly string[], options: { user?: string; timeoutMs?: number } = {}): Promise<string> {
+    const result = await this.exec(command, options);
+    if (result.code !== 0) throw new CheckFailed(`${command[0]?.split('/').at(-1)} ended with ${result.code}`);
+    return decode(result.stdout);
+  }
+
+  /** Puts the step shell, the helpers and the fixtures into a machine whose image does not have them. */
+  async install(): Promise<string> {
+    const user = (
+      await this.must(['/bin/bash', '-c', 'for u in runner postgres; do id -u $u >/dev/null 2>&1 && echo $u && exit; done; exit 1'])
+    ).trim();
+    if (!/^[a-z]+$/.test(user)) throw new CheckFailed('the image has no user to run the step as');
+    const files: [string, string, number][] = [
+      ...list('shim/bin').map((name) => [`shim/bin/${name}`, `/opt/midstep/bin/${name}`, 0o755] as [string, string, number]),
+      ['fixtures/demo/nonce', '/opt/midstep/fixture/nonce', 0o755],
+      ['fixtures/demo/orders', '/opt/midstep/fixture/orders', 0o755],
+      ['fixtures/driver/run-step', '/opt/midstep/fixture/run-step', 0o755],
+      ...['demo', 'negative'].flatMap((dir) =>
+        list(`fixtures/${dir}`).map(
+          (name) => [`fixtures/${dir}/${name}`, `/work/fixtures/${dir}/${name}`, 0o755] as [string, string, number],
+        ),
+      ),
+    ];
+    await this.must([
+      '/bin/bash',
+      '-c',
+      `mkdir -p /opt/midstep/bin /opt/midstep/etc /opt/midstep/fixture /work/fixtures/demo /work/fixtures/negative && install -d -m 0700 -o ${user} ${STATE} && install -d -o ${user} ${STATE}/driver`,
+    ]);
+    for (const [from, to, mode] of files)
+      await this.#port.writeFile(this.machine, to, lf(readFileSync(ROOT + from, 'utf8')), { mode, user: 'root' });
+    await this.#port.writeFile(
+      this.machine,
+      '/opt/midstep/etc/shim.conf',
+      `broker=mail:\nstate=${STATE}\ncurl=/opt/midstep/bin/midstep-mail\npoll=0.1\npolls=900\nconfirm=60\nrun_as=${user}\n`,
+      { mode: 0o644, user: 'root' },
+    );
+    await this.must(['/bin/chown', '-R', user, '/work']);
+    return user;
+  }
+
+  /** The questions that step shells in this machine are waiting on. */
+  async questions(): Promise<{ id: string; fields: Map<string, string> }[]> {
+    const text = await this.must(['/opt/midstep/bin/midstep-mail', '--take']);
+    return text
+      .split('\n\n')
+      .map((block) => pairs(block))
+      .filter((fields) => /^\d+-\d+$/.test(fields.get('id') ?? ''))
+      .map((fields) => ({ id: fields.get('id')!, fields }));
+  }
+
+  async answer(id: string, line: string): Promise<void> {
+    // A question that timed out meanwhile is simply asked again.
+    await this.exec(['/opt/midstep/bin/midstep-mail', '--give', id, line]);
+  }
+
+  async facts(): Promise<Facts> {
+    const memory = pairs(await this.must(['/opt/midstep/fixture/nonce']));
+    const text = await this.must(['/opt/midstep/fixture/orders']);
+    const database = pairs(text);
+    return {
+      nonce: memory.get('nonce') ?? '',
+      count: Number(memory.get('count')),
+      keeper: memory.get('keeper') ?? '',
+      postgresStarted: database.get('postgres_started') ?? '',
+      checkRuns: Number(database.get('check_runs')),
+      orders: text.split('\n').flatMap((line) => (line.startsWith('order=') ? [line.slice(6)] : [])),
+    };
+  }
+
+  /** Every way out that worked. */
+  async reach(extra: readonly string[] = []): Promise<{ reached: string[]; tried: number }> {
+    const text = await this.must(['/work/fixtures/negative/reach.sh', ...extra], { timeoutMs: 90_000 });
+    const lines = text.split('\n');
+    const reached = lines.flatMap((line) => (line.startsWith('reached ') ? [line.slice(8)] : []));
+    const tried = reached.length + lines.filter((line) => line.startsWith('blocked ')).length;
+    if (!text.includes(`reached_count=${reached.length}`) || tried < 4) throw new CheckFailed('the reach test did not finish');
+    return { reached, tried };
+  }
+}
+
+const list = (dir: string): string[] =>
+  readdirSync(ROOT + dir, { withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => entry.name)
+    .sort();
+const lf = (text: string): string => text.replaceAll('\r\n', '\n');
+export const readRepoFile = (path: string): string => lf(readFileSync(ROOT + path, 'utf8'));
+
+function pairs(text: string): Map<string, string> {
+  return new Map(
+    text.split('\n').flatMap((line) => {
+      const at = line.indexOf('=');
+      return at > 0 ? [[line.slice(0, at), line.slice(at + 1)] as const] : [];
+    }),
+  );
+}

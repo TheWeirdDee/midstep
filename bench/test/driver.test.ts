@@ -1,0 +1,130 @@
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { connect } from 'virtax';
+import { control } from 'virtax/testing';
+import { expect, test } from 'vitest';
+import { evidenceReport } from '@midstep/contract';
+import { loadConfig } from '../../controller/src/config.ts';
+import { openDatabase } from '../../controller/src/db/open.ts';
+import { systemClock } from '../../controller/src/domain/core.ts';
+import { Runtime } from '../../controller/src/runtime.ts';
+import { sdkPort } from '../../controller/src/virtax/sdk.ts';
+import { drive } from '../src/driver.ts';
+import { build, markdown, write } from '../src/report.ts';
+import { simulateGuests, type Faults } from './simulated-guest.ts';
+
+/** The driver against a pretend cluster. What is tested is whether it can tell a good cluster from a bad one. */
+async function attempt(faults: Faults = {}, options: { captures?: number; pairs?: number } = {}) {
+  const cluster = await control();
+  const client = await connect({ endpoint: 'api.virtax.example', apiKey: 'test-only' });
+  const db = openDatabase(':memory:');
+  const config = loadConfig({
+    LIVE_INFRA_APPROVED: 'true',
+    LIVE_INFRA_TARGET: 'x',
+    VIRTAX_API: 'x',
+    VIRTAX_API_KEY: 'x',
+    MIDSTEP_NAMESPACE: 'midstep-driver',
+  });
+  const real = sdkPort(client, 'midstep-driver');
+  const runtime = new Runtime({ db, config, clock: systemClock, port: simulateGuests(real, faults), github: null });
+  const { checks } = await drive(runtime, {
+    image: 'registry.example/postgres:test',
+    replays: 3,
+    captures: 0,
+    pairs: 0,
+    commit: null,
+    log: () => undefined,
+    ...options,
+  });
+  const failed = checks.filter((c) => c.result === 'fail').map((c) => c.id);
+  const left = await real.inventory();
+  const enabled = runtime.capabilities
+    .features()
+    .filter((f) => f.enabled)
+    .map((f) => f.key);
+  await client.close();
+  await cluster.close();
+  return { checks, failed, left, enabled, db };
+}
+
+test('on a cluster that does what it says, every check passes and nothing is left', async () => {
+  const { checks, left, enabled, db } = await attempt({}, { captures: 2, pairs: 2 });
+  expect(checks.filter((c) => c.result !== 'pass')).toEqual([]);
+  expect(left).toEqual([]);
+  expect(enabled).toEqual(expect.arrayContaining(['inspect', 'replay', 'terminal']));
+
+  // And the report made of it is whole, and holds nothing that names the cluster's things.
+  const host = { virtaxBuild: '0.0.0-test', sdkVersion: 'x', architecture: 'x86-64', nodes: 1, virtualization: 'unknown' } as const;
+  const report = build(
+    { startedAt: '', finishedAt: '2026-12-25T00:00:00.000Z', gitSha: null, image: 'x', host, checks, run: null },
+    db,
+    new Date(),
+  );
+  expect(report.stats.find((s) => s.metric === 'step_wall_ms:disabled')).toMatchObject({ n: 2, failures: 0 });
+  expect(report.stats.find((s) => s.metric === 'replay_run_ms')).toMatchObject({ n: 4, median: 20, p95: null });
+  const dir = mkdtempSync(join(tmpdir(), 'midstep-report-'));
+  expect(write(dir, report, null)).toEqual(
+    expect.arrayContaining([
+      'summary.json',
+      'survival.json',
+      'fork-safety.json',
+      'replay.json',
+      'checkpoint-overhead.json',
+      'cleanup.json',
+      'README.md',
+    ]),
+  );
+  for (const file of readdirSync(dir)) {
+    const text = readFileSync(join(dir, file), 'utf8');
+    if (file.endsWith('.json')) evidenceReport.parse(JSON.parse(text));
+    expect(text).not.toMatch(/\b(mch|pnt|dsk|net|slot|ses)_[a-z0-9]{6}/);
+  }
+  rmSync(dir, { recursive: true });
+});
+
+test.each([
+  ['memory does not survive', { memoryLost: true }, ['survival.memory'], ['inspect', 'replay']],
+  ['Postgres is started again', { postgresRestarted: true }, ['survival.postgres'], ['inspect', 'replay']],
+  ['a fork can reach the internet', { forkHasNetwork: true }, ['fork.isolation', 'survival.network'], ['inspect', 'replay', 'terminal']],
+  ['a copied step shell runs the step', { copyRunsStep: true }, ['fork.role'], ['inspect', 'replay', 'terminal']],
+  ['machines share a database', { sharedDatabase: true }, ['fork.divergence'], ['inspect', 'replay']],
+] as [string, Faults, string[], string[]][])('when %s, the check fails and forks stay switched off', async (_, faults, expected, off) => {
+  const { failed, left, enabled, checks } = await attempt(faults);
+  expect(failed).toEqual(expect.arrayContaining(expected));
+  for (const feature of off) expect(enabled).not.toContain(feature);
+  expect(checks.find((c) => c.id === 'replay.same')!.result).toBe('fail');
+  expect(left).toEqual([]);
+});
+
+test('an image without git fails the patch check, and says why', async () => {
+  const { failed, checks } = await attempt({ noGit: true });
+  expect(failed).toEqual(['replay.patch']);
+  expect(checks.find((c) => c.id === 'replay.patch')!.detail).toMatch(/git/);
+});
+
+test('with nothing recorded the report says that nothing was measured', () => {
+  const report = build(null, null, new Date(0));
+  expect(report).toMatchObject({ mode: 'none', host: null, stats: [], checks: [] });
+  expect(markdown(report)).toMatch(/\*\*Not measured\.\*\*/);
+});
+
+test('without an approval no command contacts or makes anything, and each says what is missing', () => {
+  for (const command of ['capabilities', 'judge', 'test-live', 'judge-full', 'cleanup-plan', 'cleanup-owned']) {
+    const ran = spawnSync(process.execPath, ['bench/src/cli.ts', command], {
+      encoding: 'utf8',
+      // Credentials alone are not an approval.
+      env: {
+        PATH: process.env['PATH'],
+        SYSTEMROOT: process.env['SYSTEMROOT'],
+        VIRTAX_API: '10.0.0.1:7400',
+        VIRTAX_API_KEY: 'secret-value',
+      },
+    });
+    expect([command, ran.status]).toEqual([command, 3]);
+    expect(ran.stderr).toContain('LIVE_INFRA_APPROVED=true');
+    expect(ran.stdout + ran.stderr).not.toContain('secret-value');
+  }
+  expect(spawnSync(process.execPath, ['bench/src/cli.ts', 'nonsense'], { encoding: 'utf8' }).status).toBe(2);
+});

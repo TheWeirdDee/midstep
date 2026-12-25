@@ -1,0 +1,334 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { loadConfig, ConfigError, type Config } from '../../controller/src/config.ts';
+import { openDatabase, type Db } from '../../controller/src/db/open.ts';
+import { newId, systemClock } from '../../controller/src/domain/core.ts';
+import type { AttemptRow, JobRow, PointRow, StepRow } from '../../controller/src/domain/rows.ts';
+import { Evidence } from '../../controller/src/evidence/evidence.ts';
+import { Runtime, type Log } from '../../controller/src/runtime.ts';
+import type { OwnedThing, VirtaxPort } from '../../controller/src/virtax/port.ts';
+import { connectSdk } from '../../controller/src/virtax/sdk.ts';
+import { drive } from './driver.ts';
+import { build, load, write, type Recorded } from './report.ts';
+
+/** Official image, by digest, so that a judge's cluster needs nothing of ours in a registry. */
+const DRIVER_IMAGE = 'docker.io/library/postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57';
+const RECORDED = 'results/raw/driver.json';
+const DRIVER_DB = 'var/driver.db';
+const ORDER: Record<OwnedThing['kind'], number> = { machine: 0, point: 1, disk: 2, network: 3 };
+
+const USAGE = `usage: node bench/src/cli.ts COMMAND [options]
+
+  capabilities    what the approved cluster is, and what has been shown on it (reads only)
+  judge           driver mode: the whole mechanism on an approved cluster, without GitHub, then clean up
+                    --replays N (3)   --image REF
+  test-live       the same with 30 captures and 5 pairs for the timings
+                    --captures N   --pairs N   --replays N   --image REF
+  judge-full      GitHub mode: checks and replays the newest failed GitHub job of the controller running here
+                    --job ID   --replays N (1)
+  results         writes results/ again from the recorded run (no cluster needed)
+  cleanup-plan    lists what this installation has on the cluster (reads only)
+  cleanup-owned   deletes exactly that list
+                    --yes
+
+Exit codes: 0 all right, 1 a check failed, 2 wrong usage, 3 something is missing or not approved.`;
+
+class Missing extends Error {}
+const say = (line = '') => console.log(line);
+
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: {
+    replays: { type: 'string' },
+    captures: { type: 'string' },
+    pairs: { type: 'string' },
+    image: { type: 'string' },
+    job: { type: 'string' },
+    yes: { type: 'boolean', default: false },
+    help: { type: 'boolean', short: 'h', default: false },
+  },
+});
+const count = (name: 'replays' | 'captures' | 'pairs', fallback: number, max: number): number => {
+  const value = values[name] === undefined ? fallback : Number(values[name]);
+  if (!Number.isInteger(value) || value < 0 || value > max) throw new Missing(`--${name} must be a whole number up to ${max}`);
+  return value;
+};
+
+/** The driver works in a namespace and a database of its own, apart from a controller on the same cluster. */
+const forDriver = (config: Config): Config => ({
+  ...config,
+  database: DRIVER_DB,
+  infra: { ...config.infra, namespace: `${config.infra.namespace.slice(0, 24)}-driver` },
+});
+
+async function cluster(config: Config): Promise<VirtaxPort> {
+  const { infra } = config;
+  if (infra.state === 'locked') {
+    throw new Missing(
+      [
+        infra.message,
+        '',
+        'Needed, in the environment or in .env:',
+        '  LIVE_INFRA_APPROVED=true      the owner of the cluster agrees that machines are made on it',
+        '  LIVE_INFRA_TARGET=ADDRESS     the cluster that was agreed on, the same as VIRTAX_API',
+        '  VIRTAX_API=ADDRESS            its API, such as 10.0.0.5:7400',
+        '  VIRTAX_API_KEY=KEY            an operator key; it is not printed or stored',
+        '',
+        'Nothing was contacted and nothing was made.',
+      ].join('\n'),
+    );
+  }
+  return connectSdk(infra);
+}
+
+function database(path: string): Db {
+  mkdirSync(dirname(path), { recursive: true });
+  return openDatabase(path);
+}
+
+const git = (...args: string[]): string | null => {
+  try {
+    return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return null;
+  }
+};
+
+async function host(port: VirtaxPort): Promise<Recorded['host']> {
+  const info = await port.cluster();
+  const said = process.env['MIDSTEP_HOST_VIRTUALIZATION'];
+  return {
+    virtaxBuild: info.build,
+    sdkVersion: info.sdkVersion,
+    architecture: [...new Set(info.nodes.flatMap((node) => node.architecture ?? []))].join(', ') || 'unknown',
+    nodes: info.nodes.length,
+    virtualization: said === 'nested' || said === 'bare-metal' ? said : 'unknown',
+  };
+}
+
+async function capabilities(): Promise<number> {
+  const config = loadConfig(process.env);
+  const port = await cluster(config);
+  const db = database(config.database);
+  const runtime = new Runtime({ db, config, clock: systemClock, port, github: null });
+  await runtime.capabilities.refresh();
+  const { virtaxBuild, sdkVersion, nodes, architecture } = await host(port);
+  say(`virtax ${virtaxBuild}, SDK ${sdkVersion}, ${nodes} node(s), ${architecture}\n`);
+  const driver = database(DRIVER_DB);
+  const shown = new Runtime({ db: driver, config: forDriver(config), clock: systemClock, port, github: null });
+  await shown.capabilities.refresh();
+  for (const [who, list] of [
+    ['controller', runtime.capabilities.list()],
+    ['driver', shown.capabilities.list()],
+  ] as const) {
+    say(`${who}:`);
+    for (const c of list) say(`  ${c.key.padEnd(18)} ${c.status.padEnd(17)} ${c.checkedAt ?? ''}`);
+  }
+  await port.close();
+  return 0;
+}
+
+async function judge(defaults: { captures: number; pairs: number }): Promise<number> {
+  const config = forDriver(loadConfig(process.env));
+  const options = {
+    image: values.image ?? process.env['MIDSTEP_DRIVER_IMAGE'] ?? DRIVER_IMAGE,
+    replays: count('replays', 3, 20),
+    captures: count('captures', defaults.captures, 200),
+    pairs: count('pairs', defaults.pairs, 50),
+  };
+  const port = await cluster(config);
+  const found = await host(port);
+  const { limits } = config;
+  say(`DRIVER MODE: the real mechanism on a real cluster, without GitHub.
+  cluster      virtax ${found.virtaxBuild}, ${found.nodes} node(s), ${found.architecture}
+  image        ${options.image}
+  at most      ${limits.machines} machines, ${limits.cpus} vCPU, ${limits.memoryMiB} MiB, ${limits.points} points
+  namespace    ${config.infra.namespace} (everything made carries it, and all of it is removed at the end)
+`);
+  const before = await port.inventory();
+  if (before.length > 0)
+    throw new Missing(
+      `${before.length} things of an earlier driver run are still there. Look with cleanup-plan, remove with cleanup-owned.`,
+    );
+  // A fresh database for each run, so that timings of two hosts or two versions are never put together.
+  for (const suffix of ['', '-wal', '-shm']) rmSync(config.database + suffix, { force: true });
+  const db = database(config.database);
+
+  const log: Log = {
+    info: () => undefined,
+    warn: () => undefined,
+    error: (data, message) => say(`      ${message} ${JSON.stringify(data)}`),
+  };
+  const runtime = new Runtime({ db, config, clock: systemClock, port, github: null, log });
+  const startedAt = new Date().toISOString();
+  const commit = git('rev-parse', 'HEAD');
+  const dirty = (git('status', '--porcelain') ?? '') !== '';
+  const { checks, jobId } = await drive(runtime, { ...options, commit, log: say });
+
+  let run: Recorded['run'] = null;
+  if (jobId !== null) {
+    const { id } = (db.prepare(`SELECT id FROM users LIMIT 1`).get() as { id: string } | undefined) ?? { id: null };
+    if (id !== null) run = new Evidence(db, systemClock, 'results').publish(jobId, id);
+  }
+  const recorded: Recorded = {
+    startedAt,
+    finishedAt: new Date().toISOString(),
+    gitSha: commit === null ? null : dirty ? `${commit}-dirty` : commit,
+    image: options.image,
+    host: found,
+    checks,
+    run,
+  };
+  mkdirSync(dirname(RECORDED), { recursive: true });
+  writeFileSync(RECORDED, `${JSON.stringify(recorded, null, 2)}\n`);
+  const files = write('results', build(recorded, db, new Date()), run);
+  const bad = checks.filter((c) => c.result !== 'pass');
+  say(`\n${checks.length - bad.length} of ${checks.length} checks passed. Written: ${files.map((f) => join('results', f)).join(', ')}`);
+  db.close();
+  await port.close();
+  return bad.length === 0 ? 0 : 1;
+}
+
+/** Works next to a running controller. It asks for a replay the way the web app does and lets the controller run it. */
+async function judgeFull(): Promise<number> {
+  const config = loadConfig(process.env);
+  const port = await cluster(config);
+  const db = database(config.database);
+  const runtime = new Runtime({ db, config, clock: systemClock, port, github: null });
+  await runtime.capabilities.refresh();
+  const lead = db.prepare('SELECT expires_at FROM leader').get() as { expires_at: number } | undefined;
+  if (lead === undefined || lead.expires_at < Date.now())
+    throw new Missing('No controller is running on this database. Start one with: npm start');
+  const job = (
+    values.job === undefined
+      ? db.prepare(`SELECT * FROM jobs WHERE source = 'github' AND state = 'failed' ORDER BY finished_at DESC LIMIT 1`).get()
+      : db.prepare(`SELECT * FROM jobs WHERE source = 'github' AND id = ?`).get(values.job)
+  ) as JobRow | undefined;
+  if (job === undefined) {
+    throw new Missing(
+      'No failed GitHub job has been recorded. Run the "Midstep demo" workflow in the enrolled repository first (docs/github-app.md).',
+    );
+  }
+  say(`GITHUB MODE\n  job   ${job.name}, ${job.state}\n  run   ${job.run_url ?? 'unknown'}\n  at    ${job.head_sha ?? 'unknown'}\n`);
+  let bad = 0;
+  const check = (ok: boolean, title: string, detail: string) => {
+    if (!ok) bad += 1;
+    say(`${ok ? 'PASS' : 'FAIL'}  ${title}: ${detail}`);
+  };
+  const failed = db
+    .prepare(`SELECT * FROM steps WHERE job_id = ? AND coverage = 'observed' AND state = 'failed' ORDER BY ordinal DESC LIMIT 1`)
+    .get(job.id) as StepRow | undefined;
+  check(job.conclusion === 'failure', 'GitHub’s own conclusion', job.conclusion ?? 'none');
+  check(failed !== undefined, 'the failed step was seen by the step shell', failed?.name ?? 'no');
+  if (failed !== undefined) {
+    const points = db.prepare('SELECT * FROM points WHERE step_id = ?').all(failed.id) as PointRow[];
+    const ready = points.filter((p) => p.state === 'ready' && p.barrier_confirmed === 1).map((p) => p.role);
+    check(
+      ready.includes('pre') && ready.includes('failure'),
+      'both points are ready',
+      points.map((p) => `${p.role} ${p.state}`).join(', ') || 'none',
+    );
+    if (ready.includes('pre')) {
+      const actor = db.prepare('SELECT user_id AS id FROM repo_members WHERE repo_id = ? LIMIT 1').get(job.repo_id) as { id: string };
+      const replays = Math.max(1, count('replays', 1, 20));
+      const id = runtime.replays.request({
+        jobId: job.id,
+        stepId: failed.id,
+        count: replays,
+        patchId: null,
+        actor: actor.id,
+        key: newId('op'),
+      });
+      say(`      waiting for ${replays} replay(s)`);
+      const end = Date.now() + (3 + 3 * replays) * 60_000;
+      let attempts: AttemptRow[];
+      for (;;) {
+        attempts = db.prepare('SELECT * FROM replay_attempts WHERE batch_id = ?').all(id) as AttemptRow[];
+        if (attempts.every((a) => !['queued', 'launching', 'running'].includes(a.state)) || Date.now() > end) break;
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+      check(
+        attempts.every((a) => a.state === 'command_failed' && a.exit_code === failed.exit_code),
+        'the replays end as the step did',
+        attempts.map((a) => `${a.state} ${a.exit_code ?? a.error_code ?? ''}`.trim()).join(', '),
+      );
+    }
+  }
+  db.close();
+  await port.close();
+  return bad === 0 ? 0 : 1;
+}
+
+async function cleanup(remove: boolean): Promise<number> {
+  const config = loadConfig(process.env);
+  let left = 0;
+  // The controller's own things, and the driver's. Nothing outside these two namespaces is ever listed.
+  for (const scope of [config, forDriver(config)]) {
+    const port = await cluster(scope);
+    const things = (await port.inventory()).sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
+    say(`${scope.infra.namespace}: ${things.length === 0 ? 'nothing' : `${things.length} things, in the order they have to go`}`);
+    for (const thing of things) say(`  ${thing.kind.padEnd(8)} ${thing.id}  role=${thing.role ?? '?'} for=${thing.holder ?? '?'}`);
+    if (remove && things.length > 0) {
+      if (!values.yes) throw new Missing('This deletes everything listed above. Stop the controller first, then say so with --yes.');
+      for (const thing of things) {
+        for (let attempt = 1; ; attempt += 1) {
+          try {
+            await port.remove(thing.kind, thing.id, AbortSignal.timeout(60_000));
+            break;
+          } catch (error) {
+            // A disk stays held for a moment after its machine is gone.
+            if (attempt >= 5) {
+              say(
+                `  could not remove ${thing.kind} ${thing.id}: ${error instanceof Error && 'code' in error ? String(error.code) : 'error'}`,
+              );
+              break;
+            }
+            await new Promise((resolve) => setTimeout(resolve, attempt * 1000));
+          }
+        }
+      }
+      left += (await port.inventory()).length;
+      say(`${scope.infra.namespace}: ${left} left`);
+    }
+    await port.close();
+  }
+  return left === 0 ? 0 : 1;
+}
+
+function results(): number {
+  const recorded = load(RECORDED);
+  const db = recorded === null ? null : database(DRIVER_DB);
+  const files = write('results', build(recorded, db, new Date()), recorded?.run ?? null);
+  db?.close();
+  say(recorded === null ? 'No live run has been recorded, so the report says "not measured".' : `Written: ${files.join(', ')}`);
+  return 0;
+}
+
+const COMMANDS: Record<string, () => Promise<number> | number> = {
+  capabilities,
+  judge: () => judge({ captures: 0, pairs: 0 }),
+  'test-live': () => judge({ captures: 30, pairs: 5 }),
+  'judge-full': judgeFull,
+  results,
+  'cleanup-plan': () => cleanup(false),
+  'cleanup-owned': () => cleanup(true),
+};
+
+const command = COMMANDS[positionals[0] ?? ''];
+if (values.help || command === undefined || positionals.length !== 1) {
+  say(USAGE);
+  process.exit(values.help ? 0 : 2);
+}
+try {
+  process.exitCode = await command();
+} catch (error) {
+  const explained = error instanceof Missing || error instanceof ConfigError;
+  console.error(
+    explained
+      ? error.message
+      : `failed: ${error instanceof Error ? `${error.name} ${'code' in error ? String(error.code) : ''}` : 'unknown error'}`,
+  );
+  process.exitCode = explained ? 3 : 1;
+}
