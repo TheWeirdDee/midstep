@@ -4,7 +4,7 @@
 # it is captured. Leaves NAME.out, NAME.ms and, last, NAME.code in /run/midstep/driver.
 set -u
 out=/run/midstep/driver/$1
-rm -f "$out".*
+rm -f "$out".{out,ms,code,new}
 cd /work || exit 1
 export GITHUB_WORKSPACE=/work
 # shellcheck disable=SC2016
