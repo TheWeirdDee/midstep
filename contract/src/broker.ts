@@ -65,6 +65,74 @@ export const jobEventRequest = z.strictObject({
 });
 export type JobEventRequest = z.infer<typeof jobEventRequest>;
 
+/**
+ * Reads the flat fields a step shell sends. `who` comes from whoever knows which machine is asking, never from the
+ * fields. Null when they are not what a step shell sends.
+ */
+export function readQuestion(
+  fields: { get(name: string): string | null | undefined },
+  who: { machine: string; labelRole: string },
+): CheckpointRequest | null {
+  const parsed = checkpointRequest.safeParse(shape(fields, who));
+  return parsed.success ? parsed.data : null;
+}
+
+export function readJobEvent(
+  fields: { get(name: string): string | null | undefined },
+  who: { machine: string; labelRole: string },
+): JobEventRequest | null {
+  const parsed = jobEventRequest.safeParse({
+    ...who,
+    event: fields.get('event'),
+    ...optional(fields, { run: 'runId', attempt: 'runAttempt' }),
+  });
+  return parsed.success ? parsed.data : null;
+}
+
+/** The one line a step shell reads. */
+export const answerLine = (answer: CheckpointResponse): string =>
+  [answer.verdict, answer.barrier ?? answer.reason].filter((part) => part !== undefined).join(' ');
+
+type Fields = Parameters<typeof readQuestion>[0];
+const number = (fields: Fields, name: string): number | undefined => {
+  const value = fields.get(name);
+  return value != null && /^\d{1,15}$/.test(value) ? Number(value) : undefined;
+};
+const optional = (fields: Fields, names: Record<string, string>): Record<string, number> =>
+  Object.fromEntries(
+    Object.entries(names).flatMap(([name, field]) => {
+      const value = number(fields, name);
+      return value === undefined ? [] : [[field, value]];
+    }),
+  );
+
+function shape(fields: Fields, who: { machine: string; labelRole: string }): unknown {
+  const op = fields.get('op');
+  if (op === 'register') {
+    return {
+      op,
+      ...who,
+      kind: fields.get('kind'),
+      ordinal: number(fields, 'ordinal'),
+      nonce: fields.get('nonce'),
+      scriptSha256: fields.get('script'),
+      shimVersion: fields.get('shim'),
+      ...optional(fields, { run: 'runId', attempt: 'runAttempt', exit: 'exitCode' }),
+    };
+  }
+  if (op === 'finish') {
+    return {
+      op,
+      ...who,
+      ordinal: number(fields, 'ordinal'),
+      nonce: fields.get('nonce'),
+      exitCode: number(fields, 'exit'),
+      durationMs: number(fields, 'ms'),
+    };
+  }
+  return { op, ...who, barrier: fields.get('barrier'), nonce: fields.get('nonce') };
+}
+
 export const BROKER_HEADERS = {
   timestamp: 'x-midstep-timestamp',
   nonce: 'x-midstep-nonce',

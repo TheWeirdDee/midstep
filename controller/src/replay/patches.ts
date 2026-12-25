@@ -40,6 +40,12 @@ export class Patches {
       if (error.status === 413) throw new AppError(409, 'too_large', 'The change is too large to replay. Run the full workflow.');
       throw new AppError(503, 'github_unavailable', 'GitHub is not answering. Try again.', true);
     }
+    return this.record(user, job, { source: job.head_sha, target: targetSha, diff });
+  }
+
+  /** Checks a change and writes down the outcome. The same check applies wherever the change came from. */
+  record(user: Pick<User, 'id'>, job: JobRow, change: { source: string; target: string; diff: string }): string {
+    const { diff } = change;
     const { files, reasons } = checkPatch(diff);
     const accepted = reasons.length === 0;
     const id = newId('pat');
@@ -51,8 +57,8 @@ export class Patches {
       .run(
         id,
         job.id,
-        job.head_sha,
-        targetSha,
+        change.source,
+        change.target,
         accepted ? 'accepted' : 'rejected',
         // A refused change may hold a credential. Only the reasons are kept.
         accepted ? diff : null,

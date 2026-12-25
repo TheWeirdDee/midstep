@@ -116,6 +116,8 @@ export class Deliveries {
           outcome: 'denied',
           detail: refusal,
         });
+        // The runner itself refuses such a job before its first step. This does not depend on that.
+        if (payload.action !== 'queued' && this.#jobs.evict(repo, job.runner_name)) return `evicted:${refusal}`;
         return `ignored:${refusal}`;
       }
     }

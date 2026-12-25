@@ -2,7 +2,7 @@ import type { CaptureMode, JobState } from '@midstep/contract';
 import type { Config } from '../config.ts';
 import type { Db } from '../db/open.ts';
 import type { Capabilities } from '../domain/capabilities.ts';
-import { audit, measure, newId, sha256, transition, type Clock } from '../domain/core.ts';
+import { AppError, audit, measure, newId, sha256, transition, type Clock } from '../domain/core.ts';
 import type { Operations } from '../domain/operations.ts';
 import type { Resources } from '../domain/resources.ts';
 import type { BarrierRow, JobRow, RepoRow, StepRow } from '../domain/rows.ts';
@@ -10,7 +10,7 @@ import type { GitHubApi, RepoRef } from '../github/client.ts';
 import { GitHubError } from '../github/client.ts';
 import type { WorkflowJob } from '../github/webhook.ts';
 import type { Retention } from '../retention/retention.ts';
-import { providerCode, type VirtaxPort } from '../virtax/port.ts';
+import { providerCode, type BootSpec, type VirtaxPort } from '../virtax/port.ts';
 import type { Ledger } from './ledger.ts';
 
 export const RUNNER_LABEL = 'midstep';
@@ -140,6 +140,8 @@ export class Jobs {
       for (const step of db.prepare(`SELECT * FROM steps WHERE job_id = ? AND state IN ('blocked', 'running')`).all(id) as StepRow[]) {
         transition(db, 'step', step.id, state === 'canceled' ? 'canceled' : 'unknown', { finished_at: at });
       }
+      // A driver job has no completed event, so it has not been through `finishing`.
+      if (job.state === 'running' && ['passed', 'failed'].includes(state)) transition(db, 'job', id, 'finishing');
       transition(db, 'job', id, state, { finished_at: at, error_code: errorCode });
       if (state === 'failed') {
         const repo = db.prepare('SELECT retention_hours FROM repos WHERE id = ?').get(job.repo_id) as { retention_hours: number };
@@ -152,9 +154,61 @@ export class Jobs {
     }).immediate();
   }
 
+  /**
+   * GitHub gave one of our runners to a job we do not trust. The machine goes at once, whatever that job is doing, and
+   * the job it was made for waits for another. Says whether the runner was ours.
+   */
+  evict(repo: RepoRow, runnerName: string | null): boolean {
+    const { db } = this.#d;
+    const host = db.prepare('SELECT * FROM jobs WHERE runner_name = ? AND repo_id = ?').get(runnerName ?? '', repo.id) as
+      JobRow | undefined;
+    if (host === undefined || host.slot === null) return false;
+    db.transaction(() => {
+      this.#release(host);
+      if (host.state === 'provisioning') {
+        transition(db, 'job', host.id, 'queued', { slot: null, machine_id: null, runner_name: null, runner_id: null });
+      }
+    }).immediate();
+    return true;
+  }
+
   #release(job: JobRow): void {
     if (job.slot === null) return;
     this.#d.resources.releaseHolder(job.slot);
+    // A runner that never got a job stays on GitHub's list until it is taken off. One that did removes itself.
+    if (job.runner_id !== null && job.started_at === null && job.source === 'github' && this.#d.github !== null) {
+      void this.#d.github.removeRunner(refOf(this.#repo(job)), job.runner_id).catch(() => undefined);
+    }
+  }
+
+  /**
+   * A job with no GitHub behind it: the driver boots the machine and runs the steps in it itself. Everything after the
+   * boot, from the barrier to the clean-up, is what a GitHub job goes through.
+   */
+  async drive(repo: RepoRow, name: string, spec: OriginalSpec): Promise<JobRow> {
+    const { db, ledger, port, ops, config, clock } = this.#d;
+    const id = newId('job');
+    const slot = newId('slot');
+    db.transaction(() => {
+      const admission = ledger.reserve(slot, 'original', config.limits.jobTtlMs + BOOT_MS + 60_000);
+      if (!admission.admitted) throw new AppError(409, admission.code, 'There is no room for the driver’s machine.');
+      db.prepare(
+        `INSERT INTO jobs (id, repo_id, source, name, state, slot, requested_mode, effective_mode, queued_at)
+         VALUES (?, ?, 'driver', ?, 'provisioning', ?, ?, ?, ?)`,
+      ).run(id, repo.id, name, slot, repo.capture_mode, repo.capture_mode, clock.now());
+    }).immediate();
+    const began = clock.monotonic();
+    try {
+      const signal = AbortSignal.timeout(BOOT_MS);
+      const machine = await bootOriginal({ ops, port, config }, slot, spec, signal);
+      await port.untilRunning(machine, signal);
+      measure(db, clock, { metric: 'driver_cold_start_ms', subject: slot, value: Math.round(clock.monotonic() - began) });
+      transition(db, 'job', id, 'running', { machine_id: machine, started_at: clock.now() });
+      return this.get(id);
+    } catch (error) {
+      this.finish(id, 'infra_error', providerCode(error), clock.now());
+      throw error;
+    }
   }
 
   startQueued(): void {
@@ -185,25 +239,16 @@ export class Jobs {
     const { db, ops, port, config, clock } = this.#d;
     const began = clock.monotonic();
     const signal = AbortSignal.timeout(BOOT_MS);
-    const made = (key: string, kind: 'network' | 'disk' | 'machine') =>
-      ({ key, kind, role: 'original', holder: slot, name: `midstep-${slot}-${key}` }) as const;
     try {
-      const template = await ops.create(
-        { key: 'disk', kind: 'disk', role: 'template', holder: `img_${sha256(image).slice(0, 24)}`, name: 'midstep-runner-image' },
-        (tag) => port.importImage({ ...tag, reference: image }, signal),
-      );
-      const network = await ops.create(made('network', 'network'), (tag) => port.createNetwork(tag));
-      const disk = await ops.create(made('disk', 'disk'), (tag) => port.copyDisk({ ...tag, disk: template }, signal));
-      const machine = await ops.create(made('machine', 'machine'), (tag) =>
-        port.bootMachine({ ...tag, disk, network, ...config.limits.guest, egress: 'all' }),
-      );
+      const machine = await bootOriginal({ ops, port, config }, slot, { image }, signal);
       db.prepare('UPDATE jobs SET machine_id = ? WHERE slot = ?').run(machine, slot);
       await port.untilRunning(machine, signal);
       const { runner_name } = db.prepare('SELECT runner_name FROM jobs WHERE slot = ?').get(slot) as { runner_name: string };
       const jit = await github.jitConfig(refOf(repo), { name: runner_name, labels: ['self-hosted', RUNNER_LABEL] });
       db.prepare('UPDATE jobs SET runner_id = ? WHERE slot = ?').run(jit.runnerId, slot);
-      // The image's entrypoint waits for this file, reads it once and deletes it before the runner starts.
-      await port.writeFile(machine, JIT_PATH, jit.encoded, { mode: 0o600, user: 'runner' });
+      // The image's entrypoint waits for this file, reads it once and deletes it before the runner starts. The newline
+      // tells it that the file is complete.
+      await port.writeFile(machine, JIT_PATH, `${jit.encoded}\n`, { mode: 0o600, user: 'runner' });
       measure(db, clock, { metric: 'runner_cold_start_ms', subject: slot, value: Math.round(clock.monotonic() - began) });
     } catch (error) {
       const code = error instanceof GitHubError ? 'github_error' : providerCode(error);
@@ -339,6 +384,29 @@ export class Jobs {
       );
     }
   }
+}
+
+export type OriginalSpec = { readonly image: string } & Pick<BootSpec, 'command' | 'args' | 'env'>;
+
+/** Boots one original machine from an image. Everything it needs is made under `slot` and goes when `slot` is released. */
+export async function bootOriginal(
+  { ops, port, config }: Pick<Deps, 'ops' | 'port' | 'config'>,
+  slot: string,
+  spec: OriginalSpec,
+  signal: AbortSignal,
+): Promise<string> {
+  const { image, ...rest } = spec;
+  const made = (key: string, kind: 'network' | 'disk' | 'machine') =>
+    ({ key, kind, role: 'original', holder: slot, name: `midstep-${slot}-${key}` }) as const;
+  const template = await ops.create(
+    { key: 'disk', kind: 'disk', role: 'template', holder: `img_${sha256(image).slice(0, 24)}`, name: 'midstep-image' },
+    (tag) => port.importImage({ ...tag, reference: image }, signal),
+  );
+  const network = await ops.create(made('network', 'network'), (tag) => port.createNetwork(tag));
+  const disk = await ops.create(made('disk', 'disk'), (tag) => port.copyDisk({ ...tag, disk: template }, signal));
+  return ops.create(made('machine', 'machine'), (tag) =>
+    port.bootMachine({ ...tag, ...rest, disk, network, ...config.limits.guest, egress: 'all' }),
+  );
 }
 
 export function refOf(repo: RepoRow): RepoRef {

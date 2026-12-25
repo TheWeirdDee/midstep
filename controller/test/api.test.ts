@@ -282,6 +282,26 @@ describe('webhooks', () => {
     ]);
   });
 
+  test('an outside job that takes our runner loses the machine, and the trusted job gets another', async () => {
+    h = await Harness.start();
+    await h.enroll();
+    await h.webhook('workflow_job', queued());
+    await h.rounds(2);
+    const { runner_name, machine_id } = h.job();
+    h.github.run_ = { ...h.github.run_, event: 'pull_request', headRepositoryId: 666 };
+    await h.webhook('workflow_job', { action: 'in_progress', workflow_job: h.workflowJob({ id: 77, runner_name, runner_id: 500 }) });
+    await h.rounds(1);
+    expect(h.db.prepare('SELECT outcome FROM webhook_deliveries ORDER BY rowid DESC').get()).toEqual({
+      outcome: 'evicted:outside_repository',
+    });
+    h.clock.advance(5000);
+    await h.rounds(4);
+    expect((await h.port.inventory()).map((thing) => thing.id)).not.toContain(machine_id);
+    expect(h.job()).toMatchObject({ github_job_id: 9001, state: 'provisioning' });
+    expect(h.job().machine_id).not.toBe(machine_id);
+    expect(h.github.runners).toHaveLength(2);
+  });
+
   test('wait and are tried again while GitHub is down', async () => {
     h = await Harness.start();
     await h.enroll();

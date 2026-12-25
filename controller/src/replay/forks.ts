@@ -31,7 +31,8 @@ export class Forks {
     this.#resources = resources;
   }
 
-  async open(holder: string, point: PointRow, signal: AbortSignal): Promise<Fork> {
+  /** `beforeQuarantine` is for the live test that watches the copied step shell being held. Isolation is checked first. */
+  async open(holder: string, point: PointRow, signal: AbortSignal, beforeQuarantine?: (machine: string) => Promise<void>): Promise<Fork> {
     if (point.provider_id === null) throw new ProviderError('missing', 'no-point', 'the point has no provider id');
     const source = await this.#port.point(point.provider_id);
     const made = (key: string, kind: 'network' | 'disk' | 'machine') =>
@@ -49,6 +50,7 @@ export class Forks {
     );
     assertIsolated(await this.#port.machine(machine), { source, network, disks });
     await this.#port.untilRunning(machine, signal);
+    await beforeQuarantine?.(machine);
     const quarantined = await this.#port.exec(machine, [GUEST.quarantine], { timeoutMs: 15_000, user: 'root' });
     if (quarantined.code !== 0) throw new ProviderError('conflict', 'quarantine-failed', 'the copied runner could not be stopped');
     return { machine };

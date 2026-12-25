@@ -24,7 +24,16 @@ export class Evidence {
     const rows = this.#db.prepare('SELECT document_json FROM published_runs ORDER BY published_at DESC LIMIT 100').all() as {
       document_json: string;
     }[];
-    return { report: this.report(), runs: rows.map((row) => publicRun.parse(JSON.parse(row.document_json))) };
+    return { report: this.report(), runs: [...rows.map((row) => publicRun.parse(JSON.parse(row.document_json))), ...this.#driverRun()] };
+  }
+
+  /** The run that `make judge` recorded, which has a database of its own. */
+  #driverRun(): PublicRun[] {
+    try {
+      return [publicRun.parse(JSON.parse(readFileSync(join(this.#resultsDir, 'driver-run.json'), 'utf8')))];
+    } catch {
+      return [];
+    }
   }
 
   /** A missing report says so. A report that does not fit the schema is not shown at all, not patched up. */

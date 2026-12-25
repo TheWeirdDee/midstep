@@ -2,11 +2,12 @@ import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { isIPv4 } from 'node:net';
 import {
+  answerLine,
   BROKER_HEADERS,
   brokerSigningInput,
-  checkpointRequest,
   checkpointResponse,
-  jobEventRequest,
+  readJobEvent,
+  readQuestion,
   type CheckpointResponse,
 } from '@midstep/contract';
 
@@ -44,7 +45,7 @@ export function createBroker(options: BrokerOptions): Server {
       response.writeHead(status, { 'content-type': 'text/plain', connection: 'close' }).end(`${line}\n`);
     };
     handle(request, options, log).then(
-      (reply) => answer(200, [reply.verdict, reply.barrier ?? reply.reason].filter((part) => part !== undefined).join(' ')),
+      (reply) => answer(200, answerLine(reply)),
       (error: unknown) => {
         const status = error instanceof Refusal ? error.status : 502;
         log(`refused status=${status} reason=${error instanceof Refusal ? error.reason : 'controller_unreachable'}`);
@@ -86,37 +87,9 @@ async function handle(request: IncomingMessage, options: BrokerOptions, log: (li
   }
 
   const who = { machine: caller.id, labelRole: role };
-  const number = (name: string) => {
-    const value = form.get(name);
-    return value !== null && /^\d{1,15}$/.test(value) ? Number(value) : undefined;
-  };
-  const optional = (name: string, field: string) => {
-    const value = number(name);
-    return value === undefined ? {} : { [field]: value };
-  };
-  const run = { ...optional('run', 'runId'), ...optional('attempt', 'runAttempt') };
-  const op = form.get('op');
-  const candidate =
-    path === '/internal/job-event'
-      ? { ...who, event: form.get('event'), ...run }
-      : op === 'register'
-        ? {
-            op,
-            ...who,
-            kind: form.get('kind'),
-            ordinal: number('ordinal'),
-            nonce: form.get('nonce'),
-            scriptSha256: form.get('script'),
-            shimVersion: form.get('shim'),
-            ...run,
-            ...optional('exit', 'exitCode'),
-          }
-        : op === 'finish'
-          ? { op, ...who, ordinal: number('ordinal'), nonce: form.get('nonce'), exitCode: number('exit'), durationMs: number('ms') }
-          : { op, ...who, barrier: form.get('barrier'), nonce: form.get('nonce') };
-  const checked = (path === '/internal/job-event' ? jobEventRequest : checkpointRequest).safeParse(candidate);
-  if (!checked.success) throw new Refusal(400, 'fields');
-  return forward(path, JSON.stringify(checked.data), options);
+  const question = path === '/internal/job-event' ? readJobEvent(form, who) : readQuestion(form, who);
+  if (question === null) throw new Refusal(400, 'fields');
+  return forward(path, JSON.stringify(question), options);
 }
 
 async function forward(path: string, payload: string, options: BrokerOptions): Promise<CheckpointResponse> {
