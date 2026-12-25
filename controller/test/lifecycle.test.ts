@@ -1,0 +1,574 @@
+import { afterEach, describe, expect, test } from 'vitest';
+import type { BatchView, JobDetail, SessionView } from '@midstep/contract';
+import { ProviderError, type VirtaxPort } from '../src/virtax/port.ts';
+import { Harness, OWNER } from './harness.ts';
+
+/**
+ * The controller as a whole: signed events in, the real SDK client out to upstream's own fake cluster. This shows that
+ * the logic holds together. It says nothing about real machines, memory or packets.
+ */
+let h: Harness;
+afterEach(() => h.stop());
+
+const machines = async () => (await h.port.inventory()).filter((thing) => thing.kind === 'machine');
+const owned = async () =>
+  (await h.port.inventory()).filter((thing) => thing.role !== 'template').map((thing) => `${thing.kind}:${thing.role}`);
+
+describe('a job from demand to evidence', () => {
+  test('a failing step ends with two confirmed points, and nothing else is left', async () => {
+    h = await Harness.start();
+    const { machine } = await h.running();
+    expect(await h.step(machine, 1, 0)).toEqual(['release', 'ok']);
+    expect(await h.step(machine, 2, 1)).toEqual(['release', 'ok', 'release']);
+    expect((await h.completed('failure')).statusCode).toBe(202);
+    await h.rounds();
+    expect(h.job()).toMatchObject({ state: 'failed', conclusion: 'failure' });
+    const points = h.points();
+    // The first step passed, so rolling mode gave its point up. The failed step keeps both of its own.
+    expect(points.map((p) => [p.role, p.state, p.reason])).toEqual([
+      ['pre', 'deleted', 'rolled_forward'],
+      ['pre', 'ready', null],
+      ['failure', 'ready', null],
+    ]);
+    expect(points.slice(1).every((p) => p.barrier_confirmed === 1 && p.expires_at !== null)).toBe(true);
+    expect(await owned()).toEqual(['point:original', 'point:original']);
+    expect(h.runtime.ledger.used().machines).toBe(0);
+  });
+
+  test('a passing job leaves nothing behind', async () => {
+    h = await Harness.start();
+    const { machine } = await h.running();
+    await h.step(machine, 1, 0);
+    await h.completed('success');
+    await h.rounds();
+    expect(h.job().state).toBe('passed');
+    expect(await owned()).toEqual([]);
+  });
+
+  test('the registration goes to the machine once, by file, and is never stored', async () => {
+    h = await Harness.start();
+    await h.running();
+    const jit = 'dGVzdC1vbmx5LWppdA==';
+    const dump = JSON.stringify(
+      (h.db.prepare(`SELECT name FROM sqlite_master WHERE type = 'table'`).all() as { name: string }[]).map((t) =>
+        h.db.prepare(`SELECT * FROM "${t.name}"`).all(),
+      ),
+    );
+    expect(dump).not.toContain(jit);
+    expect(h.github.runners).toHaveLength(1);
+  });
+
+  test('steps GitHub ran that were not instrumented are listed as not covered', async () => {
+    h = await Harness.start();
+    const { machine, job } = await h.running();
+    await h.step(machine, 1, 0);
+    const at = (offset: number) => new Date(h.clock.now() + offset).toISOString();
+    await h.completed('success', [
+      { number: 1, name: 'Set up job', status: 'completed', conclusion: 'success', started_at: at(-90_000), completed_at: at(-80_000) },
+      { number: 2, name: 'Run tests', status: 'completed', conclusion: 'success', started_at: at(-5000), completed_at: at(1000) },
+    ]);
+    await h.rounds();
+    const { steps } = (await h.get(`/api/jobs/${job.id}`)).json<JobDetail>();
+    expect(steps.map((s) => [s.name, s.coverage, s.unsupportedReason])).toEqual([
+      ['Set up job', 'unsupported', 'not_instrumented'],
+      ['Run tests', 'observed', null],
+    ]);
+  });
+
+  test('when GitHub gives the runner to another job, the work follows the runner', async () => {
+    h = await Harness.start();
+    await h.enroll();
+    await h.webhook('workflow_job', { action: 'queued', workflow_job: h.workflowJob({ id: 1 }) });
+    await h.rounds(2);
+    const { runner_name, machine_id } = h.job();
+    await h.webhook('workflow_job', { action: 'in_progress', workflow_job: h.workflowJob({ id: 2, runner_name, runner_id: 500 }) });
+    await h.rounds(1);
+    const rows = h.db.prepare('SELECT github_job_id, state, machine_id FROM jobs ORDER BY github_job_id').all();
+    expect(rows).toEqual([
+      { github_job_id: 1, state: 'queued', machine_id: null },
+      { github_job_id: 2, state: 'running', machine_id },
+    ]);
+  });
+});
+
+describe('capture modes', () => {
+  test('failure-only takes no before-point, so there is nothing to replay', async () => {
+    h = await Harness.start();
+    const { job, failed } = await h.failedJob({ captureMode: 'failure-only' });
+    expect(h.points().map((p) => p.role)).toEqual(['failure']);
+    const refused = await h.write('POST', `/api/jobs/${job.id}/steps/${failed.id}/replays`, { count: 1 });
+    expect([refused.statusCode, refused.json()]).toMatchObject([409, { error: { code: 'no_before_point' } }]);
+  });
+
+  test('disabled takes none', async () => {
+    h = await Harness.start();
+    await h.failedJob({ captureMode: 'disabled' });
+    expect(h.points()).toEqual([]);
+    expect(h.steps().map((s) => s.state)).toEqual(['passed', 'failed']);
+  });
+
+  test('full history keeps every point of a failed job until it expires', async () => {
+    h = await Harness.start();
+    await h.failedJob({ captureMode: 'full-history', retentionHours: 2 });
+    expect(h.points().map((p) => p.state)).toEqual(['ready', 'ready', 'ready']);
+    h.clock.advance(2 * 3_600_000 + 1000);
+    await h.rounds();
+    expect(h.points().map((p) => [p.state, p.reason])).toEqual(Array(3).fill(['deleted', 'expired']));
+    expect(await owned()).toEqual([]);
+  });
+
+  test('a before-point never takes the last place, which is kept for the failure', async () => {
+    h = await Harness.start({ env: { MIDSTEP_MAX_POINTS: '2' } });
+    const { machine } = await h.running({ captureMode: 'full-history' });
+    expect(await h.step(machine, 1, 0)).toEqual(['release', 'ok']);
+    // No room left for another before-point, but the older one is given up and the failure gets its point.
+    expect((await h.step(machine, 2, 1))[0]).toBe('uncaptured');
+    expect(
+      h
+        .points()
+        .filter((p) => p.role === 'failure')
+        .map((p) => p.state),
+    ).toEqual(['ready']);
+    expect(h.runtime.ledger.livePoints()).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('the barrier', () => {
+  const nonce = 'nonce-0000000000000001';
+  const register = (machine: string, extra = {}) =>
+    h.ask({ op: 'register', machine, kind: 'pre', ordinal: 1, nonce, scriptSha256: 'b'.repeat(64), shimVersion: '1', ...extra });
+
+  test('is not released when the capture is accepted, only when the point is ready', async () => {
+    let ready: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (ready = resolve));
+    h = await Harness.start({
+      wrapPort: (port) => ({ ...port, untilPointReady: async (id, signal) => (await gate, port.untilPointReady(id, signal)) }),
+    });
+    const { machine } = await h.running();
+    const { barrier } = await register(machine);
+    await h.ask({ op: 'arm', machine, barrier, nonce });
+    await h.runtime.tick();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(h.points()[0]!.state).toBe('capturing');
+    expect((await h.ask({ op: 'poll', machine, barrier, nonce })).verdict).toBe('wait');
+    expect(h.steps()[0]!.state).toBe('blocked');
+    ready();
+    await h.runtime.idle();
+    expect(h.points()[0]).toMatchObject({ state: 'ready', barrier_confirmed: 0 });
+    expect((await h.ask({ op: 'poll', machine, barrier, nonce })).verdict).toBe('release');
+    expect(h.points()[0]!.barrier_confirmed).toBe(1);
+  });
+
+  test('holds a fork that repeats the original’s own question', async () => {
+    h = await Harness.start();
+    const { job, failed } = await h.failedJob();
+    await h.write('POST', `/api/jobs/${job.id}/steps/${failed.id}/inspect`);
+    await h.runtime.tick();
+    await h.runtime.idle();
+    const fork = (await machines())[0]!;
+    expect(fork.role).toBe('fork');
+    const row = h.db.prepare(`SELECT * FROM barriers WHERE kind = 'pre' ORDER BY rowid DESC`).get() as { id: string; nonce: string };
+    for (const labelRole of ['fork', 'original', undefined]) {
+      for (const op of ['arm', 'poll', 'abandon']) {
+        const answer = await h.ask({ op, machine: fork.id, labelRole, barrier: row.id, nonce: row.nonce });
+        expect(answer).toEqual({ verdict: 'hold', reason: 'not_original' });
+      }
+      expect((await register(fork.id, { labelRole })).verdict).toBe('hold');
+    }
+  });
+
+  test('holds unknown machines, wrong nonces, other runs and machines whose job is over', async () => {
+    h = await Harness.start();
+    const { machine } = await h.running();
+    expect(await register('mch_unknown')).toEqual({ verdict: 'hold', reason: 'unknown_machine' });
+    expect(await register(machine, { runId: 1 })).toEqual({ verdict: 'hold', reason: 'run_mismatch' });
+    const { barrier } = await register(machine);
+    expect((await h.ask({ op: 'arm', machine, barrier, nonce: 'nonce-9999999999999999' })).verdict).toBe('hold');
+    await h.completed('cancelled');
+    await h.runtime.tick();
+    expect((await h.ask({ op: 'poll', machine, barrier, nonce })).verdict).toBe('hold');
+  });
+
+  test('makes a runner wait while GitHub has not said which job it took', async () => {
+    h = await Harness.start();
+    await h.enroll();
+    await h.webhook('workflow_job', { action: 'queued', workflow_job: h.workflowJob() });
+    await h.rounds(2);
+    expect(await register(h.job().machine_id!)).toEqual({ verdict: 'wait', reason: 'assignment_unconfirmed' });
+  });
+
+  test('a capture that fails or takes too long lets the original go on, and says why', async () => {
+    h = await Harness.start({
+      wrapPort: (port) => ({ ...port, untilPointReady: () => Promise.reject(new ProviderError('point_failed', 'point-failed', 'x')) }),
+    });
+    const { machine } = await h.running();
+    expect(await h.step(machine, 1, 0)).toEqual(['uncaptured', 'ok']);
+    await h.rounds(2);
+    expect(h.points()[0]).toMatchObject({ state: 'failed', reason: 'provider_point_failed' });
+    expect(h.steps()[0]!.state).toBe('passed');
+    expect((await owned()).filter((thing) => thing.startsWith('point'))).toEqual([]);
+  });
+
+  test('a point whose step shell never came back is not offered', async () => {
+    h = await Harness.start();
+    const { machine } = await h.running();
+    const { barrier } = await register(machine);
+    await h.ask({ op: 'arm', machine, barrier, nonce });
+    await h.rounds(1);
+    // The shell gives up instead of asking again, so nothing proves that it was still waiting at the capture.
+    await h.ask({ op: 'abandon', machine, barrier, nonce });
+    await h.rounds();
+    expect(h.points()[0]).toMatchObject({ state: 'deleted', reason: 'barrier_not_confirmed' });
+  });
+
+  test('asking twice changes nothing', async () => {
+    h = await Harness.start();
+    const { machine } = await h.running();
+    const first = await register(machine);
+    expect(await register(machine)).toEqual(first);
+    await h.ask({ op: 'arm', machine, barrier: first.barrier, nonce });
+    await h.ask({ op: 'arm', machine, barrier: first.barrier, nonce });
+    await h.rounds(1);
+    expect(h.points()).toHaveLength(1);
+    expect((await register(machine, { nonce: 'nonce-other-0000000001' })).verdict).toBe('uncaptured');
+  });
+});
+
+describe('replays', () => {
+  test('each attempt has a fork of its own, and the count says what happened to all of them', async () => {
+    h = await Harness.start();
+    const { job, failed } = await h.failedJob();
+    h.replayResults.push({ exit: 1 }, { exit: 0 }, { exit: 143, timeout: true }, { exit: 1 });
+    const forks = new Set<string>();
+    h.onExec = (exec) => {
+      if (exec.command[0]!.endsWith('replay')) forks.add(exec.machine);
+      return undefined;
+    };
+    const asked = await h.write('POST', `/api/jobs/${job.id}/steps/${failed.id}/replays`, { count: 4 });
+    expect(asked.statusCode).toBe(202);
+    await h.rounds(8);
+    const batch = (await h.get(`/api/replays/${asked.json<BatchView>().id}`)).json<BatchView>();
+    expect(batch.state).toBe('completed');
+    expect(batch.counts).toEqual({
+      requested: 4,
+      launched: 4,
+      completed: 3,
+      passed: 1,
+      commandFailed: 2,
+      timedOut: 1,
+      infraFailed: 0,
+      canceled: 0,
+      pending: 0,
+    });
+    expect(batch.summary).toBe('Mixed outcomes: 2 of 3 completed replays failed. 4 requested: 1 timed out.');
+    expect(forks.size).toBe(4);
+    expect(
+      h
+        .commands()
+        .filter((c) => /quarantine|replay/.test(c))
+        .slice(0, 2),
+    ).toEqual(['midstep-quarantine', expect.stringMatching(/midstep-(quarantine|replay)/)]);
+    expect(await owned()).toEqual(['point:original', 'point:original']);
+    expect(h.runtime.ledger.used().machines).toBe(0);
+  });
+
+  test('the cap on machines is never passed', async () => {
+    h = await Harness.start({ env: { MIDSTEP_MAX_MACHINES: '2' } });
+    const { job, failed } = await h.failedJob();
+    let most = 0;
+    h.onExec = () => void (most = Math.max(most, h.runtime.ledger.used().machines));
+    await h.write('POST', `/api/jobs/${job.id}/steps/${failed.id}/replays`, { count: 5 });
+    await h.rounds(8);
+    expect(most).toBe(2);
+    expect(h.count(`SELECT COUNT(*) AS n FROM replay_attempts WHERE state = 'command_failed'`)).toBe(5);
+  });
+
+  test('a repeated request is the same batch, and a reused key for something else is refused', async () => {
+    h = await Harness.start();
+    const { job, failed } = await h.failedJob();
+    const url = `/api/jobs/${job.id}/steps/${failed.id}/replays`;
+    const key = { 'idempotency-key': 'same-key-0001' };
+    const first = (await h.write('POST', url, { count: 1 }, key)).json<BatchView>().id;
+    expect((await h.write('POST', url, { count: 1 }, key)).json<BatchView>().id).toBe(first);
+    expect((await h.write('POST', url, { count: 2 }, key)).json()).toMatchObject({ error: { code: 'idempotency_mismatch' } });
+  });
+
+  test('cancel stops what is waiting and what is running, and cleans up', async () => {
+    h = await Harness.start();
+    const { job, failed } = await h.failedJob();
+    const id = (await h.write('POST', `/api/jobs/${job.id}/steps/${failed.id}/replays`, { count: 5 })).json<BatchView>().id;
+    await h.runtime.tick();
+    const canceled = (await h.write('POST', `/api/replays/${id}/cancel`)).json<BatchView>();
+    expect([canceled.state, canceled.counts.canceled]).toEqual(['canceled', 5]);
+    await h.rounds();
+    expect(await machines()).toEqual([]);
+    expect(h.runtime.ledger.used().machines).toBe(0);
+  });
+
+  test('a fork that is not what was asked for is torn down before anything runs in it', async () => {
+    h = await Harness.start({
+      wrapPort: (port) => ({
+        ...port,
+        machine: async (id) => {
+          const facts = await port.machine(id);
+          return { ...facts, nets: facts.nets.map((net) => ({ ...net, egress: 'all' as const })) };
+        },
+      }),
+    });
+    const { job, failed } = await h.failedJob();
+    h.execs.length = 0;
+    await h.write('POST', `/api/jobs/${job.id}/steps/${failed.id}/replays`, { count: 1 });
+    await h.rounds();
+    expect(h.commands()).toEqual([]);
+    expect(h.db.prepare('SELECT state, error_code FROM replay_attempts').all()).toEqual([
+      { state: 'infra_failed', error_code: 'provider_conflict' },
+    ]);
+    expect(await machines()).toEqual([]);
+  });
+
+  test('a copied runner that cannot be stopped means no replay', async () => {
+    h = await Harness.start();
+    const { job, failed } = await h.failedJob();
+    h.onExec = (exec) => (exec.command[0]!.endsWith('quarantine') ? { code: 1 } : undefined);
+    await h.write('POST', `/api/jobs/${job.id}/steps/${failed.id}/replays`, { count: 1 });
+    await h.rounds();
+    expect(h.commands().filter((c) => c.startsWith('midstep-replay'))).toEqual([]);
+    expect(h.count(`SELECT COUNT(*) AS n FROM replay_attempts WHERE state = 'infra_failed'`)).toBe(1);
+  });
+});
+
+describe('inspection', () => {
+  const open = async (): Promise<SessionView> => {
+    const { job, failed } = await h.failedJob();
+    const asked = await h.write('POST', `/api/jobs/${job.id}/steps/${failed.id}/inspect`);
+    expect(asked.statusCode).toBe(202);
+    await h.runtime.tick();
+    await h.runtime.idle();
+    return (await h.get(`/api/sessions/${asked.json<SessionView>().id}`)).json<SessionView>();
+  };
+
+  test('opens the failure point, answers the fixed questions, and ends with the machine', async () => {
+    h = await Harness.start();
+    const session = await open();
+    expect(session.state).toBe('ready');
+    const probe = await h.write('POST', `/api/sessions/${session.id}/probe`, { probe: 'processes' });
+    expect(probe.json()).toMatchObject({ probe: 'processes', exitCode: 0, output: 'answer to processes\n' });
+    expect((await h.write('POST', `/api/sessions/${session.id}/probe`, { probe: 'processes; id' })).statusCode).toBe(400);
+    expect((await h.write('POST', `/api/sessions/${session.id}/close`)).json<SessionView>().state).toBe('closing');
+    await h.rounds();
+    expect((await h.get(`/api/sessions/${session.id}`)).json<SessionView>().state).toBe('closed');
+    expect(await machines()).toEqual([]);
+  });
+
+  test('expires by itself', async () => {
+    h = await Harness.start();
+    const session = await open();
+    h.clock.advance(10 * 60_000 + 1000);
+    await h.rounds();
+    expect((await h.get(`/api/sessions/${session.id}`)).json<SessionView>().state).toBe('expired');
+    expect((await h.write('POST', `/api/sessions/${session.id}/probe`, { probe: 'processes' })).statusCode).toBe(409);
+    expect(await machines()).toEqual([]);
+  });
+});
+
+describe('when things go wrong', () => {
+  test('a restart in the middle of provisioning makes no second machine and leaves none', async () => {
+    let hang = true;
+    h = await Harness.start({
+      wrapPort: (port): VirtaxPort => ({
+        ...port,
+        // The machine is made, but this process never hears of it.
+        bootMachine: async (spec) => {
+          const id = await port.bootMachine(spec);
+          return hang ? new Promise(() => undefined) : id;
+        },
+      }),
+    });
+    await h.enroll();
+    await h.webhook('workflow_job', { action: 'queued', workflow_job: h.workflowJob() });
+    await h.runtime.tick();
+    while ((await machines()).length === 0) await new Promise((resolve) => setTimeout(resolve, 20));
+    hang = false;
+    await h.crash();
+    h.clock.advance(180_000);
+    await h.rounds(3);
+    // The disk is still being let go of by its machine at the first try. The place stays taken until it is really gone.
+    h.clock.advance(10_000);
+    await h.rounds(2);
+    expect(h.job()).toMatchObject({ state: 'infra_error', error_code: 'controller_restarted' });
+    expect(await machines()).toEqual([]);
+    expect(h.runtime.ledger.used().machines).toBe(0);
+  });
+
+  test('a restart in the middle of a capture resumes it, with one point', async () => {
+    h = await Harness.start();
+    const { machine } = await h.running();
+    const nonce = 'nonce-0000000000000001';
+    const { barrier } = await h.ask({
+      op: 'register',
+      machine,
+      kind: 'pre',
+      ordinal: 1,
+      nonce,
+      scriptSha256: 'b'.repeat(64),
+      shimVersion: '1',
+    });
+    await h.ask({ op: 'arm', machine, barrier, nonce });
+    await h.crash();
+    await h.rounds(2);
+    expect((await h.ask({ op: 'poll', machine, barrier, nonce })).verdict).toBe('release');
+    expect(h.points()).toHaveLength(1);
+  });
+
+  test('a restart during a replay does not guess how it ended', async () => {
+    h = await Harness.start();
+    const { job, failed } = await h.failedJob();
+    await h.write('POST', `/api/jobs/${job.id}/steps/${failed.id}/replays`, { count: 1 });
+    h.db.prepare(`UPDATE replay_attempts SET state = 'running'`).run();
+    await h.crash();
+    await h.rounds();
+    expect(h.db.prepare('SELECT state, error_code FROM replay_attempts').all()).toEqual([
+      { state: 'infra_failed', error_code: 'controller_restarted' },
+    ]);
+  });
+
+  test('a delete that fails is tried again, and the place is not free until it worked', async () => {
+    let refuse = true;
+    h = await Harness.start({
+      wrapPort: (port) => ({
+        ...port,
+        remove: (kind, id, signal) =>
+          refuse && kind === 'machine' ? Promise.reject(new ProviderError('unavailable', 'down', 'x')) : port.remove(kind, id, signal),
+      }),
+    });
+    const { machine } = await h.running();
+    await h.step(machine, 1, 0);
+    await h.completed('success');
+    await h.rounds(2);
+    expect(h.runtime.ledger.used().machines).toBe(1);
+    refuse = false;
+    h.clock.advance(10_000);
+    await h.rounds();
+    expect(h.runtime.ledger.used().machines).toBe(0);
+    expect(await owned()).toEqual([]);
+  });
+
+  test('something with our label that we never made is set aside, not deleted', async () => {
+    h = await Harness.start();
+    const stranger = await h.port.createNetwork({ name: 'x', operationId: 'op_someone_else', role: 'fork', holder: 'ses_x' });
+    h.clock.advance(120_000);
+    await h.rounds(3);
+    expect((await h.port.inventory()).map((thing) => thing.id)).toContain(stranger);
+    expect(h.db.prepare('SELECT state, error_code FROM resources WHERE provider_id = ?').get(stranger)).toEqual({
+      state: 'quarantined',
+      error_code: 'unknown_ownership',
+    });
+  });
+
+  test('comparing the ledger with the cluster leaves the disks of a kept point alone', async () => {
+    h = await Harness.start();
+    await h.failedJob();
+    const frozen = async () => (await h.client.disk.list()).filter((disk) => disk.frozen).map((disk) => disk.id);
+    const before = await frozen();
+    expect(before).toHaveLength(2);
+    h.clock.advance(120_000);
+    await h.rounds();
+    expect(await frozen()).toEqual(before);
+    expect(h.count(`SELECT COUNT(*) AS n FROM resources WHERE state IN ('deleting', 'quarantined')`)).toBe(0);
+  });
+
+  test('two controllers on one database do not both work', async () => {
+    h = await Harness.start();
+    const { Runtime } = await import('../src/runtime.ts');
+    await h.enroll();
+    await h.runtime.tick();
+    const second = new Runtime({ db: h.db, config: h.config, clock: h.clock, port: h.port, github: h.github });
+    await h.webhook('workflow_job', { action: 'queued', workflow_job: h.workflowJob() });
+    await second.tick();
+    expect(h.count('SELECT COUNT(*) AS n FROM jobs')).toBe(0);
+    await h.rounds(1);
+    expect(h.count('SELECT COUNT(*) AS n FROM jobs')).toBe(1);
+  });
+
+  test('a job nobody hears from again is found by asking GitHub', async () => {
+    h = await Harness.start();
+    const { machine } = await h.running();
+    await h.step(machine, 1, 0);
+    h.github.jobs.set(9001, { status: 'completed', job: h.workflowJob({ conclusion: 'success' }) });
+    await h.broker('/internal/job-event', { machine, labelRole: 'original', event: 'job-completed' });
+    await h.rounds(2);
+    expect(h.job().state).toBe('passed');
+  });
+
+  test('a job that runs for ever is ended here', async () => {
+    h = await Harness.start();
+    await h.running();
+    h.clock.advance(31 * 60_000);
+    await h.rounds();
+    expect(h.job()).toMatchObject({ state: 'infra_error', error_code: 'job_ttl' });
+    expect(await machines()).toEqual([]);
+  });
+});
+
+describe('switched off until proven', () => {
+  test('without live evidence nothing is captured, inspected or replayed', async () => {
+    h = await Harness.start({ proven: 'none' });
+    await h.enroll();
+    await h.webhook('workflow_job', { action: 'queued', workflow_job: h.workflowJob() });
+    await h.rounds(2);
+    expect(h.job().state).toBe('queued');
+    expect(await h.port.inventory()).toEqual([]);
+    const { features } = (await h.app.inject('/api/status')).json<{
+      features: { key: string; enabled: boolean; blockers: { code: string }[] }[];
+    }>();
+    expect(features.filter((f) => f.enabled).map((f) => f.key)).toEqual(['auth']);
+    expect(features.find((f) => f.key === 'replay')!.blockers.map((b) => b.code)).toContain('unproven:fork.isolation');
+  });
+
+  test('evidence from one cluster build does not count for the next', async () => {
+    h = await Harness.start();
+    const { job, failed } = await h.failedJob();
+    h.db.prepare(`UPDATE capabilities SET build = 'an older build'`).run();
+    const refused = await h.write('POST', `/api/jobs/${job.id}/steps/${failed.id}/replays`, { count: 1 });
+    expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([503, 'unproven:state.survival']);
+  });
+
+  test('with no cluster every call says so', async () => {
+    h = await Harness.start({ connected: false, env: { LIVE_INFRA_APPROVED: 'false' } });
+    await h.enroll();
+    await h.webhook('workflow_job', { action: 'queued', workflow_job: h.workflowJob() });
+    await h.rounds(2);
+    expect(h.job().state).toBe('queued');
+    const status = (await h.app.inject('/api/status')).json<{ infrastructure: object }>();
+    expect(status.infrastructure).toMatchObject({ connected: false, code: 'infra_not_approved' });
+    await expect(h.port.inventory()).rejects.toMatchObject({ kind: 'unavailable' });
+  });
+});
+
+describe('the evidence check on GitHub', () => {
+  test('is neutral, made once, and its button works only for an owner', async () => {
+    h = await Harness.start();
+    const { job } = await h.failedJob();
+    expect(h.github.checks).toHaveLength(1);
+    const { check } = h.github.checks[0]!;
+    expect(check.actions.map((a) => a.identifier)).toEqual(['midstep.replay', 'midstep.replay-5']);
+    for (const action of check.actions) {
+      expect(action.label.length).toBeLessThanOrEqual(20);
+      expect(action.identifier.length).toBeLessThanOrEqual(20);
+      expect(action.description.length).toBeLessThanOrEqual(40);
+    }
+    const press = (sender: number) =>
+      h.webhook('check_run', {
+        action: 'requested_action',
+        check_run: { id: h.job().check_run_id, external_id: job.id },
+        requested_action: { identifier: 'midstep.replay' },
+        sender: { id: sender },
+      });
+    await press(OWNER + 1);
+    await h.rounds(1);
+    expect(h.count('SELECT COUNT(*) AS n FROM replay_batches')).toBe(0);
+    await press(OWNER);
+    await h.rounds();
+    expect(h.count('SELECT COUNT(*) AS n FROM replay_batches')).toBe(1);
+  });
+});

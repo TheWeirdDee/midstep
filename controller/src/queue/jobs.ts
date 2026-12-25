@@ -1,0 +1,347 @@
+import type { CaptureMode, JobState } from '@midstep/contract';
+import type { Config } from '../config.ts';
+import type { Db } from '../db/open.ts';
+import type { Capabilities } from '../domain/capabilities.ts';
+import { audit, measure, newId, sha256, transition, type Clock } from '../domain/core.ts';
+import type { Operations } from '../domain/operations.ts';
+import type { Resources } from '../domain/resources.ts';
+import type { BarrierRow, JobRow, RepoRow, StepRow } from '../domain/rows.ts';
+import type { GitHubApi, RepoRef } from '../github/client.ts';
+import { GitHubError } from '../github/client.ts';
+import type { WorkflowJob } from '../github/webhook.ts';
+import type { Retention } from '../retention/retention.ts';
+import { providerCode, type VirtaxPort } from '../virtax/port.ts';
+import type { Ledger } from './ledger.ts';
+
+export const RUNNER_LABEL = 'midstep';
+export const JIT_PATH = '/run/midstep/jit.b64';
+const BOOT_MS = 180_000;
+const TERMINAL: readonly JobState[] = ['passed', 'failed', 'canceled', 'expired', 'infra_error'];
+
+interface Deps {
+  db: Db;
+  port: VirtaxPort;
+  ops: Operations;
+  ledger: Ledger;
+  resources: Resources;
+  retention: Retention;
+  capabilities: Capabilities;
+  github: GitHubApi | null;
+  clock: Clock;
+  config: Config;
+}
+
+/** A job from the moment GitHub says it wants a runner until its machine is gone. */
+export class Jobs {
+  readonly #d: Deps;
+  readonly #running = new Map<string, Promise<void>>();
+
+  constructor(deps: Deps) {
+    this.#d = deps;
+  }
+
+  /** A queued event is demand for a runner. It does not say which runner will take the job. */
+  demand(repo: RepoRow, job: WorkflowJob, source: 'github' | 'driver' = 'github'): JobRow {
+    const { db, clock } = this.#d;
+    db.prepare(
+      `INSERT INTO jobs (id, repo_id, source, github_job_id, github_run_id, run_attempt, name, ref, head_sha, run_url,
+                         state, requested_mode, effective_mode, queued_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?)
+       ON CONFLICT (repo_id, github_job_id, run_attempt) DO NOTHING`,
+    ).run(
+      newId('job'),
+      repo.id,
+      source,
+      job.id,
+      job.run_id,
+      job.run_attempt,
+      job.name,
+      job.head_branch,
+      job.head_sha,
+      job.html_url,
+      repo.capture_mode,
+      repo.capture_mode,
+      clock.now(),
+    );
+    return this.#find(repo.id, job)!;
+  }
+
+  /** GitHub names the runner a job really went to. If that is not the one made for it, the two jobs swap machines. */
+  assigned(repo: RepoRow, job: WorkflowJob): string {
+    const { db, clock } = this.#d;
+    return db
+      .transaction((): string => {
+        const row = this.demand(repo, job);
+        if (row.state !== 'queued' && row.state !== 'provisioning') return 'already_past';
+        const host = db.prepare('SELECT * FROM jobs WHERE runner_name = ? AND repo_id = ?').get(job.runner_name ?? '', repo.id) as
+          JobRow | undefined;
+        if (host === undefined) {
+          transition(db, 'job', row.id, 'canceled', { error_code: 'ran_elsewhere', finished_at: clock.now() });
+          this.#release(row);
+          return 'ran_elsewhere';
+        }
+        if (host.id !== row.id) this.#swap(host, row);
+        transition(db, 'job', row.id, 'running', { started_at: clock.now(), runner_id: job.runner_id });
+        return host.id === row.id ? 'running' : 'running_reassigned';
+      })
+      .immediate();
+  }
+
+  #swap(host: JobRow, row: JobRow): void {
+    const { db } = this.#d;
+    const give = db.prepare('UPDATE jobs SET slot = ?, machine_id = ?, runner_name = ?, runner_id = ? WHERE id = ?');
+    give.run(null, null, null, null, host.id);
+    give.run(host.slot, host.machine_id, host.runner_name, host.runner_id, row.id);
+    give.run(row.slot, row.machine_id, row.runner_name, row.runner_id, host.id);
+    if (row.slot === null && host.state === 'provisioning') transition(db, 'job', host.id, 'queued');
+  }
+
+  completed(repo: RepoRow, job: WorkflowJob): string {
+    const { db, clock } = this.#d;
+    const id = db
+      .transaction((): string | null => {
+        const row = this.demand(repo, job);
+        if (TERMINAL.includes(row.state) || row.state === 'finishing') return null;
+        transition(db, 'job', row.id, 'finishing', { conclusion: job.conclusion });
+        this.#recordGitHubSteps(row.id, job);
+        return row.id;
+      })
+      .immediate();
+    if (id === null) return 'already_past';
+    const state: JobState =
+      job.conclusion === 'success' || job.conclusion === 'neutral'
+        ? 'passed'
+        : job.conclusion === 'failure' || job.conclusion === 'timed_out'
+          ? 'failed'
+          : job.conclusion === 'cancelled' || job.conclusion === 'skipped'
+            ? 'canceled'
+            : 'infra_error';
+    this.finish(id, state, null, clock.now());
+    return state;
+  }
+
+  /** Ends a job once. Its machine goes, its failure points start to age, and the rest is left to retention. */
+  finish(
+    id: string,
+    state: Extract<JobState, 'passed' | 'failed' | 'canceled' | 'expired' | 'infra_error'>,
+    errorCode: string | null,
+    at: number,
+  ): void {
+    const { db, retention, clock } = this.#d;
+    db.transaction(() => {
+      const job = this.get(id);
+      if (TERMINAL.includes(job.state)) return;
+      // Nothing will poll these again. What they captured was never confirmed, so it will not be offered.
+      for (const barrier of db
+        .prepare(`SELECT * FROM barriers WHERE job_id = ? AND state IN ('registered', 'armed', 'releasable')`)
+        .all(id) as BarrierRow[]) {
+        transition(db, 'barrier', barrier.id, 'abandoned', { settled_at: at, reason: 'job_ended' });
+      }
+      for (const step of db.prepare(`SELECT * FROM steps WHERE job_id = ? AND state IN ('blocked', 'running')`).all(id) as StepRow[]) {
+        transition(db, 'step', step.id, state === 'canceled' ? 'canceled' : 'unknown', { finished_at: at });
+      }
+      transition(db, 'job', id, state, { finished_at: at, error_code: errorCode });
+      if (state === 'failed') {
+        const repo = db.prepare('SELECT retention_hours FROM repos WHERE id = ?').get(job.repo_id) as { retention_hours: number };
+        retention.expireAfterFailure(id, repo.retention_hours);
+      }
+      if (job.started_at !== null) {
+        measure(db, clock, { metric: `job_wall_ms:${job.effective_mode}`, subject: id, value: at - job.started_at });
+      }
+      this.#release(job);
+    }).immediate();
+  }
+
+  #release(job: JobRow): void {
+    if (job.slot === null) return;
+    this.#d.resources.releaseHolder(job.slot);
+  }
+
+  startQueued(): void {
+    const { db, ledger, capabilities, github, config, clock } = this.#d;
+    const { infra, limits } = config;
+    const now = clock.now();
+    for (const job of db.prepare(`SELECT * FROM jobs WHERE state = 'queued' ORDER BY queued_at`).all() as JobRow[]) {
+      if (now - job.queued_at > limits.queueTtlMs) {
+        this.finish(job.id, 'expired', 'queue_timeout', now);
+        continue;
+      }
+      if (github === null || infra.state !== 'approved' || infra.runnerImage === null) continue;
+      if (!capabilities.features().find((f) => f.key === 'capture')?.enabled) continue;
+      const repo = this.#repo(job);
+      if (repo.eligibility !== 'eligible' || repo.installation_id === null) {
+        this.finish(job.id, 'infra_error', 'repo_not_eligible', now);
+        continue;
+      }
+      const slot = newId('slot');
+      if (!ledger.reserve(slot, 'original', limits.jobTtlMs + BOOT_MS + 60_000).admitted) break;
+      transition(db, 'job', job.id, 'provisioning', { slot, runner_name: `midstep-${slot.slice(5, 17)}` });
+      const work = this.#provision(slot, repo, infra.runnerImage, github).finally(() => this.#running.delete(slot));
+      this.#running.set(slot, work);
+    }
+  }
+
+  async #provision(slot: string, repo: RepoRow, image: string, github: GitHubApi): Promise<void> {
+    const { db, ops, port, config, clock } = this.#d;
+    const began = clock.monotonic();
+    const signal = AbortSignal.timeout(BOOT_MS);
+    const made = (key: string, kind: 'network' | 'disk' | 'machine') =>
+      ({ key, kind, role: 'original', holder: slot, name: `midstep-${slot}-${key}` }) as const;
+    try {
+      const template = await ops.create(
+        { key: 'disk', kind: 'disk', role: 'template', holder: `img_${sha256(image).slice(0, 24)}`, name: 'midstep-runner-image' },
+        (tag) => port.importImage({ ...tag, reference: image }, signal),
+      );
+      const network = await ops.create(made('network', 'network'), (tag) => port.createNetwork(tag));
+      const disk = await ops.create(made('disk', 'disk'), (tag) => port.copyDisk({ ...tag, disk: template }, signal));
+      const machine = await ops.create(made('machine', 'machine'), (tag) =>
+        port.bootMachine({ ...tag, disk, network, ...config.limits.guest, egress: 'all' }),
+      );
+      db.prepare('UPDATE jobs SET machine_id = ? WHERE slot = ?').run(machine, slot);
+      await port.untilRunning(machine, signal);
+      const { runner_name } = db.prepare('SELECT runner_name FROM jobs WHERE slot = ?').get(slot) as { runner_name: string };
+      const jit = await github.jitConfig(refOf(repo), { name: runner_name, labels: ['self-hosted', RUNNER_LABEL] });
+      db.prepare('UPDATE jobs SET runner_id = ? WHERE slot = ?').run(jit.runnerId, slot);
+      // The image's entrypoint waits for this file, reads it once and deletes it before the runner starts.
+      await port.writeFile(machine, JIT_PATH, jit.encoded, { mode: 0o600, user: 'runner' });
+      measure(db, clock, { metric: 'runner_cold_start_ms', subject: slot, value: Math.round(clock.monotonic() - began) });
+    } catch (error) {
+      const code = error instanceof GitHubError ? 'github_error' : providerCode(error);
+      measure(db, clock, { metric: 'runner_cold_start_ms', subject: slot, failure: code });
+      const row = db.prepare('SELECT * FROM jobs WHERE slot = ?').get(slot) as JobRow | undefined;
+      if (row !== undefined && !TERMINAL.includes(row.state)) this.finish(row.id, 'infra_error', code, clock.now());
+      this.#d.resources.releaseHolder(slot);
+    }
+  }
+
+  /** Jobs that outlived their welcome, and jobs whose provisioning died with the process that was doing it. */
+  expire(): void {
+    const { db, clock, config } = this.#d;
+    const now = clock.now();
+    for (const job of db.prepare(`SELECT * FROM jobs WHERE state IN ('provisioning', 'running', 'finishing')`).all() as JobRow[]) {
+      if (now - (job.started_at ?? job.queued_at) > config.limits.jobTtlMs + (job.started_at === null ? config.limits.queueTtlMs : 0)) {
+        this.finish(job.id, 'infra_error', 'job_ttl', now);
+      }
+    }
+  }
+
+  recover(): void {
+    for (const job of this.#d.db.prepare(`SELECT * FROM jobs WHERE state = 'provisioning' AND runner_id IS NULL`).all() as JobRow[]) {
+      this.finish(job.id, 'infra_error', 'controller_restarted', this.#d.clock.now());
+    }
+  }
+
+  /** Asks GitHub about jobs we may have missed an event for, and handles the answer as if the event had come. */
+  async reconcile(minAgeMs = 60_000): Promise<void> {
+    const { db, github, clock } = this.#d;
+    if (github === null) return;
+    const rows = db
+      .prepare(`SELECT * FROM jobs WHERE state IN ('queued', 'provisioning', 'running') AND source = 'github' AND queued_at < ?`)
+      .all(clock.now() - minAgeMs + 1) as JobRow[];
+    for (const row of rows) {
+      const repo = this.#repo(row);
+      if (repo.installation_id === null || row.github_job_id === null) continue;
+      try {
+        const { status, job } = await github.job(refOf(repo), row.github_job_id);
+        if (status === 'completed') this.completed(repo, job);
+        else if (status === 'in_progress' && row.state !== 'running') this.assigned(repo, job);
+      } catch (error) {
+        if (!(error instanceof GitHubError)) throw error;
+        if (error.status === 404) this.finish(row.id, 'canceled', 'job_gone', clock.now());
+      }
+    }
+  }
+
+  setMode(jobId: string, mode: CaptureMode, reason: string): void {
+    this.#d.db.prepare('UPDATE jobs SET effective_mode = ?, mode_reason = ? WHERE id = ?').run(mode, reason, jobId);
+    audit(this.#d.db, this.#d.clock, {
+      actor: 'system',
+      action: 'capture.degrade',
+      target: jobId,
+      outcome: 'allowed',
+      detail: `${mode}: ${reason}`,
+    });
+  }
+
+  isActive(slot: string): boolean {
+    if (this.#running.has(slot)) return true;
+    const row = this.#d.db.prepare('SELECT state FROM jobs WHERE slot = ?').get(slot) as { state: JobState } | undefined;
+    return row !== undefined && !TERMINAL.includes(row.state);
+  }
+
+  async idle(): Promise<void> {
+    await Promise.all(this.#running.values());
+  }
+
+  get(id: string): JobRow {
+    return this.#d.db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as JobRow;
+  }
+
+  #repo(job: JobRow): RepoRow {
+    return this.#d.db.prepare('SELECT * FROM repos WHERE id = ?').get(job.repo_id) as RepoRow;
+  }
+
+  #find(repoId: string, job: WorkflowJob): JobRow | undefined {
+    return this.#d.db
+      .prepare('SELECT * FROM jobs WHERE repo_id = ? AND github_job_id = ? AND run_attempt = ?')
+      .get(repoId, job.id, job.run_attempt) as JobRow | undefined;
+  }
+
+  /**
+   * GitHub lists every step by name; the shim sees only the ones that opted in, by position. They are matched by time,
+   * and only when exactly one candidate fits. Whatever is left is shown as a step Midstep did not cover.
+   */
+  #recordGitHubSteps(jobId: string, job: WorkflowJob): void {
+    const { db } = this.#d;
+    const observed = db.prepare(`SELECT * FROM steps WHERE job_id = ? AND coverage = 'observed' ORDER BY ordinal`).all(jobId) as StepRow[];
+    const matched = new Set<number>();
+    for (const step of observed) {
+      if (step.started_at === null || step.finished_at === null) continue;
+      const middle = (step.started_at + step.finished_at) / 2;
+      const candidates = job.steps.filter((s) => {
+        if (matched.has(s.number) || !s.started_at || !s.completed_at) return false;
+        const agrees = step.state === 'failed' ? s.conclusion !== 'success' : s.conclusion === 'success';
+        return agrees && Date.parse(s.started_at) - 1000 <= middle && middle <= Date.parse(s.completed_at) + 1000;
+      });
+      const only = candidates.length === 1 ? candidates[0] : undefined;
+      if (only === undefined) continue;
+      matched.add(only.number);
+      db.prepare('UPDATE steps SET name = ?, github_number = ? WHERE id = ?').run(only.name, only.number, step.id);
+    }
+    const ambiguous = observed.some(
+      (s) => (db.prepare('SELECT name FROM steps WHERE id = ?').get(s.id) as { name: string | null }).name === null,
+    );
+    const insert = db.prepare(
+      `INSERT INTO steps (id, job_id, ordinal, kind, coverage, unsupported_reason, name, github_number, state, started_at, finished_at)
+       VALUES (?, ?, ?, 'github', 'unsupported', ?, ?, ?, ?, ?, ?) ON CONFLICT (job_id, coverage, ordinal) DO NOTHING`,
+    );
+    for (const s of job.steps) {
+      if (matched.has(s.number)) continue;
+      const state =
+        s.conclusion === 'success'
+          ? 'passed'
+          : s.conclusion === 'failure'
+            ? 'failed'
+            : s.conclusion === 'cancelled'
+              ? 'canceled'
+              : 'unknown';
+      const time = (value: string | null | undefined) => (value ? Date.parse(value) : null);
+      insert.run(
+        newId('step'),
+        jobId,
+        s.number,
+        ambiguous ? 'match_ambiguous' : 'not_instrumented',
+        s.name,
+        s.number,
+        state,
+        time(s.started_at),
+        time(s.completed_at),
+      );
+    }
+  }
+}
+
+export function refOf(repo: RepoRow): RepoRef {
+  if (repo.installation_id === null) throw new Error('the repository has no installation');
+  return { fullName: repo.full_name, githubRepoId: repo.github_repo_id, installationId: repo.installation_id };
+}

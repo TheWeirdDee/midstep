@@ -1,0 +1,90 @@
+import type { LimitsView } from '@midstep/contract';
+import type { Limits } from '../config.ts';
+import type { Db } from '../db/open.ts';
+import type { Clock } from '../domain/core.ts';
+
+export type Purpose = 'original' | 'inspection' | 'replay' | 'template' | 'driver';
+export type Admission = { readonly admitted: true } | { readonly admitted: false; readonly code: string };
+
+/**
+ * The one place that decides whether another machine may start. It counts reservations, not running machines, so two
+ * requests cannot both take the last slot, and a crash leaves the slot held until its lease runs out.
+ */
+export class Ledger {
+  readonly #db: Db;
+  readonly #clock: Clock;
+  readonly #limits: Limits;
+
+  constructor(db: Db, clock: Clock, limits: Limits) {
+    this.#db = db;
+    this.#clock = clock;
+    this.#limits = limits;
+  }
+
+  reserve(holder: string, purpose: Purpose, ttlMs: number): Admission {
+    const { guest } = this.#limits;
+    return this.#db
+      .transaction((): Admission => {
+        const now = this.#clock.now();
+        const held = this.#db.prepare('SELECT purpose, released_at FROM reservations WHERE holder = ?').get(holder) as
+          { purpose: Purpose; released_at: number | null } | undefined;
+        if (held !== undefined) return held.released_at === null ? { admitted: true } : { admitted: false, code: 'already_released' };
+        const used = this.used();
+        if (used.machines + 1 > this.#limits.machines) return { admitted: false, code: 'machine_cap' };
+        if (purpose === 'original' && used.originals + 1 > this.#limits.originals) return { admitted: false, code: 'original_cap' };
+        if (used.cpus + guest.cpus > this.#limits.cpus) return { admitted: false, code: 'cpu_cap' };
+        if (used.memoryMiB + guest.memoryMiB > this.#limits.memoryMiB) return { admitted: false, code: 'memory_cap' };
+        this.#db
+          .prepare('INSERT INTO reservations (holder, purpose, cpus, memory_mib, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
+          .run(holder, purpose, guest.cpus, guest.memoryMiB, now, now + ttlMs);
+        return { admitted: true };
+      })
+      .immediate();
+  }
+
+  release(holder: string): void {
+    this.#db.prepare('UPDATE reservations SET released_at = ? WHERE holder = ? AND released_at IS NULL').run(this.#clock.now(), holder);
+  }
+
+  used(): { machines: number; originals: number; cpus: number; memoryMiB: number } {
+    return this.#db
+      .prepare(
+        `SELECT COUNT(*) AS machines, COALESCE(SUM(purpose = 'original'), 0) AS originals,
+                COALESCE(SUM(cpus), 0) AS cpus, COALESCE(SUM(memory_mib), 0) AS memoryMiB
+         FROM reservations WHERE released_at IS NULL`,
+      )
+      .get() as { machines: number; originals: number; cpus: number; memoryMiB: number };
+  }
+
+  expired(): { holder: string; purpose: Purpose }[] {
+    return this.#db
+      .prepare('SELECT holder, purpose FROM reservations WHERE released_at IS NULL AND expires_at <= ?')
+      .all(this.#clock.now()) as { holder: string; purpose: Purpose }[];
+  }
+
+  /** Points that take up room on the cluster, whether or not they are usable yet. */
+  livePoints(): number {
+    return (
+      this.#db
+        .prepare(`SELECT COUNT(*) AS n FROM points WHERE state IN ('requested', 'capturing', 'ready', 'evicted', 'deleting')`)
+        .get() as { n: number }
+    ).n;
+  }
+
+  view(): LimitsView {
+    const used = this.used();
+    const count = (sql: string) => (this.#db.prepare(sql).get() as { n: number }).n;
+    return {
+      machines: { used: used.machines, cap: this.#limits.machines },
+      cpus: { used: used.cpus, cap: this.#limits.cpus },
+      memoryMiB: { used: used.memoryMiB, cap: this.#limits.memoryMiB },
+      points: { used: this.livePoints(), cap: this.#limits.points },
+      queued:
+        count(`SELECT COUNT(*) AS n FROM jobs WHERE state = 'queued'`) +
+        count(`SELECT COUNT(*) AS n FROM replay_attempts WHERE state = 'queued'`) +
+        count(`SELECT COUNT(*) AS n FROM inspection_sessions WHERE state = 'queued'`),
+      // These caps are configured guesses until a live run measures the host.
+      provisional: true,
+    };
+  }
+}

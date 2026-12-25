@@ -1,0 +1,182 @@
+import type {
+  AttemptView,
+  BatchView,
+  JobDetail,
+  JobSummary,
+  PatchView,
+  PointView,
+  RepoView,
+  SessionView,
+  StepView,
+} from '@midstep/contract';
+import type { Db } from '../db/open.ts';
+import { notFound } from '../domain/core.ts';
+import type { AttemptRow, BatchRow, JobRow, PointRow, RepoRow, SessionRow, StepRow } from '../domain/rows.ts';
+import { PROBES, printable } from '../replay/inspect.ts';
+import { countAttempts, summarize } from '../replay/outcome.ts';
+import { unusable } from '../retention/retention.ts';
+
+const iso = (at: number): string => new Date(at).toISOString();
+const isoOrNull = (at: number | null): string | null => (at === null ? null : iso(at));
+
+/** Rows as the owner sees them. Provider ids never leave the controller. */
+export class Views {
+  readonly #db: Db;
+  constructor(db: Db) {
+    this.#db = db;
+  }
+
+  repo(row: RepoRow): RepoView {
+    return {
+      id: row.id,
+      fullName: row.full_name,
+      trustedRef: row.trusted_ref,
+      trustedWorkflow: row.trusted_workflow,
+      eligibility: row.eligibility,
+      eligibilityReason: row.eligibility_reason,
+      captureMode: row.capture_mode,
+      retentionHours: row.retention_hours,
+      policyVersion: row.policy_version,
+    };
+  }
+
+  jobSummary(job: JobRow): JobSummary {
+    const repo = this.#db.prepare('SELECT full_name FROM repos WHERE id = ?').get(job.repo_id) as { full_name: string };
+    return {
+      id: job.id,
+      source: job.source,
+      repo: repo.full_name,
+      name: printable(job.name),
+      ref: job.ref,
+      headSha: job.head_sha,
+      runUrl: job.run_url,
+      state: job.state,
+      errorCode: job.error_code,
+      requestedMode: job.requested_mode,
+      effectiveMode: job.effective_mode,
+      modeReason: job.mode_reason,
+      queuedAt: iso(job.queued_at),
+      startedAt: isoOrNull(job.started_at),
+      finishedAt: isoOrNull(job.finished_at),
+    };
+  }
+
+  jobDetail(job: JobRow, now: number): JobDetail {
+    const steps = this.#db
+      .prepare(`SELECT * FROM steps WHERE job_id = ? ORDER BY COALESCE(github_number, 100000 + ordinal), ordinal`)
+      .all(job.id) as StepRow[];
+    const batches = this.#db.prepare('SELECT * FROM replay_batches WHERE job_id = ? ORDER BY created_at DESC').all(job.id) as BatchRow[];
+    const sessions = this.#db
+      .prepare('SELECT * FROM inspection_sessions WHERE job_id = ? ORDER BY created_at DESC')
+      .all(job.id) as SessionRow[];
+    return {
+      job: this.jobSummary(job),
+      steps: steps.map((step) => this.#step(step, now)),
+      batches: batches.map((batch) => this.batch(batch)),
+      sessions: sessions.map((session) => this.session(session)),
+    };
+  }
+
+  #step(step: StepRow, now: number): StepView {
+    const points = this.#db.prepare('SELECT * FROM points WHERE step_id = ? ORDER BY requested_at').all(step.id) as PointRow[];
+    return {
+      id: step.id,
+      ordinal: step.ordinal,
+      name: step.name === null ? null : printable(step.name),
+      kind: step.kind,
+      coverage: step.coverage,
+      unsupportedReason: step.unsupported_reason,
+      state: step.state,
+      exitCode: step.exit_code,
+      startedAt: isoOrNull(step.started_at),
+      finishedAt: isoOrNull(step.finished_at),
+      durationMs: step.duration_ms,
+      points: points.map((point) => this.#point(point, now)),
+    };
+  }
+
+  #point(point: PointRow, now: number): PointView {
+    const blocked = unusable(point, now);
+    return {
+      id: point.id,
+      role: point.role,
+      state: point.state,
+      requestedAt: iso(point.requested_at),
+      readyAt: isoOrNull(point.ready_at),
+      acceptMs: point.accept_ms,
+      readyMs: point.ready_ms,
+      expiresAt: isoOrNull(point.expires_at),
+      reason: point.reason,
+      usable: blocked === null,
+      unusableReason: blocked?.message ?? null,
+    };
+  }
+
+  batch(batch: BatchRow): BatchView {
+    const attempts = this.#db.prepare('SELECT * FROM replay_attempts WHERE batch_id = ? ORDER BY ordinal').all(batch.id) as AttemptRow[];
+    const counts = countAttempts(attempts.map((a) => ({ state: a.state, launched: a.launch_ms !== null })));
+    const patch =
+      batch.patch_id === null
+        ? null
+        : (this.#db.prepare('SELECT id, source_sha, target_sha, files_json FROM patches WHERE id = ?').get(batch.patch_id) as {
+            id: string;
+            source_sha: string;
+            target_sha: string;
+            files_json: string;
+          });
+    return {
+      id: batch.id,
+      jobId: batch.job_id,
+      stepId: batch.step_id,
+      pointId: batch.point_id,
+      state: batch.state,
+      createdAt: iso(batch.created_at),
+      finishedAt: isoOrNull(batch.finished_at),
+      patch:
+        patch === null
+          ? null
+          : { id: patch.id, sourceSha: patch.source_sha, targetSha: patch.target_sha, files: JSON.parse(patch.files_json) as string[] },
+      counts,
+      summary: summarize(counts),
+      attempts: attempts.map((a): AttemptView => ({
+        id: a.id,
+        ordinal: a.ordinal,
+        state: a.state,
+        exitCode: a.exit_code,
+        errorCode: a.error_code,
+        launchMs: a.launch_ms,
+        runMs: a.run_ms,
+        log: a.log === null ? null : printable(a.log),
+        logTruncated: a.log_truncated === 1,
+      })),
+    };
+  }
+
+  session(session: SessionRow): SessionView {
+    return {
+      id: session.id,
+      jobId: session.job_id,
+      pointId: session.point_id,
+      state: session.state,
+      createdAt: iso(session.created_at),
+      expiresAt: iso(session.expires_at),
+      errorCode: session.error_code,
+      probes: Object.entries(PROBES).map(([key, title]) => ({ key, title })),
+    };
+  }
+
+  patch(id: string): PatchView {
+    const row = this.#db.prepare('SELECT * FROM patches WHERE id = ?').get(id) as
+      | { id: string; status: 'accepted' | 'rejected'; source_sha: string; target_sha: string; files_json: string; reasons_json: string }
+      | undefined;
+    if (row === undefined) throw notFound('The patch');
+    return {
+      id: row.id,
+      status: row.status,
+      sourceSha: row.source_sha,
+      targetSha: row.target_sha,
+      files: JSON.parse(row.files_json) as string[],
+      reasons: JSON.parse(row.reasons_json) as PatchView['reasons'],
+    };
+  }
+}
