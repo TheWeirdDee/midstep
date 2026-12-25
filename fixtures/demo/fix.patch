@@ -1,0 +1,10 @@
+diff --git a/fixtures/demo/check-orders.sql b/fixtures/demo/check-orders.sql
+--- a/fixtures/demo/check-orders.sql
++++ b/fixtures/demo/check-orders.sql
+@@ -1,5 +1,5 @@
+ -- Lists every order that is not allowed. No rows means that all is well.
+ SELECT id, kind, amount_cents
+ FROM orders
+-WHERE amount_cents <= 0
++WHERE (kind = 'sale' AND amount_cents <= 0) OR (kind = 'refund' AND amount_cents >= 0)
+ ORDER BY id;

@@ -1,0 +1,51 @@
+#!/bin/bash -p
+# Takes the place of curl on a cluster that has no Midstep host service. The step shell calls it the way it calls curl:
+#   midstep-mail ... --data-urlencode NAME=VALUE ... URL     leaves the question in a file and waits for its answer
+# Whoever runs the cluster asks and answers from outside, over the management channel:
+#   midstep-mail --take                                      prints every waiting question
+#   midstep-mail --give ID LINE                              answers one
+#
+# The channel reaches one machine, by its id. A copy of this machine has a copy of the question, but the answer goes
+# only to the machine that was meant.
+set -uo pipefail
+PATH=/usr/bin:/bin
+home=$(cd "${BASH_SOURCE[0]%/*}/.." && pwd)
+state=/run/midstep
+while IFS='=' read -r key value; do [[ $key == state ]] && state=$value; done <"$home/etc/shim.conf"
+mail=$state/mail
+
+case ${1-} in
+  --take)
+    for file in "$mail"/*.q; do
+      [[ -f $file ]] || continue
+      id=${file##*/}
+      printf 'id=%s\n' "${id%.q}"
+      cat "$file" 2>/dev/null
+      echo
+    done
+    exit 0
+    ;;
+  --give)
+    [[ ${2-} =~ ^[0-9]+-[0-9]+$ && -f $mail/$2.q ]] || exit 1
+    printf '%s\n' "${3-}" >"$mail/$2.new" && chmod 0644 "$mail/$2.new" && mv "$mail/$2.new" "$mail/$2.a"
+    exit
+    ;;
+esac
+
+id=$$-$RANDOM
+mkdir -p "$mail" || exit 1
+trap 'rm -f "$mail/$id".*' EXIT
+while (($# > 1)); do
+  if [[ $1 == --data-urlencode ]]; then
+    shift
+    [[ $1 == *$'\n'* ]] || printf '%s\n' "$1"
+  fi
+  shift
+done >"$mail/$id.new"
+mv "$mail/$id.new" "$mail/$id.q"
+# Counted, not timed, because a copy wakes up with its clock moved.
+for ((i = 0; i < 100; i++)); do
+  [[ -f $mail/$id.a ]] && { cat "$mail/$id.a"; exit 0; }
+  sleep 0.05
+done
+exit 28

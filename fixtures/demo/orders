@@ -1,0 +1,10 @@
+#!/bin/bash
+# What is in the database now, and since when that database server has been running.
+dir=${MIDSTEP_FIXTURE_DIR:-/tmp/midstep-fixture}
+[[ -S $dir/.s.PGSQL.5432 ]] || { echo 'the fixture is not running here'; exit 1; }
+bin=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)
+"$bin/psql" -X -q -A -t -v ON_ERROR_STOP=1 -h "$dir" -U midstep -d postgres <<'SQL'
+SELECT 'postgres_started=' || pg_postmaster_start_time();
+SELECT 'check_runs=' || count(*) FROM check_runs;
+SELECT 'order=' || id || '|' || kind || '|' || amount_cents FROM orders ORDER BY id;
+SQL

@@ -9,7 +9,15 @@ last_step() { find "$state/steps" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort 
 case ${1-} in
   processes)
     # Names, not arguments: an argument can be a credential.
-    ps -eo pid,user,etimes,comm --sort=-etimes --no-headers | grep -v ' \[' | head -100
+    now=$(cut -d. -f1 /proc/uptime) hz=$(getconf CLK_TCK)
+    printf '%7s %-12s %9s  %s\n' PID USER 'UP (s)' COMMAND
+    for dir in /proc/[0-9]*; do
+      stat=$(<"$dir/stat") 2>/dev/null || continue
+      name=${stat#*(} name=${name%)*} rest=${stat##*) }
+      read -ra field <<<"$rest"
+      ((field[6] & 0x200000)) && continue # a kernel thread
+      printf '%7s %-12s %9s  %s\n' "${dir#/proc/}" "$(stat -c %U "$dir" 2>/dev/null)" "$((now - field[19] / hz))" "$name"
+    done | sort -k3,3nr | head -100
     ;;
   step)
     step=$(last_step)
@@ -29,8 +37,8 @@ case ${1-} in
     runuser -u runner -- git -c core.hooksPath=/dev/null -c core.fsmonitor=false -C "$cwd" status --short | head -100
     ;;
   sockets)
-    ip -brief address
-    ss -lntu
+    echo "addresses: $(hostname -I)"
+    if command -v ss >/dev/null; then ss -lntux; else echo 'this image has no ss'; fi
     ;;
   orders) exec /opt/midstep/fixture/orders ;;
   nonce) exec /opt/midstep/fixture/nonce ;;

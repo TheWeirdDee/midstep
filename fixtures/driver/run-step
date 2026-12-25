@@ -1,0 +1,18 @@
+#!/bin/bash
+# run-step NAME FILE
+# Runs FILE through the step shell and comes back at once, the way a runner's own process would be in the machine when
+# it is captured. Leaves NAME.out, NAME.ms and, last, NAME.code in /run/midstep/driver.
+set -u
+out=/run/midstep/driver/$1
+rm -f "$out".*
+cd /work || exit 1
+export GITHUB_WORKSPACE=/work
+# shellcheck disable=SC2016
+setsid bash -c '
+  read -r a _ </proc/uptime
+  /opt/midstep/bin/midstep-shell "$1" >"$2.out" 2>&1
+  code=$?
+  read -r b _ </proc/uptime
+  echo $(((10#${b/./} - 10#${a/./}) * 10)) >"$2.ms"
+  echo "$code" >"$2.new" && mv "$2.new" "$2.code"
+' run-step "$2" "$out" </dev/null >/dev/null 2>&1 &

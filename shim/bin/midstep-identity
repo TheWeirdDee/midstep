@@ -1,5 +1,5 @@
 #!/bin/bash -p
-# Host name and addresses of the interface the cluster gave this machine. Both change when it is copied.
+# The host name and addresses the cluster gave this machine. Both change when it is copied.
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 echo "$(</proc/sys/kernel/hostname)"
-ip -o addr show dev eth0 scope global | awk '{ print $4 }'
+hostname -I
