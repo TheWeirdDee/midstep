@@ -1,0 +1,13 @@
+#!/bin/bash -p
+# Tells the broker that the runner began or ended its job, so that the controller asks GitHub at once instead of at its
+# next round. It proves nothing and is never waited for: whatever happens here, the job goes on.
+PATH=/usr/bin:/bin
+home=$(cd "${BASH_SOURCE[0]%/*}/.." && pwd)
+broker='' curl=/usr/bin/curl
+while IFS='=' read -r key value; do
+  case $key in broker | curl) printf -v "$key" '%s' "$value" ;; esac
+done <"$home/etc/shim.conf"
+env -i "$curl" -q -sS --noproxy '*' --connect-timeout 2 --max-time 5 -o /dev/null \
+  --data-urlencode "event=$1" --data-urlencode "run=${GITHUB_RUN_ID-}" --data-urlencode "attempt=${GITHUB_RUN_ATTEMPT-}" \
+  "$broker/v1/job-event" >/dev/null 2>&1
+exit 0

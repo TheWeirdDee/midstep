@@ -1,0 +1,33 @@
+#!/bin/bash -p
+# Run as root in every fork, before anything else. Stops the copied runner and step shell for good and leaves the
+# job's own processes, such as a database, as they were. Isolation does not depend on this: the fork has no network and
+# the broker refuses it. This only makes sure nothing in the copy wakes up and tries.
+set -uo pipefail
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+state=/run/midstep
+: >"$state/quarantined"
+
+runners() {
+  local dir name
+  for dir in /proc/[0-9]*; do
+    name=$(<"$dir/comm") 2>/dev/null || continue
+    case $name in Runner.Listener | Runner.Worker | run.sh | run-helper.sh) echo "${dir#/proc/}" ;; esac
+  done
+}
+
+# Stopped first, all of them, so that none sees another one die and reacts to it.
+mapfile -t found < <(runners)
+[[ -s $state/shim.pid ]] && found+=("$(<"$state/shim.pid")")
+if ((${#found[@]} > 0)); then
+  kill -STOP "${found[@]}" 2>/dev/null
+  kill -KILL "${found[@]}" 2>/dev/null
+fi
+rm -f "$state/shim.pid" /opt/actions-runner/.credentials* /opt/actions-runner/.runner /opt/actions-runner/.jitconfig 2>/dev/null
+tr -d '-' </proc/sys/kernel/random/uuid >/etc/machine-id
+
+for ((i = 0; i < 20; i++)); do
+  [[ -z $(runners) ]] && exit 0
+  sleep 0.1
+done
+echo 'the copied runner is still there' >&2
+exit 1

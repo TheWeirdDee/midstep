@@ -1,0 +1,83 @@
+#!/bin/bash -p
+# midstep-replay --step N --timeout SECONDS [--patch FILE]
+# Runs a recorded step once, in a fork of the machine as it was before that step. The step's output goes to stdout. The
+# last line of stderr is the result, apart from the output, so that a step cannot print itself a different one.
+set -uo pipefail
+own_path=/usr/sbin:/usr/bin:/sbin:/bin
+PATH=$own_path
+home=$(cd "${BASH_SOURCE[0]%/*}/.." && pwd)
+state=/run/midstep run_as=runner git=/usr/bin/git
+while IFS='=' read -r key value; do
+  case $key in state | run_as | git) printf -v "$key" '%s' "$value" ;; esac
+done <"$home/etc/shim.conf"
+
+refuse() {
+  echo "midstep-replay: $1" >&2
+  exit 3
+}
+step='' seconds='' patch=''
+while (($# > 0)); do
+  case $1 in
+    --step) step=${2-} ;;
+    --timeout) seconds=${2-} ;;
+    --patch) patch=${2-} ;;
+    *) refuse "unknown option $1" ;;
+  esac
+  shift 2 || refuse 'an option has no value'
+done
+[[ $step =~ ^[1-9][0-9]{0,3}$ ]] || refuse 'bad step'
+[[ $seconds =~ ^[1-9][0-9]{0,3}$ ]] || refuse 'bad timeout'
+record=$state/steps/$step
+[[ -f $record/script && -s $record/env ]] || refuse 'this step was not recorded here'
+# One fork, one replay. A second would start from what the first one left behind.
+mkdir "$state/replayed" 2>/dev/null || refuse 'this fork was already used'
+
+as=()
+[[ -n $run_as ]] && as=(runuser -u "$run_as" --)
+mapfile -d '' -t vars <"$record/env"
+cwd=$(<"$record/cwd")
+workspace=$cwd
+for var in "${vars[@]}"; do [[ $var == GITHUB_WORKSPACE=?* ]] && workspace=${var#*=}; done
+cd "$cwd" || refuse 'the working directory is gone'
+
+if [[ -n $patch ]]; then
+  # Checked as a whole before any of it is applied, by the job's own user and not by root.
+  "${as[@]}" "$git" -c core.hooksPath=/dev/null -C "$workspace" apply --check --whitespace=nowarn - <"$patch" >&2 || refuse 'the change does not apply'
+  "${as[@]}" "$git" -c core.hooksPath=/dev/null -C "$workspace" apply --whitespace=nowarn - <"$patch" >&2 || refuse 'the change does not apply'
+fi
+
+# The same file the runner wrote, so that $0 is the same, unless something has changed it since.
+script=$(<"$record/path")
+cmp -s -- "$script" "$record/script" || script=$record/script
+user_path=$own_path
+for var in "${vars[@]}"; do [[ $var == PATH=?* ]] && user_path=${var#PATH=}; done
+bash=$(PATH=$user_path type -P bash) || refuse 'there is no bash on the PATH of the step'
+
+ticks() {
+  local up
+  read -r up _ </proc/uptime
+  up=${up/./}
+  echo $((10#$up * 10))
+}
+began=$(ticks)
+# Both run in jobs of their own, so that a timeout ends everything the step started.
+set -m
+"${as[@]}" env -i "${vars[@]}" "SHLVL=$(<"$record/shlvl")" "$bash" --noprofile --norc -e -o pipefail "$script" </dev/null 2>&1 &
+child=$!
+(
+  sleep "$seconds"
+  : >"$state/timed-out"
+  kill -TERM -- "-$child"
+  sleep 5
+  kill -KILL -- "-$child"
+) >/dev/null 2>&1 &
+timer=$!
+set +m
+wait "$child" 2>/dev/null
+code=$?
+took=$(($(ticks) - began))
+kill -KILL -- "-$timer" 2>/dev/null
+wait "$timer" 2>/dev/null
+timed=0
+[[ -e $state/timed-out ]] && timed=1
+printf '\nmidstep-replay-result exit=%d ms=%d timeout=%d\n' "$code" "$took" "$timed" >&2

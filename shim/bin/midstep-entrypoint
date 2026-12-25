@@ -1,0 +1,30 @@
+#!/bin/bash -p
+# Started as root when a runner machine boots. Waits for one GitHub registration, uses it for one job, and ends.
+set -uo pipefail
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+state=/run/midstep
+jit=$state/jit.b64
+install -d -m 0700 -o runner -g runner "$state"
+
+for ((i = 0; i < 1200; i++)); do
+  [[ -s $jit ]] && break
+  sleep 0.25
+done
+[[ -s $jit ]] || { echo 'no registration arrived' >&2; exit 1; }
+# Read once and removed before anything of the job runs. It stays in the runner's memory, which is why every point of
+# this machine is treated as a secret.
+ACTIONS_RUNNER_INPUT_JITCONFIG=$(<"$jit")
+rm -f "$jit"
+export ACTIONS_RUNNER_INPUT_JITCONFIG
+
+cd /opt/actions-runner || exit 1
+runuser -u runner -- env HOME=/home/runner USER=runner \
+  ACTIONS_RUNNER_HOOK_JOB_STARTED=/opt/midstep/bin/job-started.sh \
+  ACTIONS_RUNNER_HOOK_JOB_COMPLETED=/opt/midstep/bin/job-completed.sh \
+  ./run.sh &
+unset ACTIONS_RUNNER_INPUT_JITCONFIG
+wait $!
+code=$?
+# A machine ends with this command. In a copy the runner has been killed on purpose and the machine has to stay.
+if [[ -e $state/quarantined ]]; then exec sleep infinity; fi
+exit "$code"

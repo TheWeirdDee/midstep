@@ -1,0 +1,180 @@
+#!/bin/bash -p
+# The step shell. GitHub runs it as `midstep-shell SCRIPT`. It runs SCRIPT exactly as `shell: bash` would, once, and
+# asks for a checkpoint of the whole machine before it and, if it fails, after it.
+#
+# The rule everything here follows: from the moment `arm` is sent this process may be running in two machines at once,
+# the original and a copy of its memory. Until the broker answers `release` or `uncaptured`, nothing is run. A copy is
+# told `hold` and stops here for ever.
+#
+# -p keeps bash from reading BASH_ENV, SHELLOPTS or exported functions, so the step's environment runs nothing here.
+# Nothing is written to the step's stdout or stderr, and nothing is added to its environment.
+
+script=${1-}
+user_umask=$(umask)
+user_path=$PATH
+home=$(cd "${BASH_SOURCE[0]%/*}/.." && pwd)
+umask 077
+PATH=/usr/bin:/bin
+
+readonly VERSION=1
+broker='' state=/run/midstep curl=/usr/bin/curl
+poll=0.5        # seconds between questions
+polls=120       # questions asked while armed before giving up
+confirm=60      # questions asked while GitHub's assignment is still unconfirmed
+while IFS='=' read -r key value; do
+  case $key in
+    broker | state | curl | poll | polls | confirm) printf -v "$key" '%s' "$value" ;;
+  esac
+done <"$home/etc/shim.conf"
+
+bash=$(PATH=$user_path type -P bash)
+exec 3>&1 4>&2 5<&0 </dev/null >>"$state/shim.log" 2>&1
+
+log() { printf '%(%FT%TZ)T [%s] %s\n' -1 "$$" "$*"; }
+ticks() { # milliseconds that never go backwards, from the kernel's uptime
+  local up
+  read -r up _ </proc/uptime
+  up=${up/./}
+  echo $((10#$up * 10))
+}
+
+canceled=''
+trap 'canceled=INT' INT
+trap 'canceled=TERM' TERM
+trap '' HUP PIPE
+
+# One question to the broker. Sets `verdict` and `detail`. Fails when there was no answer that can be understood.
+ask() {
+  local answer field fields=()
+  for field in "$@"; do fields+=(--data-urlencode "$field"); done
+  verdict='' detail=''
+  # An empty environment, so that a proxy or library path set by the step cannot redirect this call.
+  answer=$(env -i "$curl" -q -sS --noproxy '*' --connect-timeout 2 --max-time 5 "${fields[@]}" "$broker/v1/checkpoint" 3>&- 4>&- 5<&-) || return 1
+  [[ $answer =~ ^(registered|release|wait|hold|uncaptured|ok)(\ ([A-Za-z0-9_.:-]{1,64}))?$ ]] || return 1
+  verdict=${BASH_REMATCH[1]} detail=${BASH_REMATCH[3]-}
+}
+
+# What a copy never shares with its original: the host name and the address the cluster gave this machine.
+identity() { env -i "$home/bin/midstep-identity" 3>&- 4>&- 5<&- || true; }
+
+freeze() {
+  log "hold: $1"
+  trap '' INT TERM
+  while :; do sleep 3600 3>&- 4>&- 5<&-; done
+}
+
+pause() { sleep "$poll" 3>&- 4>&- 5<&-; }
+
+# barrier pre|failure
+barrier() {
+  local kind=$1 id='' tries=0 misses=0 asked=0 self
+  shift
+  # Not armed yet, so no copy can exist. If nobody answers, the step goes on without a point.
+  while [[ -z $id ]]; do
+    [[ -n $canceled ]] && return
+    if ask op=register "kind=$kind" "ordinal=$ordinal" "nonce=$nonce" "script=$digest" "shim=$VERSION" \
+      "run=${GITHUB_RUN_ID-}" "attempt=${GITHUB_RUN_ATTEMPT-}" "$@"; then
+      case $verdict in
+        registered) id=$detail ;;
+        hold) freeze "$detail" ;;
+        wait) ((++tries > confirm)) && log "$kind: not confirmed, going on without a point" && return ;;
+        *) log "$kind: no point: ${detail:-$verdict}" && return ;;
+      esac
+    else
+      ((++misses >= 3)) && log "$kind: no broker, going on without a point" && return
+    fi
+    [[ -z $id ]] && pause
+  done
+
+  self=$(identity)
+  log "$kind: arming $id"
+  # Even an unanswered `arm` may have arrived. From here on only an explicit answer lets the step run.
+  ask op=arm "barrier=$id" "nonce=$nonce" || true
+  while :; do
+    case $verdict in
+      release | uncaptured) log "$kind: $verdict ${detail}" && return ;;
+      hold) freeze "$detail" ;;
+    esac
+    # Counted in questions, not in time: a copy wakes with its clock moved, and would think its time was up.
+    ((++asked > polls)) && break
+    pause
+    [[ -n $canceled ]] && return
+    ask op=poll "barrier=$id" "nonce=$nonce" || true
+  done
+
+  # Nobody has decided. The original may go on; a copy must not. The broker knows which this is, and if it cannot be
+  # reached, a changed name or address does.
+  for ((tries = 0; tries < 3; tries++)); do
+    if ask op=abandon "barrier=$id" "nonce=$nonce"; then
+      [[ $verdict == hold ]] && freeze "$detail"
+      log "$kind: gave up waiting" && return
+    fi
+    pause
+  done
+  [[ $(identity) == "$self" ]] || freeze 'this machine is a copy'
+  log "$kind: gave up waiting, and the broker is gone"
+}
+
+ordinal=0
+if [[ -n $broker && -r $script ]] && mkdir -p "$state/steps"; then
+  # mkdir is atomic, so two steps can never take one number.
+  for ((ordinal = 1; ordinal <= 1000; ordinal++)); do mkdir "$state/steps/$ordinal" && break; done
+  record=$state/steps/$ordinal
+  cp -- "$script" "$record/script"
+  printf '%s' "$script" >"$record/path"
+  printf '%s' "$PWD" >"$record/cwd"
+  printf '%s' "$((SHLVL - 1))" >"$record/shlvl"
+  # The environment this process was started with, before bash touched any of it.
+  if ! cat "/proc/$$/environ" >"$record/env" || [[ ! -s $record/env ]]; then PATH=$user_path /usr/bin/env -0 >"$record/env"; fi
+  read -r digest _ < <(sha256sum <"$script")
+  read -r nonce < <(od -An -N16 -tx1 /dev/urandom | tr -d ' \n' && echo)
+  echo "$$" >"$state/shim.pid"
+  barrier pre
+fi
+
+if [[ -n $canceled ]]; then
+  log "canceled before the step ran"
+  exit 130
+fi
+
+log "step $ordinal starts"
+began=$(ticks)
+umask "$user_umask"
+PATH=$user_path
+# In a job of its own the step keeps the default SIGINT, which a plain background command would lose. bash added one
+# to SHLVL when it started this file. `env` puts it back, because bash itself changes it again for some commands.
+set -m
+/usr/bin/env "SHLVL=$((SHLVL - 1))" "$bash" --noprofile --norc -e -o pipefail "$script" <&5 >&3 2>&4 3>&- 4>&- 5<&- &
+child=$!
+set +m
+trap 'canceled=INT; kill -INT "$child"' INT
+trap 'canceled=TERM; kill -TERM "$child"' TERM
+[[ -n $canceled ]] && kill "-$canceled" "$child"
+while :; do
+  before=$canceled
+  canceled=''
+  wait "$child"
+  code=$?
+  # A signal cuts `wait` short. Ask again: bash remembers the exit status of a child that has ended.
+  [[ -z $canceled ]] && canceled=$before && break
+done
+PATH=/usr/bin:/bin
+umask 077
+log "step $ordinal ended with $code"
+
+if ((ordinal > 0)); then
+  took=$(($(ticks) - began))
+  tries=3
+  [[ -n $canceled ]] && tries=1
+  while ((tries-- > 0)); do
+    ask op=finish "ordinal=$ordinal" "nonce=$nonce" "exit=$code" "ms=$took" && break
+    pause
+  done
+  [[ $verdict == hold ]] && freeze "$detail"
+  # GitHub kills a canceled step ten seconds after asking it to stop. There is no time for a point, and no use for one.
+  trap 'canceled=INT' INT
+  trap 'canceled=TERM' TERM
+  [[ -z $canceled ]] && ((code != 0)) && barrier failure "exit=$code"
+  rm -f "$state/shim.pid"
+fi
+exit "$code"

@@ -1,0 +1,41 @@
+#!/bin/bash -p
+# midstep-probe KEY
+# The fixed questions an owner may ask a fork. None of them takes any input, starts a service or changes anything.
+set -uo pipefail
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+state=/run/midstep
+last_step() { find "$state/steps" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort -n | tail -1; }
+
+case ${1-} in
+  processes)
+    # Names, not arguments: an argument can be a credential.
+    ps -eo pid,user,etimes,comm --sort=-etimes --no-headers | grep -v ' \[' | head -100
+    ;;
+  step)
+    step=$(last_step)
+    [[ -n $step ]] || { echo 'no step was recorded'; exit 1; }
+    echo "step: $step"
+    echo "directory: $(<"$state/steps/$step/cwd")"
+    echo 'command:'
+    head -c 8192 "$state/steps/$step/script" | sed 's/^/  /'
+    echo
+    echo 'environment (names only):'
+    cut -z -d= -f1 "$state/steps/$step/env" | tr '\0' '\n' | sort | sed 's/^/  /'
+    ;;
+  workspace)
+    step=$(last_step)
+    cwd=$(<"$state/steps/$step/cwd") || exit 1
+    runuser -u runner -- git -c core.hooksPath=/dev/null -c core.fsmonitor=false -C "$cwd" log -1 --format='commit %H'
+    runuser -u runner -- git -c core.hooksPath=/dev/null -c core.fsmonitor=false -C "$cwd" status --short | head -100
+    ;;
+  sockets)
+    ip -brief address
+    ss -lntu
+    ;;
+  orders) exec /opt/midstep/fixture/orders ;;
+  nonce) exec /opt/midstep/fixture/nonce ;;
+  *)
+    echo 'unknown question' >&2
+    exit 2
+    ;;
+esac
