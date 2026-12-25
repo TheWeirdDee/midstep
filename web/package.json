@@ -4,8 +4,13 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "scripts": { "dev": "vite", "build": "vite build" },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
   "dependencies": {
+    "@fontsource/barlow": "6.0.0",
+    "@fontsource/red-hat-mono": "6.0.0",
     "@midstep/contract": "0.1.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -15,6 +20,7 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.4.0",
+    "marked": "18.4.4",
     "vite": "8.4.6"
   }
 }
