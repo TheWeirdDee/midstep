@@ -1,0 +1,122 @@
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+import { BARE } from '../playwright.config.ts';
+import { expect, NOBODY, openRun, signIn, test } from './fixtures.ts';
+
+const PUBLIC = [
+  '/',
+  '/runs',
+  '/report',
+  ...['mechanism', 'install', 'github-app', 'coverage', 'security', 'operations', 'api', 'benchmarks', 'capabilities', 'architecture'].map(
+    (name) => `/docs/${name}`,
+  ),
+  '/no/such/page',
+];
+
+/** What has to hold on every page at every size. */
+async function holds(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  await expect(page.getByText(/^Loading /)).toHaveCount(0);
+  await expect(page).toHaveTitle(/ · Midstep$/);
+  const wide = await page.evaluate(() => {
+    const room = document.documentElement.clientWidth;
+    if (document.documentElement.scrollWidth <= room) return [];
+    return [...document.querySelectorAll('body *')]
+      .filter((e) => e.getBoundingClientRect().right > room + 1 && e.closest('.scroll, pre') === null)
+      .map((e) => `${e.tagName}.${e.className}`);
+  });
+  expect(wide, 'nothing is wider than the screen').toEqual([]);
+  const small = await page.evaluate(() =>
+    [...document.querySelectorAll('button, input, select, summary, a.button, nav a')]
+      .map((e) => ({ what: `${e.tagName} ${e.textContent.trim().slice(0, 30)}`, box: e.getBoundingClientRect() }))
+      .filter(({ box }) => box.width > 0 && box.left >= 0 && box.top > -100 && (box.height < 24 || box.width < 24))
+      .map(({ what, box }) => `${what} ${Math.round(box.width)}x${Math.round(box.height)}`),
+  );
+  // The box of a checkbox is small, but its whole label can be pressed.
+  expect(
+    small.filter((s) => !s.startsWith('INPUT')),
+    'everything can be hit with a finger',
+  ).toEqual([]);
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+}
+
+for (const path of PUBLIC) {
+  test(`public page ${path}`, async ({ page }) => {
+    await page.goto(path);
+    await holds(page);
+  });
+}
+
+test('the page to sign in', async ({ page, quiet }) => {
+  quiet.allow.push(NOBODY);
+  await page.goto('/app');
+  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+  await holds(page);
+});
+
+test('the owner’s pages', async ({ page, quiet }) => {
+  await signIn(page);
+  await holds(page);
+  const run = await openRun(page);
+  await holds(page);
+  for (const path of [`${run}/inspect`, `${run}/replays`, '/app/settings']) {
+    await page.goto(path);
+    await holds(page);
+  }
+  quiet.allow.push(/status of 404/);
+  await page.goto('/app/runs/no-such-run');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await holds(page);
+});
+
+test('a copy of the repository with no configuration says what is missing', async ({ page, quiet }) => {
+  quiet.allow.push(NOBODY);
+  await page.goto(BARE);
+  await expect(page.getByRole('contentinfo')).toContainText('Infrastructure not connected');
+  await holds(page);
+  await page.goto(`${BARE}/report`);
+  await expect(page.getByText('No live run has been recorded yet').first()).toBeVisible();
+  await holds(page);
+  await page.goto(`${BARE}/runs`);
+  await expect(page.getByText('No run has been published yet.')).toBeVisible();
+  await page.goto(`${BARE}/app`);
+  await expect(page.getByText('Nobody can sign in yet.')).toBeVisible();
+  await holds(page);
+});
+
+test('the keyboard is enough', async ({ page }) => {
+  await page.goto('/');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to the content' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#main$/);
+  await page.keyboard.press('Tab');
+  const first = page.getByRole('link', { name: 'Set it up' });
+  await expect(first).toBeFocused();
+  expect(await first.evaluate((e) => getComputedStyle(e).outlineStyle)).not.toBe('none');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: 'Install' })).toBeFocused();
+});
+
+test('every link inside the site leads to a page', async ({ page, request }) => {
+  const seen = new Set<string>();
+  const queue = ['/'];
+  const broken: string[] = [];
+  while (queue.length > 0) {
+    const path = queue.shift()!;
+    await page.goto(path);
+    await expect(page.getByText(/^Loading /)).toHaveCount(0);
+    if (await page.getByRole('heading', { level: 1, name: 'There is no such page' }).isVisible()) broken.push(path);
+    const hash = path.split('#')[1];
+    if (hash !== undefined && (await page.locator(`[id="${hash}"]`).count()) === 0) broken.push(path);
+    for (const href of await page.locator('a[href^="/"]').evaluateAll((all) => all.map((a) => a.getAttribute('href') ?? ''))) {
+      if (seen.has(href) || href.startsWith('/app') || href.startsWith('/auth')) continue;
+      seen.add(href);
+      queue.push(href);
+    }
+  }
+  expect(broken).toEqual([]);
+  expect(seen.size).toBeGreaterThan(12);
+  expect((await request.get('/assets/no-such-file.js')).status()).toBe(404);
+});
