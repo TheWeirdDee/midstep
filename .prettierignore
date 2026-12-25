@@ -1,0 +1,9 @@
+node_modules
+dist
+package-lock.json
+var
+internal
+results
+PRD*.md
+playwright-report
+test-results

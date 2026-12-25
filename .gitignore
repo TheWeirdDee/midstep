@@ -1,0 +1,38 @@
+# Private build specifications and working notes - never published
+PRD*.md
+PRD*/
+*Agent_Prompt*.md
+internal/
+
+# Secrets and live configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+id_rsa*
+id_ed25519*
+.virtax-state/
+deploy/cluster.toml
+deploy/*.local.*
+
+# Runtime state, raw captures and evidence that has not been sanitised
+var/
+*.db
+*.db-shm
+*.db-wal
+results/raw/
+
+# Build output and tooling
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.log
+.vite/
+.claude/
+.vscode/
+.DS_Store
+Thumbs.db

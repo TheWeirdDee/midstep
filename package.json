@@ -1,0 +1,50 @@
+{
+  "name": "midstep",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Step back into the failed job: checkpoint supported CI steps on virtax, inspect the live state, replay a step in an isolated fork.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "workspaces": [
+    "contract",
+    "controller",
+    "services/host",
+    "bench",
+    "web"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "start": "node controller/src/main.ts",
+    "build": "npm run build -w web && npm run build -w services/host",
+    "typecheck": "tsc -p tsconfig.json && tsc -p web/tsconfig.json",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "check": "node scripts/check.mjs",
+    "capabilities": "node bench/src/cli.ts capabilities",
+    "test-live": "node bench/src/cli.ts test-live",
+    "judge": "node bench/src/cli.ts judge",
+    "judge-full": "node bench/src/cli.ts judge-full",
+    "results": "node bench/src/cli.ts results",
+    "cleanup-plan": "node bench/src/cli.ts cleanup-plan",
+    "cleanup-owned": "node bench/src/cli.ts cleanup-owned",
+    "secret-scan": "node scripts/secret-scan.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.1",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "vitest": "5.1.2"
+  }
+}

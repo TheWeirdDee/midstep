@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.base.json",
+  "include": [
+    "contract/src",
+    "controller/src",
+    "controller/test",
+    "services/host/src",
+    "services/host/test",
+    "bench/src",
+    "bench/test",
+    "shim/test",
+    "fixtures/test",
+    "e2e",
+    "*.config.ts"
+  ]
+}

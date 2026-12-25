@@ -1,0 +1,342 @@
+import { z } from 'zod';
+import {
+  ATTEMPT_STATES,
+  BATCH_STATES,
+  CAPTURE_MODES,
+  JOB_STATES,
+  POINT_ROLES,
+  POINT_STATES,
+  SESSION_STATES,
+  STEP_STATES,
+} from './states.ts';
+
+export const errorBody = z.strictObject({
+  error: z.strictObject({
+    code: z.string(),
+    message: z.string(),
+    correlationId: z.string(),
+    retryable: z.boolean(),
+  }),
+});
+export type ErrorBody = z.infer<typeof errorBody>;
+
+/** Evidence levels, weakest to strongest. `contract_tested` ran against the SDK's own fake, never a cluster. */
+export const CAPABILITY_STATUSES = [
+  'not_tested',
+  'documented',
+  'compile_verified',
+  'contract_tested',
+  'live_verified',
+  'failed',
+  'unavailable',
+] as const;
+export type CapabilityStatus = (typeof CAPABILITY_STATUSES)[number];
+
+export const capability = z.strictObject({
+  key: z.string(),
+  title: z.string(),
+  status: z.enum(CAPABILITY_STATUSES),
+  requiredFor: z.array(z.string()),
+  detail: z.string(),
+  build: z.string().nullable(),
+  checkedAt: z.string().nullable(),
+});
+export type Capability = z.infer<typeof capability>;
+
+/** A thing the UI may offer. When it is off, `blockers` says exactly why. */
+export const feature = z.strictObject({
+  key: z.enum(['capture', 'inspect', 'replay', 'terminal', 'github', 'auth']),
+  enabled: z.boolean(),
+  blockers: z.array(z.strictObject({ code: z.string(), message: z.string() })),
+});
+export type Feature = z.infer<typeof feature>;
+
+export const statusResponse = z.strictObject({
+  version: z.string(),
+  infrastructure: z.strictObject({
+    connected: z.boolean(),
+    code: z.string(),
+    message: z.string(),
+    build: z.string().nullable(),
+  }),
+  features: z.array(feature),
+  capabilities: z.array(capability),
+});
+export type StatusResponse = z.infer<typeof statusResponse>;
+
+export const healthResponse = z.strictObject({
+  status: z.enum(['ok', 'degraded']),
+  database: z.enum(['ok', 'error']),
+  infrastructure: z.enum(['connected', 'not_connected']),
+});
+
+export const pointView = z.strictObject({
+  id: z.string(),
+  role: z.enum(POINT_ROLES),
+  state: z.enum(POINT_STATES),
+  requestedAt: z.string(),
+  readyAt: z.string().nullable(),
+  acceptMs: z.number().nullable(),
+  readyMs: z.number().nullable(),
+  expiresAt: z.string().nullable(),
+  reason: z.string().nullable(),
+  usable: z.boolean(),
+  unusableReason: z.string().nullable(),
+});
+export type PointView = z.infer<typeof pointView>;
+
+export const stepView = z.strictObject({
+  id: z.string(),
+  ordinal: z.number(),
+  name: z.string().nullable(),
+  kind: z.string(),
+  coverage: z.enum(['observed', 'unsupported']),
+  unsupportedReason: z.string().nullable(),
+  state: z.enum(STEP_STATES),
+  exitCode: z.number().nullable(),
+  startedAt: z.string().nullable(),
+  finishedAt: z.string().nullable(),
+  durationMs: z.number().nullable(),
+  points: z.array(pointView),
+});
+export type StepView = z.infer<typeof stepView>;
+
+export const jobSummary = z.strictObject({
+  id: z.string(),
+  source: z.enum(['github', 'driver']),
+  repo: z.string(),
+  name: z.string(),
+  ref: z.string().nullable(),
+  headSha: z.string().nullable(),
+  runUrl: z.string().nullable(),
+  state: z.enum(JOB_STATES),
+  errorCode: z.string().nullable(),
+  requestedMode: z.enum(CAPTURE_MODES),
+  effectiveMode: z.enum(CAPTURE_MODES),
+  modeReason: z.string().nullable(),
+  queuedAt: z.string(),
+  startedAt: z.string().nullable(),
+  finishedAt: z.string().nullable(),
+});
+export type JobSummary = z.infer<typeof jobSummary>;
+
+export const attemptView = z.strictObject({
+  id: z.string(),
+  ordinal: z.number(),
+  state: z.enum(ATTEMPT_STATES),
+  exitCode: z.number().nullable(),
+  errorCode: z.string().nullable(),
+  launchMs: z.number().nullable(),
+  runMs: z.number().nullable(),
+  log: z.string().nullable(),
+  logTruncated: z.boolean(),
+});
+export type AttemptView = z.infer<typeof attemptView>;
+
+export const batchCounts = z.strictObject({
+  requested: z.number(),
+  launched: z.number(),
+  completed: z.number(),
+  passed: z.number(),
+  commandFailed: z.number(),
+  timedOut: z.number(),
+  infraFailed: z.number(),
+  canceled: z.number(),
+  pending: z.number(),
+});
+export type BatchCounts = z.infer<typeof batchCounts>;
+
+export const batchView = z.strictObject({
+  id: z.string(),
+  jobId: z.string(),
+  stepId: z.string(),
+  pointId: z.string(),
+  state: z.enum(BATCH_STATES),
+  createdAt: z.string(),
+  finishedAt: z.string().nullable(),
+  patch: z.strictObject({ id: z.string(), sourceSha: z.string(), targetSha: z.string(), files: z.array(z.string()) }).nullable(),
+  counts: batchCounts,
+  summary: z.string(),
+  attempts: z.array(attemptView),
+});
+export type BatchView = z.infer<typeof batchView>;
+
+export const sessionView = z.strictObject({
+  id: z.string(),
+  jobId: z.string(),
+  pointId: z.string(),
+  state: z.enum(SESSION_STATES),
+  createdAt: z.string(),
+  expiresAt: z.string(),
+  errorCode: z.string().nullable(),
+  probes: z.array(z.strictObject({ key: z.string(), title: z.string() })),
+});
+export type SessionView = z.infer<typeof sessionView>;
+
+export const jobDetail = z.strictObject({
+  job: jobSummary,
+  steps: z.array(stepView),
+  batches: z.array(batchView),
+  sessions: z.array(sessionView),
+});
+export type JobDetail = z.infer<typeof jobDetail>;
+
+export const repoView = z.strictObject({
+  id: z.string(),
+  fullName: z.string(),
+  trustedRef: z.string(),
+  trustedWorkflow: z.string(),
+  eligibility: z.enum(['pending', 'eligible', 'blocked']),
+  eligibilityReason: z.string().nullable(),
+  captureMode: z.enum(CAPTURE_MODES),
+  retentionHours: z.number(),
+  policyVersion: z.number(),
+});
+export type RepoView = z.infer<typeof repoView>;
+
+export const meResponse = z.strictObject({
+  user: z.strictObject({ id: z.string(), login: z.string(), kind: z.enum(['github', 'local-operator']) }),
+  csrfToken: z.string(),
+  expiresAt: z.string(),
+});
+export type MeResponse = z.infer<typeof meResponse>;
+
+export const limitsView = z.strictObject({
+  machines: z.strictObject({ used: z.number(), cap: z.number() }),
+  cpus: z.strictObject({ used: z.number(), cap: z.number() }),
+  memoryMiB: z.strictObject({ used: z.number(), cap: z.number() }),
+  points: z.strictObject({ used: z.number(), cap: z.number() }),
+  queued: z.number(),
+  provisional: z.boolean(),
+});
+export type LimitsView = z.infer<typeof limitsView>;
+
+export const jobsResponse = z.strictObject({ jobs: z.array(jobSummary), limits: limitsView });
+export type JobsResponse = z.infer<typeof jobsResponse>;
+export const reposResponse = z.strictObject({ repos: z.array(repoView) });
+export type ReposResponse = z.infer<typeof reposResponse>;
+
+export const enrollRequest = z.strictObject({
+  githubRepoId: z.number().int().positive(),
+  installationId: z.number().int().positive().nullable().default(null),
+  fullName: z.string().regex(/^[A-Za-z0-9_.-]{1,39}\/[A-Za-z0-9_.-]{1,100}$/),
+  trustedRef: z.string().regex(/^refs\/heads\/[A-Za-z0-9_./-]{1,200}$/),
+  trustedWorkflow: z.string().regex(/^\.github\/workflows\/[A-Za-z0-9_.-]{1,100}\.ya?ml$/),
+  captureMode: z.enum(CAPTURE_MODES).default('rolling'),
+  retentionHours: z.number().int().min(1).max(72).default(24),
+  /** v2 only accepts jobs that need no secrets, and the owner has to say so. */
+  confirmsNoSecrets: z.literal(true),
+});
+export type EnrollRequest = z.input<typeof enrollRequest>;
+
+export const updateRepoRequest = z.strictObject({
+  captureMode: z.enum(CAPTURE_MODES),
+  retentionHours: z.number().int().min(1).max(72),
+  policyVersion: z.number().int().positive(),
+});
+export type UpdateRepoRequest = z.infer<typeof updateRepoRequest>;
+
+export const replayRequest = z.strictObject({
+  count: z.number().int().min(1).max(20),
+  patchId: z.string().max(64).nullable().default(null),
+});
+export type ReplayRequest = z.input<typeof replayRequest>;
+
+const sha = z.string().regex(/^[0-9a-f]{40}$/);
+export const patchRequest = z.strictObject({ targetSha: sha });
+export const patchView = z.strictObject({
+  id: z.string(),
+  status: z.enum(['accepted', 'rejected']),
+  sourceSha: z.string(),
+  targetSha: z.string(),
+  files: z.array(z.string()),
+  reasons: z.array(z.strictObject({ code: z.string(), path: z.string().nullable(), message: z.string() })),
+});
+export type PatchView = z.infer<typeof patchView>;
+
+export const probeRequest = z.strictObject({ probe: z.string().max(64) });
+export const probeResult = z.strictObject({
+  probe: z.string(),
+  exitCode: z.number(),
+  output: z.string(),
+  truncated: z.boolean(),
+  durationMs: z.number(),
+});
+export type ProbeResult = z.infer<typeof probeResult>;
+
+export const terminalTicket = z.strictObject({ ticket: z.string(), expiresAt: z.string() });
+
+/** Sanitised, owner-published evidence. Provider ids and anything the guest wrote are never part of it. */
+export const publicRun = z.strictObject({
+  id: z.string(),
+  mode: z.enum(['github', 'driver']),
+  publishedAt: z.string(),
+  startedAt: z.string().nullable(),
+  outcome: z.enum(['passed', 'failed', 'canceled', 'infra_error', 'expired']),
+  captureMode: z.enum(CAPTURE_MODES),
+  runUrl: z.string().nullable(),
+  headSha: z.string().nullable(),
+  steps: z.array(
+    z.strictObject({
+      ordinal: z.number(),
+      coverage: z.enum(['observed', 'unsupported']),
+      state: z.enum(STEP_STATES),
+      exitCode: z.number().nullable(),
+      durationMs: z.number().nullable(),
+      points: z.array(
+        z.strictObject({
+          role: z.enum(POINT_ROLES),
+          state: z.enum(POINT_STATES),
+          acceptMs: z.number().nullable(),
+          readyMs: z.number().nullable(),
+        }),
+      ),
+    }),
+  ),
+  replays: z.array(z.strictObject({ stepOrdinal: z.number(), patched: z.boolean(), counts: batchCounts, summary: z.string() })),
+});
+export type PublicRun = z.infer<typeof publicRun>;
+
+export const stat = z.strictObject({
+  metric: z.string(),
+  unit: z.enum(['ms', 'bytes', 'count']),
+  n: z.number(),
+  failures: z.number(),
+  median: z.number().nullable(),
+  p95: z.number().nullable(),
+  min: z.number().nullable(),
+  max: z.number().nullable(),
+  method: z.string(),
+  notMeasured: z.string().nullable(),
+});
+export type Stat = z.infer<typeof stat>;
+
+export const evidenceReport = z.strictObject({
+  schema: z.literal('midstep.evidence.v1'),
+  generatedAt: z.string(),
+  gitSha: z.string().nullable(),
+  mode: z.enum(['none', 'driver', 'github']),
+  host: z
+    .strictObject({
+      virtaxBuild: z.string(),
+      sdkVersion: z.string(),
+      architecture: z.string(),
+      nodes: z.number(),
+      virtualization: z.enum(['bare-metal', 'nested', 'unknown']),
+    })
+    .nullable(),
+  notMeasured: z.string().nullable(),
+  stats: z.array(stat),
+  checks: z.array(
+    z.strictObject({
+      id: z.string(),
+      title: z.string(),
+      result: z.enum(['pass', 'fail', 'not_run']),
+      detail: z.string(),
+    }),
+  ),
+});
+export type EvidenceReport = z.infer<typeof evidenceReport>;
+
+export const publicResults = z.strictObject({ report: evidenceReport, runs: z.array(publicRun) });
+export type PublicResults = z.infer<typeof publicResults>;

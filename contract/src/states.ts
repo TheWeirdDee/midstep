@@ -1,0 +1,175 @@
+/**
+ * Every lifecycle in Midstep is a closed set of states with explicit edges. A transition that is not
+ * listed here is a bug, and `assertTransition` turns it into one instead of letting it reach the database.
+ */
+export const JOB_STATES = [
+  'queued',
+  'provisioning',
+  'running',
+  'finishing',
+  'passed',
+  'failed',
+  'canceled',
+  'expired',
+  'infra_error',
+] as const;
+export type JobState = (typeof JOB_STATES)[number];
+
+export const STEP_STATES = ['blocked', 'running', 'passed', 'failed', 'canceled', 'unknown'] as const;
+export type StepState = (typeof STEP_STATES)[number];
+
+/** `capturing` means the cluster accepted the capture. Only `ready` means the machine state is durable and usable. */
+export const POINT_STATES = ['requested', 'capturing', 'ready', 'failed', 'evicted', 'deleting', 'deleted'] as const;
+export type PointState = (typeof POINT_STATES)[number];
+
+export const POINT_ROLES = ['pre', 'failure'] as const;
+export type PointRole = (typeof POINT_ROLES)[number];
+
+export const CAPTURE_MODES = ['full-history', 'rolling', 'failure-only', 'disabled'] as const;
+export type CaptureMode = (typeof CAPTURE_MODES)[number];
+
+export const BARRIER_STATES = ['registered', 'armed', 'releasable', 'released', 'uncaptured', 'abandoned'] as const;
+export type BarrierState = (typeof BARRIER_STATES)[number];
+
+export const ATTEMPT_STATES = [
+  'queued',
+  'launching',
+  'running',
+  'passed',
+  'command_failed',
+  'timed_out',
+  'infra_failed',
+  'canceled',
+] as const;
+export type AttemptState = (typeof ATTEMPT_STATES)[number];
+
+export const BATCH_STATES = ['open', 'completed', 'canceled'] as const;
+export type BatchState = (typeof BATCH_STATES)[number];
+
+export const SESSION_STATES = ['queued', 'opening', 'ready', 'closing', 'closed', 'expired', 'canceled', 'failed'] as const;
+export type SessionState = (typeof SESSION_STATES)[number];
+
+export const RESOURCE_KINDS = ['network', 'disk', 'machine', 'point'] as const;
+export type ResourceKind = (typeof RESOURCE_KINDS)[number];
+
+export const RESOURCE_STATES = ['live', 'deleting', 'deleted', 'quarantined'] as const;
+export type ResourceState = (typeof RESOURCE_STATES)[number];
+
+export const MACHINE_ROLES = ['original', 'fork', 'template', 'driver'] as const;
+export type MachineRole = (typeof MACHINE_ROLES)[number];
+
+export const OPERATION_STATES = ['intent', 'in_flight', 'unknown', 'succeeded', 'failed'] as const;
+export type OperationState = (typeof OPERATION_STATES)[number];
+
+type Edges<S extends string> = Readonly<Record<S, readonly S[]>>;
+
+export const JOB_EDGES: Edges<JobState> = {
+  queued: ['provisioning', 'running', 'canceled', 'expired', 'infra_error', 'finishing'],
+  // Back to queued when GitHub gives this job's runner to another job.
+  provisioning: ['running', 'queued', 'canceled', 'expired', 'infra_error', 'finishing'],
+  running: ['finishing', 'canceled', 'infra_error'],
+  finishing: ['passed', 'failed', 'canceled', 'infra_error'],
+  passed: [],
+  failed: [],
+  canceled: [],
+  expired: [],
+  infra_error: [],
+};
+
+export const STEP_EDGES: Edges<StepState> = {
+  blocked: ['running', 'canceled', 'unknown'],
+  running: ['passed', 'failed', 'canceled', 'unknown'],
+  passed: [],
+  failed: [],
+  canceled: [],
+  unknown: [],
+};
+
+export const POINT_EDGES: Edges<PointState> = {
+  requested: ['capturing', 'failed'],
+  capturing: ['ready', 'failed'],
+  ready: ['evicted', 'deleting'],
+  failed: ['deleting', 'deleted'],
+  evicted: ['deleting'],
+  deleting: ['deleted'],
+  deleted: [],
+};
+
+export const BARRIER_EDGES: Edges<BarrierState> = {
+  registered: ['armed', 'uncaptured', 'abandoned'],
+  armed: ['releasable', 'uncaptured', 'abandoned'],
+  releasable: ['released', 'abandoned'],
+  released: [],
+  uncaptured: [],
+  abandoned: [],
+};
+
+export const ATTEMPT_EDGES: Edges<AttemptState> = {
+  queued: ['launching', 'canceled', 'infra_failed'],
+  launching: ['running', 'canceled', 'infra_failed'],
+  running: ['passed', 'command_failed', 'timed_out', 'infra_failed', 'canceled'],
+  passed: [],
+  command_failed: [],
+  timed_out: [],
+  infra_failed: [],
+  canceled: [],
+};
+
+export const BATCH_EDGES: Edges<BatchState> = { open: ['completed', 'canceled'], completed: [], canceled: [] };
+
+export const SESSION_EDGES: Edges<SessionState> = {
+  queued: ['opening', 'canceled', 'expired', 'failed'],
+  opening: ['ready', 'closing', 'failed'],
+  ready: ['closing'],
+  closing: ['closed', 'expired', 'canceled', 'failed'],
+  closed: [],
+  expired: [],
+  canceled: [],
+  failed: [],
+};
+
+export const RESOURCE_EDGES: Edges<ResourceState> = {
+  live: ['deleting', 'quarantined'],
+  deleting: ['deleted', 'quarantined'],
+  quarantined: ['deleting'],
+  deleted: [],
+};
+
+export const EDGES = {
+  job: JOB_EDGES,
+  step: STEP_EDGES,
+  point: POINT_EDGES,
+  barrier: BARRIER_EDGES,
+  attempt: ATTEMPT_EDGES,
+  batch: BATCH_EDGES,
+  session: SESSION_EDGES,
+  resource: RESOURCE_EDGES,
+} as const;
+export type Machine = keyof typeof EDGES;
+
+export class InvalidTransition extends Error {
+  readonly machine: Machine;
+  readonly from: string;
+  readonly to: string;
+  constructor(machine: Machine, from: string, to: string) {
+    super(`${machine} cannot go from ${from} to ${to}`);
+    this.name = 'InvalidTransition';
+    this.machine = machine;
+    this.from = from;
+    this.to = to;
+  }
+}
+
+export function canTransition(machine: Machine, from: string, to: string): boolean {
+  const edges = EDGES[machine] as Readonly<Record<string, readonly string[]>>;
+  return edges[from]?.includes(to) ?? false;
+}
+
+export function assertTransition(machine: Machine, from: string, to: string): void {
+  if (!canTransition(machine, from, to)) throw new InvalidTransition(machine, from, to);
+}
+
+export function isTerminal(machine: Machine, state: string): boolean {
+  const edges = EDGES[machine] as Readonly<Record<string, readonly string[]>>;
+  return edges[state]?.length === 0;
+}

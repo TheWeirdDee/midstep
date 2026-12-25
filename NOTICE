@@ -1,0 +1,11 @@
+Midstep
+Copyright 2026 TheWeirdDee
+
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+Midstep talks to a virtax cluster through the `virtax` SDK, which is licensed under the Apache License 2.0. The virtax
+server is not part of this repository. It has its own licence, which its operator has to accept: see
+https://virtax.dev/license.
+
+The runner image is built from the GitHub Actions runner (MIT) and Ubuntu packages, each under its own licence. This
+repository contains the recipe, not the image.
