@@ -1,0 +1,38 @@
+# Publishes the runner image and the host broker to this repository's own registry. Only by hand, only by somebody who can write here.
+name: Publish the images
+on: workflow_dispatch
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci --no-audit --no-fund
+      - name: Build and test
+        run: |
+          docker build -f runner-image/Dockerfile -t midstep-runner .
+          node fixtures/test/container.ts midstep-runner
+          docker build -f services/host/Dockerfile -t midstep-broker .
+          node services/host/test/program.ts midstep-broker
+      - name: Push
+        env:
+          TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for name in runner broker; do
+            image="ghcr.io/${REPOSITORY,,}-$name:${GITHUB_SHA::12}"
+            docker tag "midstep-$name" "$image"
+            docker push "$image"
+            echo "$name: \`$(docker inspect --format '{{index .RepoDigests 0}}' "$image")\`" | tee -a "$GITHUB_STEP_SUMMARY"
+          done

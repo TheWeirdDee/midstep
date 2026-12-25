@@ -1,10 +1,11 @@
-# The scripts that run inside a machine, in the images they run in, on real Linux. A container is enough to test
-# scripts, and proves nothing about capture or forks.
-name: Guest scripts
+# What runs on a cluster, in the images it runs from, on real Linux: the scripts inside a machine and the broker beside
+# them. A container is enough to test programs, and proves nothing about capture or forks.
+name: Images
 on:
   push:
     branches: [main]
-    paths: [shim/**, fixtures/**, runner-image/**, bench/src/**, contract/**, .github/workflows/guest.yml]
+    paths:
+      [shim/**, fixtures/**, runner-image/**, services/host/**, bench/src/**, contract/**, package-lock.json, .github/workflows/images.yml]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -29,3 +30,7 @@ jobs:
         run: |
           docker build -f runner-image/Dockerfile -t midstep-runner .
           node fixtures/test/container.ts midstep-runner
+      - name: Host broker
+        run: |
+          docker build -f services/host/Dockerfile -t midstep-broker .
+          node services/host/test/program.ts midstep-broker

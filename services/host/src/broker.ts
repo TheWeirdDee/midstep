@@ -78,7 +78,12 @@ async function handle(request: IncomingMessage, options: BrokerOptions, log: (li
   const form = new URLSearchParams(await body(request));
 
   const address = (request.socket.remoteAddress ?? '').replace(/^::ffff:/, '');
-  const caller = await options.whoIs(address);
+  let caller: Caller | undefined;
+  try {
+    caller = await options.whoIs(address);
+  } catch {
+    throw new Refusal(502, 'worker_unreachable');
+  }
   if (caller === undefined) return hold('unknown_machine');
   const role = caller.labels['midstep.role'];
   if (caller.labels['midstep.ns'] !== options.namespace || role !== 'original') {

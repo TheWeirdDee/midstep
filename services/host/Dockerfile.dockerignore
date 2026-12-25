@@ -1,0 +1,12 @@
+*
+!package.json
+!package-lock.json
+!LICENSE
+!NOTICE
+!contract
+!controller/package.json
+!services/host
+!bench/package.json
+!web/package.json
+**/node_modules
+**/dist
