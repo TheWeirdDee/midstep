@@ -1,0 +1,52 @@
+# API and commands
+
+## Commands
+
+| Command                          | What it does                                                                   | Needs a cluster |
+| -------------------------------- | ------------------------------------------------------------------------------ | --------------- |
+| `make check`                     | Format, lint, types, build, tests and secret scan                              | No              |
+| `make capabilities`              | Shows the cluster's version and what has been shown on it. Reads only          | Yes             |
+| `make judge`                     | Runs the whole mechanism without GitHub, then cleans up                        | Yes             |
+| `make test-live`                 | The same, with 30 captures and 5 pairs for the timings                         | Yes             |
+| `make judge-full`                | Checks and replays the newest failed GitHub job of the controller running here | Yes, and GitHub |
+| `make results`                   | Writes `results/` again from the recorded run                                  | No              |
+| `make cleanup-plan`              | Lists what this installation has on the cluster. Reads only                    | Yes             |
+| `make cleanup-owned CONFIRM=yes` | Deletes exactly that list                                                      | Yes             |
+
+Every command also exists as an npm script, for example `npm run judge -- --replays 5`. Exit codes: `0` all right, `1` a check failed, `2` wrong usage, `3` something is missing or not approved.
+
+## HTTP
+
+The web app uses this API and nothing else. The types are in [contract/src/api.ts](../contract/src/api.ts).
+
+Public:
+
+| Request                   | Answer                                                                   |
+| ------------------------- | ------------------------------------------------------------------------ |
+| `GET /healthz`            | Whether the database works and a cluster is connected                    |
+| `GET /api/status`         | What is switched on, what is off and why, and the evidence for each part |
+| `GET /api/public/results` | The report and the published runs                                        |
+
+For a signed-in owner:
+
+| Request                                                                          | Does                                                |
+| -------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `GET /api/me`, `POST /api/logout`                                                | The session                                         |
+| `GET /api/jobs`, `GET /api/jobs/ID`                                              | Runs, and one run with its steps, points and copies |
+| `POST /api/jobs/ID/steps/STEP/inspect`                                           | Opens a copy of the failed machine                  |
+| `GET /api/sessions/ID`, `POST …/probe`, `POST …/terminal-ticket`, `POST …/close` | Uses and ends that copy                             |
+| `POST /api/jobs/ID/patches`                                                      | Checks a source change                              |
+| `POST /api/jobs/ID/steps/STEP/replays`                                           | Runs a step again, 1 to 20 times                    |
+| `GET /api/replays/ID`, `POST …/cancel`                                           | Follows and cancels the attempts                    |
+| `POST` or `DELETE /api/jobs/ID/publish`                                          | Puts a run on the public page, or takes it off      |
+| `GET` or `POST /api/repos`, `PATCH /api/repos/ID`                                | Repositories and their policy                       |
+
+Every change needs the session cookie, the header `X-Midstep-CSRF` with the token from `/api/me`, and an `Origin` that is the controller's own. Opening a copy and asking for replays also need an `Idempotency-Key`; repeating a request with the same key returns the first result.
+
+Errors have one form:
+
+```json
+{ "error": { "code": "point_evicted", "message": "The retention period ended.", "correlationId": "…", "retryable": false } }
+```
+
+The correlation id is also in the controller's log.

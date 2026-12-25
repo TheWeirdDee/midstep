@@ -1,0 +1,26 @@
+# The job Midstep is shown with. Its last step fails on purpose: one made-up order is a refund, and the check does not
+# expect refunds. It waits for a runner with the label `midstep`, so without a Midstep controller it only sits in the queue.
+#
+# Only by hand. It reads this repository and nothing else, uses no secret, and must not be given one.
+name: Midstep demo
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  orders:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, midstep]
+    timeout-minutes: 15
+    defaults:
+      run:
+        # The one line that opts a job in. Steps that use an action are not covered.
+        shell: /opt/midstep/bin/midstep-shell {0}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start Postgres and the keeper
+        run: ./fixtures/demo/setup.sh
+      - name: Check the orders
+        run: ./fixtures/demo/assert-order.sh

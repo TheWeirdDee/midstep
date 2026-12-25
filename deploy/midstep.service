@@ -1,0 +1,39 @@
+# An example unit for the controller. It expects the repository, built, in /opt/midstep and the settings in /etc/midstep/env.
+#   sudo useradd --system --home-dir /opt/midstep --shell /usr/sbin/nologin midstep
+#   sudo install -d -m 0750 -g midstep /etc/midstep
+#   sudo install -m 0640 -g midstep .env /etc/midstep/env
+[Unit]
+Description=Midstep controller
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=midstep
+WorkingDirectory=/opt/midstep
+EnvironmentFile=/etc/midstep/env
+Environment=NODE_ENV=production
+Environment=MIDSTEP_DATABASE=/var/lib/midstep/midstep.db
+ExecStart=/usr/bin/node controller/src/main.ts
+Restart=on-failure
+RestartSec=3
+# The controller gives itself 25 seconds to finish what it is doing.
+TimeoutStopSec=30
+
+StateDirectory=midstep
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

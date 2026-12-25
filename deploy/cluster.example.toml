@@ -1,0 +1,18 @@
+# The part that Midstep adds to virtax's cluster.toml. It is not a whole cluster file: `virtax-install init` writes that.
+#
+# 1. Put the shared secret in a virtax secret store. Give the controller the same value as MIDSTEP_BROKER_SECRET.
+#      printf '%s' "$MIDSTEP_BROKER_SECRET" | vx secret store create --name midstep --secret broker=- --json | jq -r .id
+# 2. Put the id it prints (sto_...) below, and the digest of the broker's image.
+# 3. Look at the change, then make it. This restarts the nodes. On one server, stop the machines first.
+#      virtax-install up cluster.toml --dry-run
+#      virtax-install up cluster.toml
+
+[[cluster.host_services]]
+name = "midstep"
+# The step shell asks this address (shim/etc/shim.conf). Another one needs a runner image of your own.
+at = "10.64.255.210"
+image = "ghcr.io/YOUR-NAME/midstep-broker@sha256:DIGEST"
+# `controller` is where a worker reaches the controller: https, or http on a private address.
+# `namespace` is the controller's MIDSTEP_NAMESPACE.
+config = { controller = "http://10.0.0.5:8787", namespace = "midstep-dev" }
+variables = { MIDSTEP_BROKER_SECRET = { store = "sto_ID", name = "broker" } }

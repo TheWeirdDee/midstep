@@ -8,9 +8,9 @@
     "services/host/test",
     "bench/src",
     "bench/test",
+    "scripts/docs.test.ts",
     "shim/test",
     "fixtures/test",
-    "e2e",
     "*.config.ts"
   ]
 }

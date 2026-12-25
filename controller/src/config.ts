@@ -55,6 +55,9 @@ const schema = z.object({
   MIDSTEP_CAPTURE_DEADLINE_SECONDS: int(45, 1, 600),
 });
 
+/** Every variable there is, so that a test can hold `.env.example` against it. */
+export const VARIABLES: readonly string[] = Object.keys(schema.shape);
+
 export interface Config {
   readonly production: boolean;
   readonly host: string;
