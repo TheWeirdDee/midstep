@@ -74,6 +74,7 @@ export class Views {
       steps: steps.map((step) => this.#step(step, now)),
       batches: batches.map((batch) => this.batch(batch)),
       sessions: sessions.map((session) => this.session(session)),
+      published: this.#db.prepare('SELECT 1 FROM published_runs WHERE job_id = ?').get(job.id) !== undefined,
     };
   }
 

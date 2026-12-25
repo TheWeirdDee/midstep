@@ -68,7 +68,7 @@ export class Jobs {
 
   /** GitHub names the runner a job really went to. If that is not the one made for it, the two jobs swap machines. */
   assigned(repo: RepoRow, job: WorkflowJob): string {
-    const { db, clock } = this.#d;
+    const { db, clock, capabilities } = this.#d;
     return db
       .transaction((): string => {
         const row = this.demand(repo, job);
@@ -82,6 +82,7 @@ export class Jobs {
         }
         if (host.id !== row.id) this.#swap(host, row);
         transition(db, 'job', row.id, 'running', { started_at: clock.now(), runner_id: job.runner_id });
+        if (row.source === 'github') capabilities.witness('github.jit', 'GitHub gave a job to a runner registered for it.');
         return host.id === row.id ? 'running' : 'running_reassigned';
       })
       .immediate();
@@ -337,7 +338,7 @@ export class Jobs {
    * and only when exactly one candidate fits. Whatever is left is shown as a step Midstep did not cover.
    */
   #recordGitHubSteps(jobId: string, job: WorkflowJob): void {
-    const { db } = this.#d;
+    const { db, capabilities } = this.#d;
     const observed = db.prepare(`SELECT * FROM steps WHERE job_id = ? AND coverage = 'observed' ORDER BY ordinal`).all(jobId) as StepRow[];
     const matched = new Set<number>();
     for (const step of observed) {
@@ -356,6 +357,12 @@ export class Jobs {
     const ambiguous = observed.some(
       (s) => (db.prepare('SELECT name FROM steps WHERE id = ?').get(s.id) as { name: string | null }).name === null,
     );
+    if (observed.length > 0 && !ambiguous) {
+      capabilities.witness(
+        'runner.shim',
+        'In a real job, GitHub’s result for each covered step agreed with the exit code the shell recorded.',
+      );
+    }
     const insert = db.prepare(
       `INSERT INTO steps (id, job_id, ordinal, kind, coverage, unsupported_reason, name, github_number, state, started_at, finished_at)
        VALUES (?, ?, ?, 'github', 'unsupported', ?, ?, ?, ?, ?, ?) ON CONFLICT (job_id, coverage, ordinal) DO NOTHING`,

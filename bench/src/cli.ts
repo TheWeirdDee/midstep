@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadConfig, ConfigError, type Config } from '../../controller/src/config.ts';
 import { openDatabase, type Db } from '../../controller/src/db/open.ts';
+import { adoptEvidence } from '../../controller/src/domain/capabilities.ts';
 import { newId, systemClock } from '../../controller/src/domain/core.ts';
 import type { AttemptRow, JobRow, PointRow, StepRow } from '../../controller/src/domain/rows.ts';
 import { Evidence } from '../../controller/src/evidence/evidence.ts';
@@ -184,6 +185,9 @@ async function judge(defaults: { captures: number; pairs: number }): Promise<num
   mkdirSync(dirname(RECORDED), { recursive: true });
   writeFileSync(RECORDED, `${JSON.stringify(recorded, null, 2)}\n`);
   const files = write('results', build(recorded, db, new Date()), run);
+  const own = database(loadConfig(process.env).database);
+  adoptEvidence(db, own);
+  own.close();
   const bad = checks.filter((c) => c.result !== 'pass');
   say(`\n${checks.length - bad.length} of ${checks.length} checks passed. Written: ${files.map((f) => join('results', f)).join(', ')}`);
   db.close();

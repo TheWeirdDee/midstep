@@ -433,7 +433,11 @@ class Driver {
       'fork.divergence',
     );
     record('fork.isolation', 'Two forks could reach nothing that the original could, seen from inside them.', 'fork.isolation');
-    record('fork.role', 'A copied step shell asked for permission, was held and ran nothing.', 'fork.role');
+    record(
+      'fork.role',
+      'A copied step shell asked for permission, was held and ran nothing. It asked through a file, not through the host broker.',
+      'fork.role',
+    );
     record('cleanup.owned', 'Closed forks left nothing behind.', 'fork.cleanup');
     record('terminal.channel', 'A command typed into a terminal in a fork was run.', 'fork.terminal');
   }

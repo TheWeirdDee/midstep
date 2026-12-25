@@ -525,6 +525,33 @@ describe('switched off until proven', () => {
     expect(features.find((f) => f.key === 'replay')!.blockers.map((b) => b.code)).toContain('unproven:fork.isolation');
   });
 
+  test('a real job is let through before it has shown what only a real job can show, and then counts as having shown it', async () => {
+    h = await Harness.start({ proven: ['machine.boot', 'point.ready'] });
+    const evidence = () =>
+      Object.fromEntries(
+        h.runtime.capabilities
+          .list()
+          .filter((c) => ['github.jit', 'runner.shim'].includes(c.key))
+          .map((c) => [c.key, c.status]),
+      );
+    expect(h.runtime.capabilities.features().find((f) => f.key === 'github')).toMatchObject({ enabled: true });
+    expect(evidence()).toEqual({ 'github.jit': 'documented', 'runner.shim': 'contract_tested' });
+    const { machine } = await h.running();
+    await h.step(machine, 1, 0);
+    const at = (offset: number) => new Date(h.clock.now() + offset).toISOString();
+    await h.completed('success', [
+      { number: 1, name: 'Run tests', status: 'completed', conclusion: 'success', started_at: at(-5000), completed_at: at(1000) },
+    ]);
+    await h.rounds();
+    expect(evidence()).toEqual({ 'github.jit': 'live_verified', 'runner.shim': 'live_verified' });
+  });
+
+  test('says so when no runner image is named', async () => {
+    h = await Harness.start({ env: { MIDSTEP_RUNNER_IMAGE: '' } });
+    const github = h.runtime.capabilities.features().find((f) => f.key === 'github')!;
+    expect([github.enabled, github.blockers.map((b) => b.code)]).toEqual([false, ['runner_image_missing']]);
+  });
+
   test('evidence from one cluster build does not count for the next', async () => {
     h = await Harness.start();
     const { job, failed } = await h.failedJob();

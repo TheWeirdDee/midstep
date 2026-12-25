@@ -339,7 +339,7 @@ export async function buildServer({ runtime, identity, logger = false }: ServerD
     });
   }
   app.setNotFoundHandler(async (request, reply) => {
-    if (!built || !['GET', 'HEAD'].includes(request.method) || /^\/(api|auth|internal|webhooks)\b/.test(request.url))
+    if (!built || !['GET', 'HEAD'].includes(request.method) || /^\/(api|auth|internal|webhooks|assets)\b/.test(request.url))
       throw notFound('The page');
     return page(reply);
   });

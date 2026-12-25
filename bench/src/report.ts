@@ -67,14 +67,14 @@ const CHECK_FILES: Record<string, string> = {
 
 /** Every number comes from the measurements table. A metric that was never recorded is not in the report. */
 export function stats(db: Db): Stat[] {
-  return Object.entries(METRICS).flatMap(([metric, { method }]) => {
+  return Object.entries(METRICS).flatMap(([metric, { title, method }]) => {
     const rows = db.prepare('SELECT value, failure FROM measurements WHERE metric = ?').all(metric) as {
       value: number | null;
       failure: string | null;
     }[];
     if (rows.length === 0) return [];
     const values = rows.flatMap((row) => (row.failure === null && row.value !== null ? [row.value] : []));
-    return [describe({ metric, unit: 'ms', method, values, failures: rows.length - values.length })];
+    return [describe({ metric, title, unit: 'ms', method, values, failures: rows.length - values.length })];
   });
 }
 
@@ -153,7 +153,7 @@ export function markdown(report: EvidenceReport): string {
     '|---|---|---|---|---|---|---|---|',
     ...report.stats.map(
       (s) =>
-        `| ${METRICS[s.metric]?.title ?? s.metric} | ${s.n} | ${s.failures} | ${number(s.median)} | ${number(s.p95)} | ${number(s.min)} | ${number(s.max)} | ${s.method} |`,
+        `| ${s.title} | ${s.n} | ${s.failures} | ${number(s.median)} | ${number(s.p95)} | ${number(s.min)} | ${number(s.max)} | ${s.method} |`,
     ),
     '',
   );

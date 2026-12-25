@@ -59,6 +59,7 @@ export const statusResponse = z.strictObject({
     message: z.string(),
     build: z.string().nullable(),
   }),
+  signIn: z.enum(['github', 'local', 'none']),
   features: z.array(feature),
   capabilities: z.array(capability),
 });
@@ -178,6 +179,7 @@ export const jobDetail = z.strictObject({
   steps: z.array(stepView),
   batches: z.array(batchView),
   sessions: z.array(sessionView),
+  published: z.boolean(),
 });
 export type JobDetail = z.infer<typeof jobDetail>;
 
@@ -299,6 +301,7 @@ export type PublicRun = z.infer<typeof publicRun>;
 
 export const stat = z.strictObject({
   metric: z.string(),
+  title: z.string(),
   unit: z.enum(['ms', 'bytes', 'count']),
   n: z.number(),
   failures: z.number(),

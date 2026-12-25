@@ -8,6 +8,7 @@ import { expect, test } from 'vitest';
 import { evidenceReport } from '@midstep/contract';
 import { loadConfig } from '../../controller/src/config.ts';
 import { openDatabase } from '../../controller/src/db/open.ts';
+import { adoptEvidence } from '../../controller/src/domain/capabilities.ts';
 import { systemClock } from '../../controller/src/domain/core.ts';
 import { Runtime } from '../../controller/src/runtime.ts';
 import { sdkPort } from '../../controller/src/virtax/sdk.ts';
@@ -44,16 +45,28 @@ async function attempt(faults: Faults = {}, options: { captures?: number; pairs?
     .features()
     .filter((f) => f.enabled)
     .map((f) => f.key);
+  // The controller has a database of its own, and works from what the driver found out.
+  const own = openDatabase(':memory:');
+  const controller = new Runtime({ db: own, config, clock: systemClock, port: real, github: null });
+  await controller.capabilities.refresh();
+  const before = controller.capabilities.features().filter((f) => f.enabled);
+  adoptEvidence(db, own);
+  const adopted = controller.capabilities
+    .features()
+    .filter((f) => f.enabled)
+    .map((f) => f.key);
   await client.close();
   await cluster.close();
-  return { checks, failed, left, enabled, db };
+  return { checks, failed, left, enabled, db, before, adopted };
 }
 
 test('on a cluster that does what it says, every check passes and nothing is left', async () => {
-  const { checks, left, enabled, db } = await attempt({}, { captures: 2, pairs: 2 });
+  const { checks, left, enabled, db, before, adopted } = await attempt({}, { captures: 2, pairs: 2 });
   expect(checks.filter((c) => c.result !== 'pass')).toEqual([]);
   expect(left).toEqual([]);
   expect(enabled).toEqual(expect.arrayContaining(['inspect', 'replay', 'terminal']));
+  expect(before).toEqual([]);
+  expect(adopted).toEqual(enabled);
 
   // And the report made of it is whole, and holds nothing that names the cluster's things.
   const host = { virtaxBuild: '0.0.0-test', sdkVersion: 'x', architecture: 'x86-64', nodes: 1, virtualization: 'unknown' } as const;

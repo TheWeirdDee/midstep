@@ -16,13 +16,13 @@ interface Definition {
 export const CAPABILITIES = {
   'machine.boot': {
     title: 'Boot a runner machine from an OCI image',
-    requiredFor: ['capture'],
+    requiredFor: ['capture', 'github'],
     baseline: 'contract_tested',
     detail: 'machine.create and machine.until, exercised against the SDK fake.',
   },
   'point.ready': {
     title: 'Capture a point and wait until it is durable',
-    requiredFor: ['capture'],
+    requiredFor: ['capture', 'github'],
     baseline: 'contract_tested',
     detail: 'machine.capture and waitForReady. The step is released on ready, never on accept.',
   },
@@ -58,13 +58,14 @@ export const CAPABILITIES = {
   },
   'runner.shim': {
     title: 'The step shell keeps GitHub semantics',
-    requiredFor: ['github'],
+    // Only a real job can show this and the next one, so neither may stand in the way of the first.
+    requiredFor: [],
     baseline: 'contract_tested',
     detail: 'Exit codes, signals, environment and single execution, tested with real processes outside a runner.',
   },
   'github.jit': {
     title: 'Just-in-time runner registration',
-    requiredFor: ['github'],
+    requiredFor: [],
     baseline: 'documented',
     detail: 'Needs a GitHub App the owner has approved.',
   },
@@ -132,6 +133,12 @@ export class Capabilities {
       .run(key, status, detail, this.#build, this.#clock.now());
   }
 
+  /** Notes, once for each build, something that an ordinary job has just shown. */
+  witness(key: CapabilityKey, detail: string): void {
+    if (this.#build === null || this.list().find((c) => c.key === key)?.status === 'live_verified') return;
+    this.record(key, 'live_verified', detail);
+  }
+
   list(): Capability[] {
     const rows = new Map((this.#db.prepare('SELECT * FROM capabilities').all() as Row[]).map((row) => [row.key, row]));
     return (Object.entries(CAPABILITIES) as [CapabilityKey, Definition][]).map(([key, definition]) => {
@@ -179,6 +186,8 @@ export class Capabilities {
         ...need(github.webhookSecret !== null, 'webhook_not_configured', 'No GitHub webhook secret is set.'),
         ...need(github.app !== null, 'github_app_not_configured', 'No GitHub App is configured.'),
         ...cluster,
+        ...need(infra.state === 'locked' || infra.runnerImage !== null, 'runner_image_missing', 'MIDSTEP_RUNNER_IMAGE names no image.'),
+        ...need(brokerSecret !== null, 'broker_not_configured', 'The host broker has no shared secret.'),
         ...unproven('github'),
       ],
       auth: need(github.oauth !== null || localLogin, 'auth_not_configured', 'GitHub sign-in is not configured.'),
@@ -205,6 +214,21 @@ export class Capabilities {
         : this.#reachable
           ? { connected: true, code: 'connected', message: 'The approved cluster is answering.', build: this.#build }
           : { connected: false, code: 'infra_unreachable', message: 'The approved cluster is not answering.', build: null };
-    return { version, infrastructure, features: this.features(), capabilities: this.list() };
+    const signIn = this.#config.github.oauth !== null ? 'github' : this.#config.localLogin ? 'local' : 'none';
+    return { version, infrastructure, signIn, features: this.features(), capabilities: this.list() };
   }
+}
+
+/**
+ * Gives a controller what the driver found out on the same cluster, good or bad. The driver keeps a database of its own,
+ * and a controller that never got to see its evidence would keep everything switched off.
+ */
+export function adoptEvidence(from: Db, to: Db): number {
+  const rows = from.prepare(`SELECT * FROM capabilities WHERE build IS NOT NULL`).all() as Row[];
+  const put = to.prepare(
+    `INSERT INTO capabilities (key, status, detail, build, checked_at) VALUES (@key, @status, @detail, @build, @checked_at)
+     ON CONFLICT (key) DO UPDATE SET status = excluded.status, detail = excluded.detail, build = excluded.build, checked_at = excluded.checked_at`,
+  );
+  to.transaction(() => rows.forEach((row) => put.run(row))).immediate();
+  return rows.length;
 }

@@ -11,6 +11,7 @@ export const P95_MIN_SAMPLES = 20;
 
 export function describe(input: {
   metric: string;
+  title: string;
   unit: Stat['unit'];
   method: string;
   values: readonly number[];
@@ -19,6 +20,7 @@ export function describe(input: {
   const sorted = [...input.values].sort((a, b) => a - b);
   return {
     metric: input.metric,
+    title: input.title,
     unit: input.unit,
     n: sorted.length,
     failures: input.failures ?? 0,

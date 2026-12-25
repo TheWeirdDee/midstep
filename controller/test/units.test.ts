@@ -126,10 +126,13 @@ describe('statistics', () => {
   test('are values that were measured', () => {
     expect(nearestRank([1, 2, 3, 4], 50)).toBe(2);
     expect(nearestRank([], 50)).toBeNull();
-    const few = summary({ metric: 'm', unit: 'ms', method: 'x', values: [3, 1, 2], failures: 2 });
+    const few = summary({ metric: 'm', title: 'M', unit: 'ms', method: 'x', values: [3, 1, 2], failures: 2 });
     expect(few).toMatchObject({ n: 3, failures: 2, median: 2, p95: null, min: 1, max: 3, notMeasured: null });
-    const many = summary({ metric: 'm', unit: 'ms', method: 'x', values: Array.from({ length: 20 }, (_, i) => i + 1) });
+    const many = summary({ metric: 'm', title: 'M', unit: 'ms', method: 'x', values: Array.from({ length: 20 }, (_, i) => i + 1) });
     expect(many.p95).toBe(19);
-    expect(summary({ metric: 'm', unit: 'ms', method: 'x', values: [] })).toMatchObject({ median: null, notMeasured: expect.any(String) });
+    expect(summary({ metric: 'm', title: 'M', unit: 'ms', method: 'x', values: [] })).toMatchObject({
+      median: null,
+      notMeasured: expect.any(String),
+    });
   });
 });

@@ -87,10 +87,6 @@ export class Evidence {
     audit(this.#db, this.#clock, { actor, action: 'run.unpublish', target: jobId, outcome: 'allowed' });
   }
 
-  isPublished(jobId: string): boolean {
-    return this.#db.prepare('SELECT 1 FROM published_runs WHERE job_id = ?').get(jobId) !== undefined;
-  }
-
   /** Copies named fields only. Step names, logs and provider ids can hold anything a job wrote, so they stay private. */
   #sanitize(job: JobRow, now: number): PublicRun {
     const steps = this.#db.prepare('SELECT * FROM steps WHERE job_id = ? ORDER BY coverage, ordinal').all(job.id) as StepRow[];
