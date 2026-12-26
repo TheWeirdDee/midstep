@@ -126,6 +126,20 @@ test('the keyboard is enough', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Install' })).toBeFocused();
 });
 
+test('a box is a stop for the keyboard only while it has something to scroll to', async ({ page }) => {
+  await page.goto(BARE);
+  const change = page.getByLabel('Change to a workflow file');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(change).toHaveAttribute('tabindex', '-1');
+  await page.setViewportSize({ width: 320, height: 800 });
+  await change.evaluate((e) => (e.style.whiteSpace = 'pre'));
+  await change.evaluate((e) => e.append('x'.repeat(200)));
+  await expect(change).toHaveAttribute('tabindex', '0');
+  await change.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => change.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
+});
+
 test('every link inside the site leads to a page', async ({ page, request }) => {
   const seen = new Set<string>();
   const queue = ['/'];

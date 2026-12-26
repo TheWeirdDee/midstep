@@ -64,8 +64,15 @@ test('the failed machine can be opened, looked at, used and ended', async ({ pag
   await page.reload();
   await expect(page.getByText('Time left:')).toBeVisible();
 
-  await page.getByRole('button', { name: 'End the session' }).click();
+  // The question gets the focus, not the answer that deletes the copy, and the button gets it back.
+  const end = page.getByRole('button', { name: 'End the session' });
+  await end.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.confirm')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Delete the copy' })).toBeVisible();
   await page.getByRole('button', { name: 'Keep it open' }).click();
+  await expect(end).toBeFocused();
   await expect(page.getByText('Time left:')).toBeVisible();
   await page.getByRole('button', { name: 'End the session' }).click();
   await page.getByRole('button', { name: 'Delete the copy' }).click();

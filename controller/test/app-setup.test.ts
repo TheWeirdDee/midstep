@@ -49,8 +49,7 @@ const start = async () => {
   const setup = await startAppSetup({
     origin: 'https://ci.example.test',
     name: 'Midstep "test"',
-    envFile: join(dir, '.env'),
-    keyFile: join(dir, 'app.pem'),
+    folder: dir,
     github: { web: 'https://github.com', api: `http://127.0.0.1:${(github.address() as AddressInfo).port}` },
   });
   closers.push(setup.close);
@@ -91,7 +90,7 @@ test('the keys go from GitHub into the files, and the controller accepts them', 
   expect(shown).toContain('https://github.com/apps/midstep-test/installations/new');
   for (const secret of [APP.client_secret, APP.webhook_secret, 'PRIVATE KEY']) expect(shown).not.toContain(secret);
   expect(asked).toEqual(['POST /app-manifests/one%2Ftime/conversions']);
-  expect(readFileSync(join(dir, 'app.pem'), 'utf8')).toBe(privateKey);
+  expect(readFileSync(join(dir, 'github-app.pem'), 'utf8')).toBe(privateKey);
   expect(env()).toMatch(/^VIRTAX_API=10\.0\.0\.5\nGITHUB_APP_ID=321\n# a remark\n/);
   const values = Object.fromEntries(
     env()
@@ -126,7 +125,7 @@ test.each([
   const { url, state, done } = await start();
   expect((await fetch(`${url}made?code=x&state=${state}`)).status).toBe(502);
   await expect(done).rejects.toThrow(/GitHub/);
-  expect([existsSync(join(dir, '.env')), existsSync(join(dir, 'app.pem'))]).toEqual([false, false]);
+  expect([existsSync(join(dir, '.env')), existsSync(join(dir, 'github-app.pem'))]).toEqual([false, false]);
 });
 
 test('settings that are there already are never replaced', async () => {
@@ -134,7 +133,7 @@ test('settings that are there already are never replaced', async () => {
   writeFileSync(join(dir, '.env'), 'GITHUB_WEBHOOK_SECRET=mine\n');
   await expect(start()).rejects.toThrow('GITHUB_WEBHOOK_SECRET is set already');
   writeFileSync(join(dir, '.env'), '');
-  writeFileSync(join(dir, 'app.pem'), 'mine');
+  writeFileSync(join(dir, 'github-app.pem'), 'mine');
   await expect(start()).rejects.toThrow('exists already');
   expect(asked).toEqual([]);
 });

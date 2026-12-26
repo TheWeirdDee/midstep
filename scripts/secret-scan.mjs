@@ -2,8 +2,10 @@
 // `--history` also reads every commit that is already there.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { program } from './program.ts';
 
-const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+const GIT = program('git');
+const git = (...args) => execFileSync(GIT, args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
 
 const CONTENT = [
   ['private key', /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----\s*\n[A-Za-z0-9+/=\s]{40}/],

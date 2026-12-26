@@ -314,7 +314,7 @@ class Driver {
       if (copy instanceof Error) throw copy;
       expect(
         verdicts.length === (this.#o.broker ? 1 : 2) && verdicts.every((v) => v.verdict === 'hold'),
-        `the copy was told: ${verdicts.map(answerLine).join(', ')}`,
+        `the copy was told: ${verdicts.map((v) => answerLine(v)).join(', ')}`,
       );
       expect(log.includes('hold: '), 'the copied shell did not stop');
       expect(runs === 0, `the step ran ${runs} times in the copy`);

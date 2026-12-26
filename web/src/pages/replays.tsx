@@ -5,7 +5,7 @@ import { send, useAction, useLoad } from '../api.ts';
 import { Field } from '../enroll.tsx';
 import { duration, reason, short } from '../format.ts';
 import { useBlocker, useOwner } from '../session.tsx';
-import { Confirm, Loading, Page, Problem, State, Time } from '../ui.tsx';
+import { Confirm, Loading, Output, Page, Problem, State, Time } from '../ui.tsx';
 import { stepName } from './run.tsx';
 
 export default function Replays() {
@@ -249,9 +249,7 @@ function Attempt({ attempt }: { attempt: AttemptView }) {
       {attempt.log !== null && (
         <details>
           <summary>Output of attempt {attempt.ordinal}</summary>
-          <pre tabIndex={0} aria-label={`Output of attempt ${attempt.ordinal}`}>
-            {attempt.log === '' ? '(no output)' : attempt.log}
-          </pre>
+          <Output label={`Output of attempt ${attempt.ordinal}`}>{attempt.log === '' ? '(no output)' : attempt.log}</Output>
           {attempt.logTruncated && <p className="muted">The output was longer. Only its beginning is kept.</p>}
         </details>
       )}

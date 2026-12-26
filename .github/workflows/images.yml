@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      [shim/**, fixtures/**, runner-image/**, services/host/**, bench/src/**, contract/**, package-lock.json, .github/workflows/images.yml]
+      [shim/**, fixtures/**, runner-image/**, services/host/**, bench/src/**, contract/**, scripts/program.ts, package-lock.json, .github/workflows/images.yml]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -25,12 +25,12 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - name: Driver image
-        run: node fixtures/test/container.ts "$(sed -n "s/^const DRIVER_IMAGE = '\(.*\)';/\1/p" bench/src/cli.ts)"
+        run: node fixtures/test/container.ts driver
       - name: Runner image
         run: |
           docker build -f runner-image/Dockerfile -t midstep-runner .
-          node fixtures/test/container.ts midstep-runner
+          node fixtures/test/container.ts runner
       - name: Host broker
         run: |
           docker build -f services/host/Dockerfile -t midstep-broker .
-          node services/host/test/program.ts midstep-broker
+          node services/host/test/program.ts

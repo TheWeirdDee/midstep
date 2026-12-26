@@ -1,5 +1,5 @@
 import type { AttemptState, JobState, PointView, SessionState, StepState } from '@midstep/contract';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Link } from 'react-router';
 import type { ApiError } from './api.ts';
 import { clock, day } from './format.ts';
@@ -64,6 +64,52 @@ export function Problem({ error, retry }: { error: ApiError; retry?: () => void 
   );
 }
 
+/**
+ * For a box whose content may be wider or higher than the box. It is a stop for the keyboard only while there is
+ * something to scroll to; otherwise it can still be given the focus, but Tab passes by.
+ */
+export function useScroll<T extends HTMLElement>(given?: RefObject<T | null>): { ref: RefObject<T | null>; tabIndex: 0 | -1 } {
+  const own = useRef<T>(null);
+  const ref = given ?? own;
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const box = ref.current;
+    if (box === null) return undefined;
+    const measure = () => setScrolls(box.scrollWidth > box.clientWidth || box.scrollHeight > box.clientHeight);
+    // The box changes with the window. What is in it changes while a program still writes, and when the font has arrived.
+    const size = new ResizeObserver(measure);
+    const content = new MutationObserver(measure);
+    size.observe(box);
+    content.observe(box, { childList: true, characterData: true, subtree: true });
+    document.fonts.addEventListener('loadingdone', measure);
+    return () => {
+      size.disconnect();
+      content.disconnect();
+      document.fonts.removeEventListener('loadingdone', measure);
+    };
+  }, [ref]);
+  return { ref, tabIndex: scrolls ? 0 : -1 };
+}
+
+/** Text as a program wrote it. */
+export function Output({
+  label,
+  className,
+  box,
+  children,
+}: {
+  label: string;
+  className?: string;
+  box?: RefObject<HTMLPreElement | null>;
+  children: ReactNode;
+}) {
+  return (
+    <pre role="group" aria-label={label} className={className} {...useScroll(box)}>
+      {children}
+    </pre>
+  );
+}
+
 /** A button that asks once more in its own place before it does something that cannot be taken back. */
 export function Confirm({
   label,
@@ -81,19 +127,27 @@ export function Confirm({
   onYes: () => void;
 }) {
   const [asking, setAsking] = useState(false);
+  const first = useRef<HTMLButtonElement>(null);
+  const group = useRef<HTMLSpanElement>(null);
+  const asked = useRef(false);
+  // The button that had the focus is gone. It goes to the question, not to the answer that does it, and back afterwards.
+  useEffect(() => {
+    if (asking) group.current?.focus();
+    else if (asked.current) first.current?.focus();
+    asked.current = asking;
+  }, [asking]);
   if (!asking) {
     return (
-      <button type="button" disabled={busy} onClick={() => setAsking(true)}>
+      <button ref={first} type="button" disabled={busy} onClick={() => setAsking(true)}>
         {busy ? 'Working…' : label}
       </button>
     );
   }
   return (
-    <span className="confirm" role="group" aria-label={question}>
+    <span ref={group} className="confirm" role="group" aria-label={question} tabIndex={-1}>
       <span>{question}</span>
       <button
         type="button"
-        autoFocus
         onClick={() => {
           setAsking(false);
           onYes();
@@ -133,7 +187,7 @@ export function Action({ to, blocked, children }: { to: string; blocked: string 
 /** A table that is wider than a phone scrolls inside its own box, which the keyboard can reach. */
 export function Table({ name, head, children }: { name: string; head: readonly string[]; children: ReactNode }) {
   return (
-    <div className="scroll" role="region" tabIndex={0} aria-label={name}>
+    <div className="scroll" role="region" aria-label={name} {...useScroll<HTMLDivElement>()}>
       <table>
         <thead>
           <tr>

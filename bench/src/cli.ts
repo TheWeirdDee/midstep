@@ -15,12 +15,13 @@ import { GitHubClient } from '../../controller/src/github/client.ts';
 import { Runtime, type Log } from '../../controller/src/runtime.ts';
 import type { OwnedThing, VirtaxPort } from '../../controller/src/virtax/port.ts';
 import { connectSdk } from '../../controller/src/virtax/sdk.ts';
+import { program } from '../../scripts/program.ts';
 import { drive } from './driver.ts';
 import { examine } from './github.ts';
+import { DRIVER_IMAGE } from './guest.ts';
 import { build, buildGitHub, load, write, writeGitHub, type Recorded } from './report.ts';
 
 /** Official image, by digest, so that a judge's cluster needs nothing of ours in a registry. */
-const DRIVER_IMAGE = 'docker.io/library/postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57';
 const RECORDED = 'results/raw/driver.json';
 const DRIVER_DB = 'var/driver.db';
 const BROKER_DB = 'var/broker.db';
@@ -140,7 +141,7 @@ function database(path: string): Db {
 
 const git = (...args: string[]): string | null => {
   try {
-    return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    return execFileSync(program('git'), args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   } catch {
     return null;
   }

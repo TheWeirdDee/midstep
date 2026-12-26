@@ -2,7 +2,12 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
 import { z } from 'zod';
+
+/** The two files that get the App's settings and its key. Git ignores both names, so the choice is not left to the caller. */
+export const ENV_FILE = '.env';
+export const KEY_FILE = 'github-app.pem';
 
 /**
  * Makes the owner's GitHub App from a manifest. GitHub asks the owner first, and gives the App's secrets to this program
@@ -12,8 +17,8 @@ export interface AppSetup {
   /** The controller's public address. GitHub sends its webhooks there. */
   readonly origin: string;
   readonly name: string;
-  readonly envFile: string;
-  readonly keyFile: string;
+  /** The folder that the controller is started in. */
+  readonly folder: string;
   readonly github?: { readonly web: string; readonly api: string };
 }
 
@@ -65,11 +70,13 @@ const page = (title: string, body: string) =>
   `<h1>${title}</h1>${body}</html>`;
 
 export async function startAppSetup(setup: AppSetup): Promise<{ url: string; done: Promise<MadeApp>; close: () => void }> {
-  const { origin, name, envFile, keyFile, github = { web: 'https://github.com', api: 'https://api.github.com' } } = setup;
+  const { origin, name, folder, github = { web: 'https://github.com', api: 'https://api.github.com' } } = setup;
+  const envFile = join(folder, ENV_FILE);
+  const keyFile = join(folder, KEY_FILE);
   const read = () => (existsSync(envFile) ? readFileSync(envFile, 'utf8') : '');
   const settings = (values: Partial<Record<'id' | 'webhook' | 'client' | 'secret' | 'owner', string>> = {}) => ({
     GITHUB_APP_ID: values.id ?? '',
-    GITHUB_APP_PRIVATE_KEY_FILE: values.id === undefined ? '' : keyFile,
+    GITHUB_APP_PRIVATE_KEY_FILE: values.id === undefined ? '' : KEY_FILE,
     GITHUB_WEBHOOK_SECRET: values.webhook ?? '',
     GITHUB_OAUTH_CLIENT_ID: values.client ?? '',
     GITHUB_OAUTH_CLIENT_SECRET: values.secret ?? '',
@@ -77,7 +84,7 @@ export async function startAppSetup(setup: AppSetup): Promise<{ url: string; don
   });
   // Both are found out before GitHub is asked for anything: its answer comes only once.
   fillEnv(read(), settings());
-  if (existsSync(keyFile)) throw new Error(`${keyFile} exists already. Nothing was changed.`);
+  if (existsSync(keyFile)) throw new Error(`${KEY_FILE} exists already. Nothing was changed.`);
 
   const state = randomBytes(32).toString('base64url');
   const made = Promise.withResolvers<MadeApp>();

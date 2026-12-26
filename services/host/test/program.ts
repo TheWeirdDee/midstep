@@ -1,7 +1,8 @@
 /**
  * Runs the built broker the way a worker does: straight from the image's files, with --listen=, --config= and --worker=.
  *
- *   node services/host/test/program.ts IMAGE
+ *   docker build -f services/host/Dockerfile -t midstep-broker .
+ *   node services/host/test/program.ts
  *
  * The worker here is a stand-in, but it answers on a real socket with the protocol files of the real SDK. It needs Linux
  * and Docker, which CI has.
@@ -14,13 +15,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadPackageDefinition, Server, ServerCredentials, status, type ServiceClientConstructor } from '@grpc/grpc-js';
 import { loadSync } from '@grpc/proto-loader';
+import { program as installed } from '../../../scripts/program.ts';
 
-const image = process.argv[2];
-if (image === undefined) throw new Error('usage: program.ts IMAGE');
 const dir = mkdtempSync(join(tmpdir(), 'midstep-broker-'));
-const docker = (...args: string[]) => execFileSync('docker', args, { encoding: 'utf8' }).trim();
+const DOCKER = installed('docker');
+const docker = (...args: string[]) => execFileSync(DOCKER, args, { encoding: 'utf8' }).trim();
 
-const container = docker('create', image);
+const container = docker('create', 'midstep-broker');
 docker('cp', `${container}:/app`, dir);
 docker('rm', container);
 

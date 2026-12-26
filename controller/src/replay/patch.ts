@@ -18,7 +18,7 @@ const FORBIDDEN: readonly { code: string; test: RegExp; message: string }[] = [
   { code: 'workflow', test: /^\.github\//, message: 'Workflow and action files run before the step.' },
   {
     code: 'secret_file',
-    test: /(^|\/)(\.env(\..*)?|.*\.(pem|key|p12|pfx)|id_(rsa|ed25519).*|\.npmrc|\.netrc)$/i,
+    test: /(^|\/)(\.env($|\.)|id_(rsa|ed25519)|\.npmrc$|\.netrc$)|\.(pem|key|p12|pfx)$/i,
     message: 'It may hold a secret.',
   },
   {

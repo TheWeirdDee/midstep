@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { useLoad } from '../api.ts';
 import { Host, Measures } from '../measures.tsx';
 import { Siding, Timetable } from '../timetable.tsx';
-import { Loading, Page, Problem } from '../ui.tsx';
+import { Loading, Output, Page, Problem } from '../ui.tsx';
 
 const TITLES = { before: 'Before', ran: 'Runs', exit: 'Exit', after: 'After' };
 
@@ -88,14 +88,14 @@ export default function Home() {
           Two things: the runner label and the shell. After that, every <code>run:</code> step of the job is covered, and the timeline names
           the steps that are not.
         </p>
-        <pre className="diff" tabIndex={0} aria-label="Change to a workflow file">
+        <Output className="diff" label="Change to a workflow file">
           <span>{' jobs:\n   test:\n'}</span>
           <del>{'-    runs-on: ubuntu-latest\n'}</del>
           <ins>
             {'+    runs-on: [self-hosted, midstep]\n+    defaults:\n+      run:\n+        shell: /opt/midstep/bin/midstep-shell {0}\n'}
           </ins>
           <span>{'     steps:\n'}</span>
-        </pre>
+        </Output>
       </section>
 
       <section aria-labelledby="cost">

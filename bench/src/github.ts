@@ -296,7 +296,7 @@ export async function examine(runtime: Runtime, github: GitHubRecords, job: JobR
     });
   }
 
-  const time = (at: string | null | undefined) => (at === null || at === undefined ? NaN : Date.parse(at));
+  const time = (at: string | null | undefined) => (at === null || at === undefined ? Number.NaN : Date.parse(at));
   const first = Math.min(...before.job.steps.map((step) => time(step.started_at)).filter(Number.isFinite));
   const last = Math.max(...before.job.steps.map((step) => time(step.completed_at)).filter(Number.isFinite));
   return {

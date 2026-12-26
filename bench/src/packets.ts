@@ -1,11 +1,13 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
+import { readRepoFile } from './guest.ts';
 import { sleep } from './wait.ts';
 
-/** Where `reach.sh` tries to get to, and the name that it looks up. */
-const TARGETS = ['1.1.1.1', '2606:4700:4700::1111', '169.254.169.254'];
-const NAME = ' example.com. ';
+/** Where `reach.sh` tries to get to, and the name that it looks up, read from the script itself so that the two agree. */
+const REACH = readRepoFile('fixtures/negative/reach.sh');
+export const TARGETS: readonly string[] = [...REACH.matchAll(/^try \w+ ([0-9a-f.:]+) \d+$/gm)].map(([, to = '']) => to);
+const NAME = ` ${/^resolve dns (\S+)$/m.exec(REACH)?.[1]}. `;
 
 export interface Packet {
   readonly device: string;

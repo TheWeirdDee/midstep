@@ -86,6 +86,7 @@ describe('a patch', () => {
 
   test('of ordinary source is accepted, new and deleted files too', () => {
     expect(checkPatch(diff('src/a.js') + diff('src/b/c.test.ts'))).toEqual({ files: ['src/a.js', 'src/b/c.test.ts'], reasons: [] });
+    expect(codes(diff('src/environment.js') + diff('src/keys.pem.js'))).toEqual([]);
     expect(codes('diff --git a/x.js b/x.js\nnew file mode 100644\nindex 0..1\n--- /dev/null\n+++ b/x.js\n@@ -0,0 +1 @@\n+a\n')).toEqual([]);
   });
 
@@ -99,6 +100,9 @@ describe('a patch', () => {
     ['web/dist/app.js', 'generated'],
     ['.env.local', 'secret_file'],
     ['certs/server.pem', 'secret_file'],
+    ['.env.d/values.js', 'secret_file'],
+    ['.ssh/id_ed25519', 'secret_file'],
+    ['web/.npmrc', 'secret_file'],
     ['../outside.js', 'path'],
     ['a//b.js', 'path'],
   ])('that touches %s is refused: %s', (path, code) => {
@@ -118,6 +122,14 @@ describe('a patch', () => {
     expect(codes(diff('a.js', { body: `@@ -1 +1 @@\n+-----BEGIN RSA PRIVATE KEY-----\n` }))).toContain('secret_content');
     expect(codes(diff('a.js', { body: `@@ -1 +1 @@\n+${'x'.repeat(300_000)}\n` }))).toEqual(['too_large']);
     expect(codes(Array.from({ length: 51 }, (_, i) => diff(`f${i}.js`)).join(''))).toEqual(['too_many_files']);
+  });
+
+  test('with a path made to be slow is read at once', () => {
+    // Each slash used to start another search to the end of the path.
+    const path = `${'a/'.repeat(60_000)}x`;
+    const began = performance.now();
+    expect(checkPatch(`diff --git a/${path} b/${path}\nnew file mode 100644\n`).reasons).toEqual([]);
+    expect(performance.now() - began).toBeLessThan(500);
   });
 
   test('cannot hide a second file behind a header that names another', () => {

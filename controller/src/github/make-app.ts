@@ -1,11 +1,10 @@
-import { relative } from 'node:path';
 import { parseArgs } from 'node:util';
-import { startAppSetup } from './app-setup.ts';
+import { ENV_FILE, KEY_FILE, startAppSetup } from './app-setup.ts';
 
-const USAGE = `usage: npm run github-app -- --origin https://ADDRESS [--name NAME] [--env FILE] [--key FILE]
+const USAGE = `usage: npm run github-app -- --origin https://ADDRESS [--name NAME]
 
 Makes a GitHub App for a controller that is reachable at ADDRESS. You agree to it on GitHub, in your browser.
-Its settings go into --env (.env), and its private key into --key (github-app.pem).`;
+Its settings go into ${ENV_FILE} and its private key into ${KEY_FILE}, in the current folder.`;
 
 /** GitHub's own limit for the page that follows. */
 const MINUTES = 60;
@@ -15,8 +14,6 @@ async function main(): Promise<number> {
     options: {
       origin: { type: 'string', default: process.env['MIDSTEP_PUBLIC_ORIGIN'] ?? '' },
       name: { type: 'string', default: 'Midstep' },
-      env: { type: 'string', default: '.env' },
-      key: { type: 'string', default: 'github-app.pem' },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
@@ -29,7 +26,7 @@ async function main(): Promise<number> {
     console.error(`${USAGE}\n\n--origin must be the https address of the controller, without a path.`);
     return 2;
   }
-  const setup = await startAppSetup({ origin: origin.origin, name: values.name, envFile: values.env, keyFile: relative('.', values.key) });
+  const setup = await startAppSetup({ origin: origin.origin, name: values.name, folder: '.' });
   console.log(`Open this page on this computer. Nothing is made until you agree on GitHub.\n\n  ${setup.url}\n`);
   const late = setTimeout(() => {
     console.error(`Nobody finished within ${MINUTES} minutes. Nothing was stored.`);
@@ -37,7 +34,7 @@ async function main(): Promise<number> {
   }, MINUTES * 60_000);
   try {
     const app = await setup.done;
-    console.log(`The App "${app.slug}" is made. Its settings are in ${values.env}, its key in ${values.key}.`);
+    console.log(`The App "${app.slug}" is made. Its settings are in ${ENV_FILE}, its key in ${KEY_FILE}.`);
     console.log(`Install it on the one repository you want to use:\n\n  ${app.installUrl}\n`);
     return 0;
   } finally {

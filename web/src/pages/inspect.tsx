@@ -6,7 +6,7 @@ import { send, useAction, useLoad } from '../api.ts';
 import { countdown, duration, reason } from '../format.ts';
 import { useBlocker, useOwner, useStatus } from '../session.tsx';
 import { Terminal } from '../terminal.tsx';
-import { Confirm, Loading, Page, Problem, State, Time } from '../ui.tsx';
+import { Confirm, Loading, Output, Page, Problem, State, Time } from '../ui.tsx';
 import { stepName } from './run.tsx';
 
 export default function Inspect() {
@@ -222,9 +222,9 @@ function Probes({ session }: { session: SessionView }) {
           {error !== null && <Problem error={error} />}
           {result !== null && (
             <>
-              <pre ref={output} tabIndex={0} aria-label={title}>
+              <Output box={output} label={title ?? 'Output'}>
                 {result.output === '' ? '(no output)' : result.output}
-              </pre>
+              </Output>
               <p className="muted">
                 Exit {result.exitCode}, {duration(result.durationMs)}
                 {result.truncated && '. The output was longer and has been cut'}

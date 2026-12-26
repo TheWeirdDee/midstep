@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { NavLink, Outlet, useNavigate, useSearchParams } from 'react-router';
 import { send, useAction, useLoad } from '../api.ts';
 import { OwnerContext, useStatus } from '../session.tsx';
-import { Loading, Page, Problem } from '../ui.tsx';
+import { Loading, Output, Page, Problem } from '../ui.tsx';
 
 const HOUR = 3_600_000;
 
@@ -74,9 +74,7 @@ function SignIn() {
       {status?.signIn === 'local' && (
         <>
           <p>This installation runs on its owner’s computer. Make a link there that signs you in once:</p>
-          <pre tabIndex={0} aria-label="Command">
-            npm run owner-link
-          </pre>
+          <Output label="Command">npm run owner-link</Output>
         </>
       )}
       {status?.signIn === 'none' && (

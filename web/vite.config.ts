@@ -9,7 +9,7 @@ const REPOSITORY = 'https://github.com/TheWeirdDee/midstep/blob/main/';
 const slug = (text: string): string =>
   text
     .toLowerCase()
-    .replace(/<[^>]*>|[^\w\s-]/g, '')
+    .replace(/<[^<>]*>|[^\w\s-]/g, '')
     .trim()
     .replace(/\s+/g, '-');
 

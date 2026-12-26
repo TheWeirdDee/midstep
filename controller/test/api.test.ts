@@ -156,13 +156,17 @@ describe('answers', () => {
     const batch = await h.write('POST', `/api/jobs/${job.id}/steps/${failed.id}/replays`, { count: 2 });
     const session = await h.write('POST', `/api/jobs/${job.id}/steps/${failed.id}/inspect`);
     await h.rounds();
-    batchView.parse((await h.get(`/api/replays/${batch.json<BatchView>().id}`)).json());
-    sessionView.parse((await h.get(`/api/sessions/${session.json<SessionView>().id}`)).json());
-    jobDetail.parse((await h.get(`/api/jobs/${job.id}`)).json());
-    jobsResponse.parse((await h.get('/api/jobs')).json());
-    reposResponse.parse((await h.get('/api/repos')).json());
-    statusResponse.parse((await h.app.inject('/api/status')).json());
-    publicResults.parse((await h.app.inject('/api/public/results')).json());
+    const read = async (url: string) => (await h.get(url)).json<unknown>();
+    const answers = [
+      [batchView, await read(`/api/replays/${batch.json<BatchView>().id}`)],
+      [sessionView, await read(`/api/sessions/${session.json<SessionView>().id}`)],
+      [jobDetail, await read(`/api/jobs/${job.id}`)],
+      [jobsResponse, await read('/api/jobs')],
+      [reposResponse, await read('/api/repos')],
+      [statusResponse, await read('/api/status')],
+      [publicResults, await read('/api/public/results')],
+    ] as const;
+    for (const [shape, answer] of answers) expect(shape.safeParse(answer).error).toBeUndefined();
   });
 
   test('never carry an id of the cluster', async () => {

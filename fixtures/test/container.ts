@@ -2,7 +2,8 @@
  * Runs the guest's scripts for real in a Linux container: the step shell, the mailbox, Postgres, the keeper, the replay
  * helper and the probes.
  *
- *   node fixtures/test/container.ts IMAGE
+ *   node fixtures/test/container.ts driver     in the image that `make judge` starts
+ *   node fixtures/test/container.ts runner     in midstep-runner, built from runner-image/Dockerfile
  *
  * This is a test of scripts. A container has no memory to capture and no fork to start, so nothing here says anything
  * about virtax. It needs Docker, which CI has.
@@ -12,14 +13,20 @@ import { spawn } from 'node:child_process';
 import { answerLine, readQuestion } from '@midstep/contract';
 import { parseReplayResult } from '../../controller/src/replay/outcome.ts';
 import type { ExecResult, ExecSpec, VirtaxPort } from '../../controller/src/virtax/port.ts';
-import { DriverGuest, readRepoFile, STATE } from '../../bench/src/guest.ts';
+import { DRIVER_IMAGE, DriverGuest, readRepoFile, STATE } from '../../bench/src/guest.ts';
+import { program } from '../../scripts/program.ts';
 
-const image = process.argv[2];
-if (image === undefined) throw new Error('usage: container.ts IMAGE');
+const IMAGES = new Map([
+  ['driver', DRIVER_IMAGE],
+  ['runner', 'midstep-runner'],
+]);
+const image = IMAGES.get(process.argv[2] ?? '');
+if (image === undefined) throw new Error('usage: container.ts driver|runner');
+const DOCKER = program('docker');
 
 function docker(args: readonly string[], input?: string | Uint8Array): Promise<ExecResult> {
   return new Promise((resolve, reject) => {
-    const child = spawn('docker', args, { stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(DOCKER, args, { stdio: ['pipe', 'pipe', 'pipe'] });
     const out: Buffer[] = [];
     const err: Buffer[] = [];
     child.stdout.on('data', (chunk: Buffer) => out.push(chunk));

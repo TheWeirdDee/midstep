@@ -134,7 +134,9 @@ export function write(dir: string, report: EvidenceReport, run: PublicRun | null
     writeFileSync(join(dir, name), text);
     written.push(name);
   };
-  const names = [...new Set([...Object.values(METRICS).map((m) => m.file), ...Object.values(CHECK_FILES)])].sort();
+  const names = [...new Set([...Object.values(METRICS).map((m) => m.file), ...Object.values(CHECK_FILES)])].sort((a, b) =>
+    a.localeCompare(b, 'en'),
+  );
   for (const name of ['summary', ...names, 'driver-run']) rmSync(join(dir, `${name}.json`), { force: true });
   if (report.notMeasured === null) {
     const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { z } from 'zod';
 import { send, useAction } from './api.ts';
 import { useOwner } from './session.tsx';
-import { Problem } from './ui.tsx';
+import { Problem, useScroll } from './ui.tsx';
 
 const KEEP = 100_000;
 /* eslint-disable no-control-regex */
@@ -14,6 +14,20 @@ const plain = (text: string): string =>
     .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '')
     .replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '');
 /* eslint-enable no-control-regex */
+
+/** What the shell wrote, always scrolled to its end. */
+function Screen({ text }: { text: string }) {
+  const box = useRef<HTMLPreElement>(null);
+  const scroll = useScroll(box);
+  useEffect(() => {
+    if (box.current !== null) box.current.scrollTop = box.current.scrollHeight;
+  }, [text]);
+  return (
+    <pre {...scroll} className="screen" role="log" aria-label="Terminal output">
+      {text}
+    </pre>
+  );
+}
 
 /**
  * A line at a time: what is typed goes to the shell when Enter is pressed. That is enough for looking around, and it
@@ -26,12 +40,8 @@ export function Terminal({ sessionId }: { sessionId: string }) {
   const [text, setText] = useState('');
   const [line, setLine] = useState('');
   const [ended, setEnded] = useState<string | null>(null);
-  const screen = useRef<HTMLPreElement>(null);
 
   useEffect(() => () => socket?.close(), [socket]);
-  useEffect(() => {
-    if (screen.current !== null) screen.current.scrollTop = screen.current.scrollHeight;
-  }, [text]);
 
   const open = () =>
     run(async () => {
@@ -60,11 +70,7 @@ export function Terminal({ sessionId }: { sessionId: string }) {
   return (
     <>
       {error !== null && <Problem error={error} />}
-      {(socket !== null || text !== '') && (
-        <pre ref={screen} className="screen" tabIndex={0} role="log" aria-label="Terminal output">
-          {text}
-        </pre>
-      )}
+      {(socket !== null || text !== '') && <Screen text={text} />}
       {socket === null ? (
         <>
           {ended !== null && <p role="status">The terminal ended: {ended}.</p>}
