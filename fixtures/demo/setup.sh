@@ -18,3 +18,9 @@ setsid "$here/keeper.sh" "$dir" </dev/null >"$dir/keeper.log" 2>&1 &
 for ((i = 0; i < 50; i++)); do [[ -s $dir/keeper.pid ]] && break; sleep 0.1; done
 [[ -s $dir/keeper.pid ]] || { echo 'the keeper did not start' >&2; exit 1; }
 echo "postgres and the keeper are up"
+
+# For the log of the job, so that a copy can be compared with the original after that is gone. The value in memory is
+# only there as a hash: it still is in no file.
+facts=$(bash "$here/nonce" && bash "$here/orders")
+echo "memory_sha256=$(sed -n 's/^nonce=//p' <<<"$facts" | tr -d '\n' | sha256sum | cut -d' ' -f1)"
+grep -E '^(keeper|postgres_started)=' <<<"$facts"

@@ -1,6 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { ProviderError, type ExecResult, type VirtaxPort } from '../../controller/src/virtax/port.ts';
 
+/** The commit that every workspace is at. */
+export const SHA = 'c'.repeat(40);
 type Fields = Record<string, string>;
 /** Answers a machine's question the way the host broker does. */
 export type Broker = (machine: string, role: string | null, fields: Map<string, string>) => string;
@@ -36,6 +38,12 @@ export interface Faults {
   noGit?: boolean;
   runnerSurvives?: boolean;
   patchRefused?: boolean;
+  /** A replay goes on past its time limit and is then reported as an ordinary failure. */
+  timeoutIgnored?: boolean;
+  /** Copies of the machine are not removed when that is asked for. */
+  copiesStay?: boolean;
+  /** Any machine is accepted, however large. */
+  roomForAnything?: boolean;
   /** Not a fault of the cluster: a call that arrives while a machine is held still for its capture is refused. */
   heldDuringCapture?: boolean;
 }
@@ -67,9 +75,10 @@ export function simulateGuests(port: VirtaxPort, faults: Faults = {}, broker: Br
       shim: '1',
     });
   const run = (memory: Memory, step: Step) => {
-    step.code = step.script.includes('assert-order.sh') ? 1 : 0;
-    if (step.code === 1) memory.runs += 1;
-    if (step.code === 1 && faults.sharedDatabase === true) shared.runs += 1;
+    const orders = step.script.includes('assert-order.sh');
+    step.code = orders || step.script.includes('wait-for-network.sh') ? 1 : 0;
+    if (orders) memory.runs += 1;
+    if (orders && faults.sharedDatabase === true) shared.runs += 1;
     ask(step, { op: 'finish', ordinal: String(step.ordinal), exit: String(step.code), ms: '5' });
   };
   const end = (memory: Memory, step: Step) => {
@@ -143,7 +152,8 @@ export function simulateGuests(port: VirtaxPort, faults: Faults = {}, broker: Br
     if (shell.includes('type git')) return result('', faults.noGit === true ? 100 : 0);
     if (shell.includes('setup.sh')) {
       Object.assign(memory, { nonce: randomBytes(16).toString('hex'), keeper: '40:1234', postgres: '2026-12-25 10:00:00+00' });
-      return result();
+      const hash = createHash('sha256').update(memory.nonce).digest('hex');
+      return result(`memory_sha256=${hash}\nkeeper=${memory.keeper}\npostgres_started=${memory.postgres}\n`);
     }
     if (shell.includes('network-step.sh')) return result('', fork && faults.forkHasNetwork !== true ? 1 : 0);
     if (shell.includes('seq ')) {
@@ -155,6 +165,16 @@ export function simulateGuests(port: VirtaxPort, faults: Faults = {}, broker: Br
     if (name === 'nonce') {
       memory.count += 3;
       return result(`nonce=${memory.nonce}\ncount=${memory.count}\nkeeper=${memory.keeper}\n`);
+    }
+    if (name === 'midstep-probe' && args[0] === 'workspace') return result(`commit ${SHA}\n`);
+    if (name === 'midstep-probe' && args[0] === 'step') return result('step: 2\ndirectory: /work\ncommand:\n');
+    if (name === 'midstep-probe' && args[0] === 'processes') {
+      const alive = ['postgres', 'keeper.sh', ...Array<string>(memory.runners).fill('Runner.Worker')];
+      return result(`    PID USER            UP (s)  COMMAND\n${alive.map((p, i) => `${i + 40} runner 12  ${p}\n`).join('')}`);
+    }
+    if (shell.includes('assert-order.sh') && !shell.includes('seq ')) {
+      memory.runs += 1;
+      return result('', 1);
     }
     if (name === 'orders' || (name === 'midstep-probe' && args[0] === 'orders')) return result(orders());
     if (name === 'run-step') {
@@ -211,6 +231,13 @@ export function simulateGuests(port: VirtaxPort, faults: Faults = {}, broker: Br
     }
     if (name === 'midstep-replay') {
       const patched = args.includes('--patch');
+      const step = memory.steps[Number(args[args.indexOf('--step') + 1]) - 1]!;
+      if (step.script.includes('wait-for-network.sh')) {
+        const limit = Number(args[args.indexOf('--timeout') + 1]) * 1000;
+        await new Promise((resolve) => setTimeout(resolve, limit));
+        const [code, timedOut] = faults.timeoutIgnored === true ? [1, 0] : [143, 1];
+        return result('', 0, `\nmidstep-replay-result exit=${code} ms=${limit} timeout=${timedOut}\n`);
+      }
       if (patched && faults.patchRefused === true) return result('', 3, 'midstep-replay: the change does not apply\n');
       return result(
         patched ? 'All orders are valid.\n' : '4|refund|-1250\n',
@@ -224,9 +251,16 @@ export function simulateGuests(port: VirtaxPort, faults: Faults = {}, broker: Br
   return {
     ...port,
     async bootMachine(spec) {
+      if (spec.memoryMiB > 1024 * 1024 && faults.roomForAnything !== true)
+        throw new ProviderError('exhausted', 'no-room', 'no worker has room for the machine');
       const id = await port.bootMachine(spec);
       machines.set(id, fixture());
       return id;
+    },
+    async remove(kind, id, signal) {
+      if (kind === 'machine' && faults.copiesStay === true && (await port.machine(id)).role === 'fork')
+        throw new ProviderError('unavailable', 'busy', 'not now');
+      return port.remove(kind, id, signal);
     },
     async capture(spec) {
       const id = await port.capture(spec);
@@ -252,7 +286,8 @@ export function simulateGuests(port: VirtaxPort, faults: Faults = {}, broker: Br
       const input = new Promise<string>((resolve) => (typed = resolve));
       return {
         output: (async function* () {
-          yield new TextEncoder().encode((await input).includes('6 * 7') ? 'midstep-42\r\n' : '');
+          const said = await input;
+          yield new TextEncoder().encode(said.includes('psql') ? 'answer|42|refund|-1250\r\n' : 'midstep-42\r\n');
         })(),
         write: async (data) => typed(String(data)),
         resize: async () => undefined,

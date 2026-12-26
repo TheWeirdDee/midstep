@@ -8,14 +8,16 @@ import { makeLocalLink } from '../../controller/src/auth/auth.ts';
 import { loadConfig, ConfigError, type Config } from '../../controller/src/config.ts';
 import { openDatabase, type Db } from '../../controller/src/db/open.ts';
 import { adoptEvidence } from '../../controller/src/domain/capabilities.ts';
-import { newId, systemClock } from '../../controller/src/domain/core.ts';
-import type { AttemptRow, JobRow, PointRow, StepRow } from '../../controller/src/domain/rows.ts';
+import { systemClock } from '../../controller/src/domain/core.ts';
+import type { JobRow } from '../../controller/src/domain/rows.ts';
 import { Evidence } from '../../controller/src/evidence/evidence.ts';
+import { GitHubClient } from '../../controller/src/github/client.ts';
 import { Runtime, type Log } from '../../controller/src/runtime.ts';
 import type { OwnedThing, VirtaxPort } from '../../controller/src/virtax/port.ts';
 import { connectSdk } from '../../controller/src/virtax/sdk.ts';
 import { drive } from './driver.ts';
-import { build, load, write, type Recorded } from './report.ts';
+import { examine } from './github.ts';
+import { build, buildGitHub, load, write, writeGitHub, type Recorded } from './report.ts';
 
 /** Official image, by digest, so that a judge's cluster needs nothing of ours in a registry. */
 const DRIVER_IMAGE = 'docker.io/library/postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57';
@@ -33,8 +35,11 @@ const USAGE = `usage: node bench/src/cli.ts COMMAND [options]
                     --open: then keeps the failed run open in the web app on this computer, until Ctrl+C
   test-live       the same with 30 captures and 5 pairs for the timings
                     --captures N   --pairs N   --replays N   --image REF
-  judge-full      GitHub mode: checks and replays the newest failed GitHub job of the controller running here
-                    --job ID   --replays N (1)
+  judge-full      GitHub mode: looks at the newest failed GitHub job of the controller running here, at copies of its
+                  machine, and at replays of its last step
+                    --job ID   --replays N (3)
+                  With --packets, judge and judge-full also watch the server's network devices for packets of a copy.
+                  That works only on the server that runs virtax, with tcpdump and the right to use it.
   results         writes results/ again from the recorded run (no cluster needed)
   cleanup-plan    lists what this installation has on the cluster (reads only)
   cleanup-owned   deletes exactly that list
@@ -54,6 +59,7 @@ const { positionals, values } = parseArgs({
     image: { type: 'string' },
     job: { type: 'string' },
     broker: { type: 'boolean', default: false },
+    packets: { type: 'boolean', default: false },
     open: { type: 'boolean', default: false },
     yes: { type: 'boolean', default: false },
     help: { type: 'boolean', short: 'h', default: false },
@@ -64,6 +70,9 @@ const count = (name: 'replays' | 'captures' | 'pairs', fallback: number, max: nu
   if (!Number.isInteger(value) || value < 0 || value > max) throw new Missing(`--${name} must be a whole number up to ${max}`);
   return value;
 };
+
+/** One check waits for a replay to run out of time. */
+const sooner = (config: Config): Config => ({ ...config, limits: { ...config.limits, replayTimeoutMs: 20_000 } });
 
 /** The driver works in a namespace and a database of its own, apart from a controller on the same cluster. */
 const forDriver = (config: Config): Config => ({
@@ -137,6 +146,12 @@ const git = (...args: string[]): string | null => {
   }
 };
 
+/** Which code this is, marked if it was changed since. The results are not code, and a run before this one wrote them. */
+function commitHere(): string | null {
+  const commit = git('rev-parse', 'HEAD');
+  return commit === null || (git('status', '--porcelain', '--', '.', ':!results') ?? '') === '' ? commit : `${commit}-dirty`;
+}
+
 async function host(port: VirtaxPort): Promise<Recorded['host']> {
   const info = await port.cluster();
   const answers: number[] = [];
@@ -184,7 +199,7 @@ async function judge(defaults: { captures: number; pairs: number }): Promise<num
   if (open && broker) throw new Missing('--open is for this computer only, and --broker listens on an address. Choose one.');
   if (open && !existsSync(join(base.webDist, 'index.html'))) throw new Missing('The web app is not built. Run: npm run build');
   // The host service knows one controller and one namespace. With --broker this run takes the place of that controller.
-  const config = broker ? { ...base, database: BROKER_DB } : open ? onlyHere(forDriver(base)) : forDriver(base);
+  const config = broker ? sooner({ ...base, database: BROKER_DB }) : open ? onlyHere(forDriver(base)) : sooner(forDriver(base));
   const runner = base.infra.state === 'approved' ? base.infra.runnerImage : null;
   if (broker && base.infra.state === 'approved') {
     if (base.brokerSecret === null) throw new Missing('--broker needs MIDSTEP_BROKER_SECRET, the value that the host service has.');
@@ -192,6 +207,9 @@ async function judge(defaults: { captures: number; pairs: number }): Promise<num
   }
   const options = {
     broker,
+    packets: values.packets,
+    // Whoever only wants to see the failed run does not have to wait for these.
+    lifecycle: !open,
     image: values.image ?? (broker ? runner : process.env['MIDSTEP_DRIVER_IMAGE']) ?? DRIVER_IMAGE,
     replays: count('replays', 3, 20),
     captures: count('captures', defaults.captures, 200),
@@ -209,7 +227,9 @@ async function judge(defaults: { captures: number; pairs: number }): Promise<num
   const before = await port.inventory();
   if (before.length > 0)
     throw new Missing(
-      `${before.length} things of an earlier driver run are still there. Look with cleanup-plan, remove with cleanup-owned.`,
+      broker
+        ? `${before.length} things of this installation's controller are on the cluster, such as the points of a failed job. This run would remove them. Look with cleanup-plan, remove with cleanup-owned.`
+        : `${before.length} things of an earlier driver run are still there. Look with cleanup-plan, remove with cleanup-owned.`,
     );
   // A fresh database for each run, so that timings of two hosts or two versions are never put together.
   for (const suffix of ['', '-wal', '-shm']) rmSync(config.database + suffix, { force: true });
@@ -222,8 +242,7 @@ async function judge(defaults: { captures: number; pairs: number }): Promise<num
   };
   const runtime = new Runtime({ db, config, clock: systemClock, port, github: null, log });
   const startedAt = new Date().toISOString();
-  const commit = git('rev-parse', 'HEAD');
-  const dirty = (git('status', '--porcelain') ?? '') !== '';
+  const commit = commitHere();
   const app = broker || open ? await buildServer({ runtime, identity: null }) : null;
   await app?.listen({ host: config.host, port: config.port });
   const { checks, jobId } = await drive(runtime, { ...options, commit, log: say, ...(open ? { hold: () => keepOpen(db, config) } : {}) });
@@ -238,7 +257,7 @@ async function judge(defaults: { captures: number; pairs: number }): Promise<num
   const recorded: Recorded = {
     startedAt,
     finishedAt: new Date().toISOString(),
-    gitSha: commit === null ? null : dirty ? `${commit}-dirty` : commit,
+    gitSha: commit,
     image: options.image,
     channel: broker ? 'broker' : 'management',
     host: found,
@@ -263,10 +282,12 @@ async function judge(defaults: { captures: number; pairs: number }): Promise<num
   return bad.length === 0 ? 0 : 1;
 }
 
-/** Works next to a running controller. It asks for a replay the way the web app does and lets the controller run it. */
+/** Works next to a running controller. It asks for copies the way the web app does and lets the controller make them. */
 async function judgeFull(): Promise<number> {
   const config = loadConfig(process.env);
   const port = await cluster(config);
+  const { app } = config.github;
+  if (app === null) throw new Missing('No GitHub App is configured, so the job cannot be looked up (docs/github-app.md).');
   const db = database(config.database);
   const runtime = new Runtime({ db, config, clock: systemClock, port, github: null });
   await runtime.capabilities.refresh();
@@ -283,51 +304,40 @@ async function judgeFull(): Promise<number> {
       'No failed GitHub job has been recorded. Run the "Midstep demo" workflow in the enrolled repository first (docs/github-app.md).',
     );
   }
-  say(`GITHUB MODE\n  job   ${job.name}, ${job.state}\n  run   ${job.run_url ?? 'unknown'}\n  at    ${job.head_sha ?? 'unknown'}\n`);
-  let bad = 0;
-  const check = (ok: boolean, title: string, detail: string) => {
-    if (!ok) bad += 1;
-    say(`${ok ? 'PASS' : 'FAIL'}  ${title}: ${detail}`);
+  const found = await host(port);
+  say(`GITHUB MODE: a real job, looked at next to the controller that ran it.
+  cluster   virtax ${found.virtaxBuild}, ${found.workers} worker(s), ${found.architecture}, answers in ${found.apiMs} ms
+  job       ${job.name}, ${job.state}
+  run       ${job.run_url ?? 'unknown'}
+  commit    ${job.head_sha ?? 'unknown'}
+`);
+  const startedAt = new Date().toISOString();
+  const github = GitHubClient.fromFile({ appId: app.id, privateKeyFile: app.privateKeyFile, clock: systemClock });
+  const examined = await examine(runtime, github, job, {
+    replays: Math.max(1, count('replays', 3, 20)),
+    packets: values.packets,
+    log: say,
+  });
+  const recorded: Recorded = {
+    startedAt,
+    finishedAt: new Date().toISOString(),
+    gitSha: commitHere(),
+    image: '',
+    channel: 'broker',
+    host: found,
+    checks: examined.checks,
+    run: null,
   };
-  const failed = db
-    .prepare(`SELECT * FROM steps WHERE job_id = ? AND coverage = 'observed' AND state = 'failed' ORDER BY ordinal DESC LIMIT 1`)
-    .get(job.id) as StepRow | undefined;
-  check(job.conclusion === 'failure', 'GitHub’s own conclusion', job.conclusion ?? 'none');
-  check(failed !== undefined, 'the failed step was seen by the step shell', failed?.name ?? 'no');
-  if (failed !== undefined) {
-    const points = db.prepare('SELECT * FROM points WHERE step_id = ?').all(failed.id) as PointRow[];
-    const ready = points.filter((p) => p.state === 'ready' && p.barrier_confirmed === 1).map((p) => p.role);
-    check(
-      ready.includes('pre') && ready.includes('failure'),
-      'both points are ready',
-      points.map((p) => `${p.role} ${p.state}`).join(', ') || 'none',
-    );
-    if (ready.includes('pre')) {
-      const actor = db.prepare('SELECT user_id AS id FROM repo_members WHERE repo_id = ? LIMIT 1').get(job.repo_id) as { id: string };
-      const replays = Math.max(1, count('replays', 1, 20));
-      const id = runtime.replays.request({
-        jobId: job.id,
-        stepId: failed.id,
-        count: replays,
-        patchId: null,
-        actor: actor.id,
-        key: newId('op'),
-      });
-      say(`      waiting for ${replays} replay(s)`);
-      const end = Date.now() + (3 + 3 * replays) * 60_000;
-      let attempts: AttemptRow[];
-      for (;;) {
-        attempts = db.prepare('SELECT * FROM replay_attempts WHERE batch_id = ?').all(id) as AttemptRow[];
-        if (attempts.every((a) => !['queued', 'launching', 'running'].includes(a.state)) || Date.now() > end) break;
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-      }
-      check(
-        attempts.every((a) => a.state === 'command_failed' && a.exit_code === failed.exit_code),
-        'the replays end as the step did',
-        attempts.map((a) => `${a.state} ${a.exit_code ?? a.error_code ?? ''}`.trim()).join(', '),
-      );
-    }
-  }
+  const out = 'results/github';
+  const files = writeGitHub(
+    out,
+    buildGitHub(recorded, examined.job!, db, job.id),
+    new Evidence(db, systemClock, config.resultsDir).document(job.id),
+  );
+  const bad = examined.checks.filter((c) => c.result !== 'pass').length;
+  say(
+    `\n${examined.checks.length - bad} of ${examined.checks.length} checks passed. Written: ${files.map((f) => join(out, f)).join(', ')}`,
+  );
   db.close();
   await port.close();
   return bad === 0 ? 0 : 1;

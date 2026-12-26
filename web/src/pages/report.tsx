@@ -1,5 +1,6 @@
-import type { CapabilityStatus, PublicResults } from '@midstep/contract';
+import type { CapabilityStatus, EvidenceReport, PublicResults } from '@midstep/contract';
 import { useLoad } from '../api.ts';
+import { githubUrl } from '../format.ts';
 import { Host, Measures } from '../measures.tsx';
 import { useStatus } from '../session.tsx';
 import { Loading, Mark, Page, Problem, Table, Time } from '../ui.tsx';
@@ -15,10 +16,60 @@ const EVIDENCE: Record<CapabilityStatus, string> = {
 };
 const RESULT = { pass: ['plain', 'Pass'], fail: ['bad', 'Fail'], not_run: ['off', 'Not run'] } as const;
 
+function Checks({ report, name }: { report: EvidenceReport; name: string }) {
+  if (report.checks.length === 0) {
+    return (
+      <p className="notice">
+        <strong>Not run.</strong> {report.notMeasured}
+      </p>
+    );
+  }
+  return (
+    <>
+      <p>
+        {report.checks.filter((c) => c.result === 'pass').length} of {report.checks.length} passed.
+      </p>
+      <Table name={name} head={['Check', 'Result', 'What was seen']}>
+        {report.checks.map((check) => (
+          <tr key={check.id}>
+            <th scope="row">{check.title}</th>
+            <td>
+              <Mark tone={RESULT[check.result][0]}>{RESULT[check.result][1]}</Mark>
+            </td>
+            <td className="method">{check.detail}</td>
+          </tr>
+        ))}
+      </Table>
+    </>
+  );
+}
+
+/** A job that GitHub gave to a runner of Midstep's, and what was seen in copies of its machine. */
+function RealJob({ report }: { report: EvidenceReport }) {
+  const url = githubUrl(report.job?.url ?? null);
+  return (
+    <section aria-labelledby="real">
+      <h2 id="real">A real GitHub job</h2>
+      <p>
+        The demo workflow of this project, run by GitHub on a virtax machine. Its last step fails on purpose.{' '}
+        {url !== null && (
+          <a href={url} rel="noreferrer">
+            The job on GitHub
+          </a>
+        )}
+      </p>
+      <Checks report={report} name="Checks of the real job" />
+      <h3>Its timings</h3>
+      <Measures report={report} name="Timings of the real job" />
+    </section>
+  );
+}
+
 export default function Report() {
   const results = useLoad<PublicResults>('/api/public/results');
   const status = useStatus();
   const report = results.data?.report;
+  const github = results.data?.github ?? null;
   return (
     <Page
       title="Report"
@@ -28,6 +79,8 @@ export default function Report() {
       {results.error !== null && <Problem error={results.error} retry={results.reload} />}
       {report !== undefined && (
         <>
+          {github !== null && <RealJob report={github} />}
+          {github !== null && <h2>The mechanism, without GitHub</h2>}
           <Host report={report} />
           <section aria-labelledby="timings">
             <h2 id="timings">Timings</h2>
@@ -41,28 +94,7 @@ export default function Report() {
           </section>
           <section aria-labelledby="checks">
             <h2 id="checks">Checks</h2>
-            {report.checks.length === 0 ? (
-              <p className="notice">
-                <strong>Not run.</strong> {report.notMeasured}
-              </p>
-            ) : (
-              <>
-                <p>
-                  {report.checks.filter((c) => c.result === 'pass').length} of {report.checks.length} passed.
-                </p>
-                <Table name="Checks" head={['Check', 'Result', 'What was seen']}>
-                  {report.checks.map((check) => (
-                    <tr key={check.id}>
-                      <th scope="row">{check.title}</th>
-                      <td>
-                        <Mark tone={RESULT[check.result][0]}>{RESULT[check.result][1]}</Mark>
-                      </td>
-                      <td className="method">{check.detail}</td>
-                    </tr>
-                  ))}
-                </Table>
-              </>
-            )}
+            <Checks report={report} name="Checks" />
           </section>
         </>
       )}

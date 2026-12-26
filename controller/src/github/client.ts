@@ -134,6 +134,35 @@ export class GitHubClient implements GitHubApi {
     return { status: z.object({ status: z.string() }).parse(body).status, job: workflowJob.parse(body) };
   }
 
+  /** What a finished job printed. GitHub answers with an address that is good for a short time and is asked without a token. */
+  async jobLog(repo: RepoRef, jobId: number): Promise<string> {
+    const token = await this.#token(repo, { actions: 'read' });
+    const path = `/repos/${repo.fullName}/actions/jobs/${jobId}/logs`;
+    const answer = await this.#send('GET', path, `Bearer ${token}`, undefined, 'application/vnd.github+json', 'manual');
+    const place = answer.headers.get('location');
+    if (place === null) return answer.text();
+    let log: Response;
+    try {
+      log = await fetch(place, { signal: AbortSignal.timeout(30_000), headers: { 'user-agent': 'midstep' } });
+    } catch {
+      throw new GitHubError(0, null);
+    }
+    if (!log.ok) throw new GitHubError(log.status, null);
+    return log.text();
+  }
+
+  /** Every check on a commit, with the App that made it. */
+  async checkRuns(repo: RepoRef, sha: string): Promise<{ name: string; app: string; conclusion: string | null }[]> {
+    const body = z
+      .object({
+        check_runs: z.array(
+          z.object({ name: z.string(), conclusion: z.string().nullable(), app: z.object({ slug: z.string() }).nullable() }),
+        ),
+      })
+      .parse(await this.#json(repo, { checks: 'read' }, 'GET', `commits/${sha}/check-runs?per_page=100`));
+    return body.check_runs.map(({ name, conclusion, app }) => ({ name, conclusion, app: app?.slug ?? '' }));
+  }
+
   async jitConfig(repo: RepoRef, runner: { name: string; labels: readonly string[] }): Promise<{ runnerId: number; encoded: string }> {
     const body = z.object({ runner: z.object({ id: z.number() }), encoded_jit_config: z.string().min(1) }).parse(
       await this.#json(repo, { administration: 'write' }, 'POST', 'actions/runners/generate-jitconfig', {
@@ -233,12 +262,19 @@ export class GitHubClient implements GitHubApi {
     return `${unsigned}.${createSign('RSA-SHA256').update(unsigned).sign(this.#key, 'base64url')}`;
   }
 
-  async #send(method: string, path: string, authorization: string, body: unknown, accept: string): Promise<Response> {
+  async #send(
+    method: string,
+    path: string,
+    authorization: string,
+    body: unknown,
+    accept: string,
+    redirect: 'error' | 'manual' = 'error',
+  ): Promise<Response> {
     let response: Response;
     try {
       response = await fetch(this.#base + path, {
         method,
-        redirect: 'error',
+        redirect,
         signal: AbortSignal.timeout(15_000),
         headers: {
           accept,
@@ -252,7 +288,7 @@ export class GitHubClient implements GitHubApi {
     } catch {
       throw new GitHubError(0, null);
     }
-    if (!response.ok) {
+    if (!response.ok && !(redirect === 'manual' && response.status === 302)) {
       const after = Number(response.headers.get('retry-after'));
       await response.body?.cancel();
       throw new GitHubError(response.status, Number.isFinite(after) && after > 0 ? after * 1000 : null);

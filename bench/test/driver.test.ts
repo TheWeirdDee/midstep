@@ -12,14 +12,16 @@ import { adoptEvidence } from '../../controller/src/domain/capabilities.ts';
 import { systemClock } from '../../controller/src/domain/core.ts';
 import { Runtime } from '../../controller/src/runtime.ts';
 import { sdkPort } from '../../controller/src/virtax/sdk.ts';
+import { CHECKS } from '../src/checks.ts';
 import { drive } from '../src/driver.ts';
+import { readPacket, weigh } from '../src/packets.ts';
 import { build, markdown, write } from '../src/report.ts';
 import { simulateGuests, type Broker, type Faults } from './simulated-guest.ts';
 
 /** The driver against a pretend cluster. What is tested is whether it can tell a good cluster from a bad one. */
 async function attempt(
   faults: Faults = {},
-  options: { captures?: number; pairs?: number; broker?: boolean } = {},
+  options: { captures?: number; pairs?: number; broker?: boolean; lifecycle?: boolean; patienceMs?: number } = {},
   brokerRuns = true,
   hold?: (db: Db, jobId: string) => void,
 ) {
@@ -32,6 +34,7 @@ async function attempt(
     VIRTAX_API: 'x',
     VIRTAX_API_KEY: 'x',
     MIDSTEP_NAMESPACE: 'midstep-driver',
+    MIDSTEP_REPLAY_TIMEOUT_SECONDS: '1',
   });
   const real = sdkPort(client, 'midstep-driver');
   const broker: Broker = (machine, role, fields) =>
@@ -46,6 +49,9 @@ async function attempt(
     captures: 0,
     pairs: 0,
     broker: false,
+    lifecycle: false,
+    packets: false,
+    patienceMs: 5000,
     commit: null,
     log: () => undefined,
     ...(hold === undefined ? {} : { hold: async (jobId: string) => hold(db, jobId) }),
@@ -73,8 +79,9 @@ async function attempt(
 }
 
 test('on a cluster that does what it says, every check passes and nothing is left', async () => {
-  const { checks, left, enabled, db, before, adopted } = await attempt({}, { captures: 2, pairs: 2 });
+  const { checks, left, enabled, db, before, adopted } = await attempt({}, { captures: 2, pairs: 2, lifecycle: true });
   expect(checks.filter((c) => c.result !== 'pass')).toEqual([]);
+  expect(checks.map((c) => c.id)).toEqual(Object.keys(CHECKS).filter((id) => id !== 'fork.packets'));
   expect(left).toEqual([]);
   expect(enabled).toEqual(expect.arrayContaining(['inspect', 'replay', 'terminal']));
   expect(before).toEqual([]);
@@ -131,6 +138,21 @@ test.each([
   expect(left).toEqual([]);
 });
 
+test.each([
+  ['a replay is not stopped in time', { timeoutIgnored: true }, 'limits.timeout'],
+  ['a machine of any size is accepted', { roomForAnything: true }, 'refusal.no_room'],
+] as [string, Faults, string][])('when %s, only that check fails', async (_, faults, expected) => {
+  const { failed, left } = await attempt(faults, { lifecycle: true });
+  expect(failed).toEqual([expected]);
+  expect(left).toEqual([]);
+});
+
+test('when copies are not removed, no check about their end passes', async () => {
+  const { checks } = await attempt({ copiesStay: true }, { lifecycle: true, patienceMs: 1500 });
+  for (const id of ['fork.cleanup', 'limits.cancel', 'limits.session', 'cleanup.all'])
+    expect([id, checks.find((c) => c.id === id)?.result]).not.toEqual([id, 'pass']);
+}, 90_000);
+
 test('the failed run can be kept open for the person at this computer, and is removed afterwards', async () => {
   let seen: unknown;
   const { checks, left } = await attempt({}, {}, true, (db, jobId) => {
@@ -173,6 +195,27 @@ test('an image without git, where none can be installed, stops the run and says 
   expect(failed[0]).toBe('boot.machine');
   expect(checks.find((c) => c.id === 'boot.machine')!.detail).toMatch(/no git/);
   expect(left).toEqual([]);
+});
+
+test('a packet that stays in the server is told apart from one that leaves it', () => {
+  // Real lines, from a run on the cluster. `?` is the device of one machine, `eth0` leads out of the server.
+  const original = `
+09:13:42.605173 ?     In  IP 10.64.0.2.37482 > 1.1.1.1.443: Flags [S], seq 2636869688, win 64860, length 0
+09:13:42.605201 virtax-net0 In  IP 10.64.0.2.37482 > 1.1.1.1.443: Flags [S], seq 2636869688, win 64860, length 0
+09:13:42.605243 eth0  Out IP 10.33.85.161.37482 > 1.1.1.1.443: Flags [S], seq 2636869688, win 64860, length 0
+09:13:42.606416 eth0  In  IP 1.1.1.1.443 > 10.33.85.161.37482: Flags [S.], seq 2134578239, ack 2636869689, win 65535, length 0
+09:13:42.632547 ?     In  IP 10.64.0.2.58215 > 10.64.0.1.53: 38459+ A? example.com. (29)
+09:13:42.633038 eth0  Out IP 10.33.85.161.38304 > 1.1.1.1.53: 38459+ A? example.com. (29)`;
+  const copy = `
+09:13:51.713807 ?     In  IP 10.64.0.3.59156 > 1.1.1.1.443: Flags [S], seq 3504626450, win 64860, length 0
+09:13:54.722110 ?     In  IP 10.64.0.3.55000 > 10.64.0.1.53: 5530+ A? example.com. (29)
+09:13:54.722132 virtax-net0 In  IP 10.64.0.3.55000 > 10.64.0.1.53: 5530+ A? example.com. (29)
+09:13:54.722302 ?     Out IP 10.64.0.1.53 > 10.64.0.3.55000: 5530 NXDomain 0/0/0 (29)
+09:13:55.000000 eth0  Out IP 10.33.85.161.36241 > 10.33.0.1.53: 13574+ [1au] AAAA? api.github.com. (44)
+09:13:55.100000 eth0  Out IP6 fe80::1 > ff02::2: ICMP6, router solicitation, length 16`;
+  const read = (text: string) => text.split('\n').flatMap((line) => readPacket(line) ?? []);
+  expect(weigh(read(original), ['10.64.0.2', '10.64.0.3'], ['eth0'])).toEqual({ tried: 2, left: 2 });
+  expect(weigh(read(copy), ['10.64.0.2', '10.64.0.3'], ['eth0'])).toEqual({ tried: 2, left: 0 });
 });
 
 test('with nothing recorded the report says that nothing was measured', () => {

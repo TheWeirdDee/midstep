@@ -64,7 +64,7 @@ export class DriverGuest {
    * Puts the fixtures into a machine and, if its image is a stock one, the step shell and the helpers too. A runner's
    * image has its own, set up to ask the host broker, and those stay as they are.
    */
-  async install(ownShell = false): Promise<string> {
+  async install(ownShell = false, { git: withGit = true } = {}): Promise<string> {
     const user = (
       await this.must(['/bin/bash', '-c', 'for u in runner postgres; do id -u $u >/dev/null 2>&1 && echo $u && exit; done; exit 1'])
     ).trim();
@@ -107,6 +107,7 @@ export class DriverGuest {
       );
     }
     await this.must(['/bin/chown', '-R', user, '/work']);
+    if (!withGit) return user;
     // A replay applies a change with git, which a runner's image has and a database's image may not. Now is the time to
     // add it: the original has a network, and a fork of it never will.
     const git = await this.exec(
@@ -153,6 +154,12 @@ export class DriverGuest {
 
   async runnersAlive(): Promise<number> {
     return Number(await this.must(['/opt/midstep/fixture/runner', 'alive']));
+  }
+
+  /** Puts in the test of every way out, for a machine that the driver did not set up. */
+  async bringReach(): Promise<void> {
+    await this.must(['/bin/mkdir', '-p', '/work/fixtures/negative']);
+    await this.write('/work/fixtures/negative/reach.sh', readRepoFile('fixtures/negative/reach.sh'), { mode: 0o755, user: 'root' });
   }
 
   /** Every way out that worked. */

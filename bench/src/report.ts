@@ -62,14 +62,23 @@ const CHECK_FILES: Record<string, string> = {
   survival: 'survival',
   fork: 'fork-safety',
   cleanup: 'cleanup',
+  retention: 'limits',
+  limits: 'limits',
+  refusal: 'limits',
   replay: 'replay',
   capture: 'checkpoint-overhead',
 };
 
+/** What a job's timings are filed under: its machine, its points, and every copy that was made of it. */
+const SUBJECTS_OF_JOB = `SELECT slot FROM jobs WHERE id = @job UNION SELECT id FROM points WHERE job_id = @job
+  UNION SELECT id FROM inspection_sessions WHERE job_id = @job
+  UNION SELECT a.id FROM replay_attempts a JOIN replay_batches b ON b.id = a.batch_id WHERE b.job_id = @job`;
+
 /** Every number comes from the measurements table. A metric that was never recorded is not in the report. */
-export function stats(db: Db): Stat[] {
+export function stats(db: Db, jobId: string | null = null): Stat[] {
+  const only = jobId === null ? '' : ` AND subject IN (${SUBJECTS_OF_JOB})`;
   return Object.entries(METRICS).flatMap(([metric, { title, method }]) => {
-    const rows = db.prepare('SELECT value, failure FROM measurements WHERE metric = ?').all(metric) as {
+    const rows = db.prepare(`SELECT value, failure FROM measurements WHERE metric = @metric${only}`).all({ metric, job: jobId }) as {
       value: number | null;
       failure: string | null;
     }[];
@@ -87,10 +96,34 @@ export function build(recorded: Recorded | null, db: Db | null, now: Date): Evid
     mode: recorded === null ? 'none' : 'driver',
     channel: recorded?.channel ?? null,
     host: recorded?.host ?? null,
+    job: null,
     notMeasured: recorded === null ? 'No live run has been recorded yet, so nothing has been measured.' : null,
     stats: recorded === null || db === null ? [] : stats(db),
     checks: recorded?.checks ?? [],
   } satisfies EvidenceReport);
+}
+
+/** The report about one real GitHub job. The length of the whole job is put next to that of a replay. */
+export function buildGitHub(recorded: Recorded, job: NonNullable<EvidenceReport['job']>, db: Db, jobId: string): EvidenceReport {
+  const whole = describe({
+    metric: 'github_job_ms',
+    title: 'The whole job, for comparison',
+    unit: 'ms',
+    method: 'From the start of its first step to the end of its last, by GitHub’s clock, which counts whole seconds.',
+    values: [job.seconds * 1000],
+  });
+  return evidenceReport.parse({ ...build(recorded, null, new Date()), mode: 'github', job, stats: [...stats(db, jobId), whole] });
+}
+
+export function writeGitHub(dir: string, report: EvidenceReport, run: PublicRun): string[] {
+  mkdirSync(dir, { recursive: true });
+  const files = {
+    'summary.json': `${JSON.stringify(report, null, 2)}\n`,
+    'run.json': `${JSON.stringify(publicRun.parse(run), null, 2)}\n`,
+    'README.md': markdown(report),
+  };
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
+  return Object.keys(files);
 }
 
 /** Writes the public files. Without a recorded run there is one file, which says that nothing was measured. */
@@ -138,6 +171,7 @@ export function markdown(report: EvidenceReport): string {
   lines.push(
     `- Run finished: ${report.generatedAt}`,
     `- Mode: ${report.mode} (${report.mode === 'driver' ? 'the mechanism without GitHub' : 'a real GitHub job'})`,
+    ...(report.job === null ? [] : [`- The job: ${report.job.url} (attempt ${report.job.attempt}, commit ${report.job.sha})`]),
     `- The step shell asked: ${report.channel === 'broker' ? 'the host broker, from the runner image' : 'over the management channel, from a stock image'}`,
     `- Midstep commit: ${report.gitSha ?? 'unknown'}`,
     `- virtax ${host.virtaxBuild}, SDK ${host.sdkVersion}, ${host.workers} worker${host.workers === 1 ? '' : 's'}, ${host.architecture}, ${host.virtualization}`,

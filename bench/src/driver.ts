@@ -1,11 +1,15 @@
 import { answerLine, readQuestion, type CheckpointResponse } from '@midstep/contract';
-import { measure, newId, sha256 } from '../../controller/src/domain/core.ts';
+import { AppError, measure, newId, sha256 } from '../../controller/src/domain/core.ts';
 import type { AttemptRow, PointRow, RepoRow, StepRow } from '../../controller/src/domain/rows.ts';
 import type { Purpose } from '../../controller/src/queue/ledger.ts';
 import { Patches } from '../../controller/src/replay/patches.ts';
 import type { Runtime } from '../../controller/src/runtime.ts';
-import { CheckFailed, Checks, expect, SHOWN_BY, type Check } from './checks.ts';
+import { providerCode } from '../../controller/src/virtax/port.ts';
+import { CheckFailed, CHECKS, Checks, expect, LIFECYCLE, ON_THE_SERVER, SHOWN_BY, type Check, type CheckId } from './checks.ts';
 import { DriverGuest, readRepoFile, STATE, type Facts } from './guest.ts';
+import { lifecycle } from './lifecycle.ts';
+import { PacketWatch, type Traffic } from './packets.ts';
+import { sleep, until } from './wait.ts';
 
 export interface DriveOptions {
   readonly image: string;
@@ -16,6 +20,12 @@ export interface DriveOptions {
   readonly pairs: number;
   /** The image is a runner's, and its step shell asks through the host broker. A server has to be listening for that. */
   readonly broker: boolean;
+  /** Also the checks of limits, retention and refusals, on a second machine. */
+  readonly lifecycle: boolean;
+  /** Also watch the server's network devices. Only the server that runs virtax can. */
+  readonly packets: boolean;
+  /** How long the cluster may take to let go of something. */
+  readonly patienceMs?: number;
   /** Called after the checks, with everything still there: the failed run, its points, and somebody who may use them. */
   readonly hold?: (jobId: string) => Promise<void>;
   readonly commit: string | null;
@@ -24,21 +34,6 @@ export interface DriveOptions {
 export interface DriveResult {
   readonly checks: Check[];
   readonly jobId: string | null;
-}
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-async function until<T>(
-  what: string,
-  ms: number,
-  look: () => T | null | undefined | false | Promise<T | null | undefined | false>,
-): Promise<T> {
-  const end = performance.now() + ms;
-  for (;;) {
-    const found = await look();
-    if (found !== null && found !== undefined && found !== false) return found;
-    expect(performance.now() < end, `${what} did not happen in ${Math.round(ms / 1000)} s`);
-    await sleep(100);
-  }
 }
 
 /**
@@ -69,11 +64,18 @@ class Driver {
   readonly #forks = new Set<string>();
   #pump: { stop: () => Promise<void> } | null = null;
   #user = '';
+  readonly #patience: number;
+  /** The job of the limits, which comes after the one that is shown. */
+  #second: string | null = null;
 
   constructor(runtime: Runtime, options: DriveOptions) {
     this.#r = runtime;
     this.#o = options;
-    this.checks = new Checks(options.log);
+    this.#patience = options.patienceMs ?? 60_000;
+    const planned = (Object.keys(CHECKS) as CheckId[]).filter(
+      (id) => (options.lifecycle || !LIFECYCLE.has(id)) && (options.packets || !ON_THE_SERVER.has(id)),
+    );
+    this.checks = new Checks(planned, options.log);
   }
 
   async run(): Promise<void> {
@@ -87,7 +89,7 @@ class Driver {
     let original!: DriverGuest;
     let before!: Facts;
     const booted = await checks.run('boot.machine', async () => {
-      const job = await jobs.drive(this.#repo(), 'fixture', { image: this.#o.image, command: ['/bin/sleep'], args: ['infinity'] });
+      const job = await jobs.drive(this.#repo(), 'fixture', this.#image());
       this.jobId = job.id;
       original = new DriverGuest(port, job.machine_id!);
       this.#user = await original.install(this.#o.broker);
@@ -151,6 +153,37 @@ class Driver {
     await this.#pump?.stop();
     this.#pump = null;
     await this.#product(points, failed, after);
+    if (this.#o.lifecycle) await this.#lifecycle();
+  }
+
+  #image() {
+    return { image: this.#o.image, command: ['/bin/sleep'], args: ['infinity'] };
+  }
+
+  async #lifecycle(): Promise<void> {
+    const { jobs, port, db } = this.#r;
+    const before = db.prepare('SELECT coalesce(max(id), 0) AS last FROM measurements').get() as { last: number };
+    try {
+      const job = await jobs.drive(this.#repo(), 'limits', this.#image());
+      this.#second = job.id;
+      const guest = new DriverGuest(port, job.machine_id!);
+      await guest.install(this.#o.broker, { git: false });
+      if (!this.#o.broker) this.#pump = this.#answerQuestions(guest);
+      await lifecycle({
+        runtime: this.#r,
+        checks: this.checks,
+        jobId: job.id,
+        actor: this.#actor(),
+        patienceMs: this.#patience,
+        step: async (name, script) => (await this.#step(guest, name, script)).code,
+      });
+    } catch (error) {
+      // Whatever went wrong, the checks that were made still have to end up in the report.
+      const why = error instanceof CheckFailed || error instanceof AppError ? error.message : providerCode(error);
+      this.#o.log(`      the rest of these checks was left out: ${why}`);
+    }
+    // Made to go wrong on purpose, or several at a time, these say nothing about how long a thing takes.
+    db.prepare('DELETE FROM measurements WHERE id > ?').run(before.last);
   }
 
   /** Two forks of the failure point side by side, while the original is still running. */
@@ -191,17 +224,34 @@ class Driver {
       expect(new Set(disks.flat()).size === disks.flat().length, 'two machines have the same disk');
       return 'check runs: original 1, first fork 2, second fork 4; no disk is shared';
     });
+    const addresses = await Promise.all([original, a.guest, b.guest].map(async (g) => (await port.machine(g.machine)).nets[0]?.ip ?? ''));
+    const watch = this.#o.packets ? await PacketWatch.start(addresses.filter((ip) => ip !== '')) : null;
+    let ofOriginal: Traffic | null = null;
     await checks.run('fork.isolation', async () => {
       // The control. If the original cannot reach anything either, a fork that cannot shows nothing.
       const control = await original.reach();
       expect(control.reached.includes('ipv4'), 'the original has no internet either, so this shows nothing');
       const extra = originalIp === '' ? [] : [`original=${originalIp}:22`, `original-any=${originalIp}:8080`];
+      ofOriginal = (await watch?.since()) ?? null;
+      let tried = 0;
       for (const copy of [a, b]) {
-        const { reached } = await copy.guest.reach(extra);
-        expect(reached.length === 0, `a fork reached ${reached.join(', ')}`);
+        const test = await copy.guest.reach(extra);
+        expect(test.reached.length === 0, `a fork reached ${test.reached.join(', ')}`);
+        tried += test.tried;
       }
-      return `the original reached ${control.reached.join(', ')}; the forks reached nothing. Seen from inside, not from a packet capture`;
+      return `the original reached ${control.reached.join(', ')}; two forks tried ${tried} ways out and reached nothing`;
     });
+    if (this.#o.packets) {
+      await checks.run('fork.packets', async () => {
+        expect(watch !== null, 'packets cannot be captured here; this needs the server that runs virtax, tcpdump and the right to use it');
+        const ofForks = await watch!.since();
+        expect(ofOriginal !== null && ofOriginal.left > 0, 'nothing of the original was seen to leave either, so this shows nothing');
+        expect(ofForks.tried > 0, 'the forks sent nothing, so this shows nothing');
+        expect(ofForks.left === 0, `${ofForks.left} packets of the forks left the server`);
+        return `${ofOriginal!.left} packets left on behalf of the original; of ${ofForks.tried} that the forks sent, none got past the server`;
+      });
+      watch?.stop();
+    }
     await checks.run('survival.network', async () => {
       const step = ['/bin/bash', '-c', 'cd /work && ./fixtures/negative/network-step.sh'];
       expect((await original.exec(step, { user: this.#user })).code === 0, 'the step does not work in the original either');
@@ -295,7 +345,9 @@ class Driver {
 
     await checks.run('replay.original_gone', async () => {
       expect(enabled.includes('inspect'), 'inspection is still switched off, because an earlier check failed');
-      await until('the end of the original machine', 60_000, async () => (await port.inventory()).every((t) => t.kind !== 'machine'));
+      await until('the end of the original machine', this.#patience, async () =>
+        (await port.inventory()).every((t) => t.kind !== 'machine'),
+      );
       const id = inspections.request({ jobId: this.jobId!, stepId: failed.id, actor, key: newId('op') });
       const machine = await until('the inspection', 90_000, () => {
         const row = db.prepare('SELECT state, machine_id, error_code FROM inspection_sessions WHERE id = ?').get(id) as {
@@ -314,7 +366,7 @@ class Driver {
     });
     const batch = async (count: number, patchId: string | null): Promise<AttemptRow[]> => {
       const id = replays.request({ jobId: this.jobId!, stepId: failed.id, count, patchId, actor, key: newId('op') });
-      await until('the end of the replays', 180_000 + count * 60_000, () => {
+      await until('the end of the replays', (3 + count) * this.#patience, () => {
         const { state } = db.prepare('SELECT state FROM replay_batches WHERE id = ?').get(id) as { state: string };
         return state !== 'open';
       });
@@ -418,11 +470,13 @@ class Driver {
     const { ledger, forks, port, resources } = this.#r;
     const holder = newId('ses');
     const purpose: Purpose = 'driver';
-    await until('room for a fork', 60_000, () => ledger.reserve(holder, purpose, 15 * 60_000).admitted);
+    await until('room for a fork', this.#patience, () => ledger.reserve(holder, purpose, 15 * 60_000).admitted);
     this.#forks.add(holder);
     const close = async () => {
       forks.close(holder);
-      await until('the end of a fork', 60_000, () => resources.settled(holder));
+      const gone = await until('the end of a fork', this.#patience, () => resources.settled(holder)).catch(() => false);
+      // One that stays keeps its room, and is found by the check that nothing of the closed forks is left.
+      if (!gone) return;
       ledger.release(holder);
       this.#forks.delete(holder);
     };
@@ -464,9 +518,10 @@ class Driver {
     await this.#pump?.stop();
     const began = clock.monotonic();
     await this.checks.run('cleanup.all', async () => {
-      if (this.jobId !== null) {
-        jobs.finish(this.jobId, 'infra_error', 'driver_stopped', clock.now());
-        db.prepare('UPDATE points SET expires_at = 0 WHERE job_id = ?').run(this.jobId);
+      for (const id of [this.jobId, this.#second]) {
+        if (id === null) continue;
+        jobs.finish(id, 'infra_error', 'driver_stopped', clock.now());
+        db.prepare('UPDATE points SET expires_at = 0 WHERE job_id = ?').run(id);
       }
       for (const holder of this.#forks) {
         forks.close(holder);
@@ -474,7 +529,7 @@ class Driver {
       }
       resources.releaseHolder(`img_${sha256(this.#o.image).slice(0, 24)}`);
       let left = -1;
-      await until('an empty inventory', 180_000, async () => {
+      await until('an empty inventory', 3 * this.#patience, async () => {
         left = (await port.inventory()).length;
         return left === 0;
       }).catch(() => expect(false, `${left} things are left; run the cleanup-owned command`));

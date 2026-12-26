@@ -4,7 +4,7 @@ import { Table } from './ui.tsx';
 const value = (n: number | null): string => (n === null ? '–' : n.toLocaleString('en-GB'));
 
 /** Timings with their sample size next to them. A number without its sample size is not shown anywhere. */
-export function Measures({ report, only }: { report: EvidenceReport; only?: readonly string[] }) {
+export function Measures({ report, only, name = 'Timings' }: { report: EvidenceReport; only?: readonly string[]; name?: string }) {
   const stats = report.stats.filter((s) => only === undefined || only.includes(s.metric));
   if (report.notMeasured !== null || stats.length === 0) {
     return (
@@ -14,7 +14,7 @@ export function Measures({ report, only }: { report: EvidenceReport; only?: read
     );
   }
   return (
-    <Table name="Timings" head={['Timing', 'Samples', 'Failed', 'Median', 'p95', 'Lowest', 'Highest', 'How it was measured']}>
+    <Table name={name} head={['Timing', 'Samples', 'Failed', 'Median', 'p95', 'Lowest', 'Highest', 'How it was measured']}>
       {stats.map((s) => (
         <tr key={s.metric}>
           <th scope="row">{s.title}</th>

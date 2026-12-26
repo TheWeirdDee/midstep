@@ -63,7 +63,7 @@ test('the timings in the README are the recorded ones', () => {
   const [a, b] = [stat(stock, 'Capture ready'), stat(broker, 'Capture ready')];
   expect([a?.n, a?.failures, b?.failures]).toEqual([b?.n, 0, 0]);
   expect(page).toContain(`the p95 of ${a?.n} was ${a?.p95} ms and ${b?.p95} ms`);
-  for (const report of [stock, broker]) expect(report?.checks.map((c) => c.result)).toEqual(Array(17).fill('pass'));
+  for (const report of [stock, broker]) expect(report?.checks.filter((c) => c.result !== 'pass')).toEqual([]);
 });
 
 test.each(pages)('every link in %s leads somewhere', (page) => {

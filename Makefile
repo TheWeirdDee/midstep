@@ -21,8 +21,8 @@ test-live: node_modules ## (live) The same, with 30 captures and 5 pairs for the
 demo: node_modules ## (live) The same, then the failed run stays open in the web app on this computer until Ctrl+C
 	@npm run --silent build && npm run --silent demo
 
-judge-full: node_modules ## (live) Checks and replays the newest failed GitHub job. REPLAYS=1
-	@npm run --silent judge-full -- --replays $(or $(REPLAYS),1)
+judge-full: node_modules ## (live) Checks and replays the newest failed GitHub job. REPLAYS=3
+	@npm run --silent judge-full -- --replays $(or $(REPLAYS),3)
 
 results: node_modules ## Writes results/ again from the recorded run
 	@npm run --silent results

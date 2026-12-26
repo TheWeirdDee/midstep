@@ -333,6 +333,8 @@ export const evidenceReport = z.strictObject({
       apiMs: z.number(),
     })
     .nullable(),
+  /** The job on GitHub that was looked at. */
+  job: z.strictObject({ url: z.string(), sha: z.string(), attempt: z.number(), seconds: z.number() }).nullable().default(null),
   notMeasured: z.string().nullable(),
   stats: z.array(stat),
   checks: z.array(
@@ -346,5 +348,6 @@ export const evidenceReport = z.strictObject({
 });
 export type EvidenceReport = z.infer<typeof evidenceReport>;
 
-export const publicResults = z.strictObject({ report: evidenceReport, runs: z.array(publicRun) });
+/** `github` is null until `make judge-full` has looked at a real job. */
+export const publicResults = z.strictObject({ report: evidenceReport, github: evidenceReport.nullable(), runs: z.array(publicRun) });
 export type PublicResults = z.infer<typeof publicResults>;

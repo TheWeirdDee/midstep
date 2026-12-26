@@ -2,20 +2,22 @@
 
 ## Commands
 
-| Command                          | What it does                                                                                                                             | Needs a cluster |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| `make check`                     | Format, lint, types, build, tests and secret scan                                                                                        | No              |
-| `make capabilities`              | Shows the cluster's version and what has been shown on it. Reads only                                                                    | Yes             |
-| `make judge`                     | Runs the whole mechanism without GitHub, then cleans up                                                                                  | Yes             |
-| `npm run judge -- --broker`      | The same with the runner image and the host broker. Run it on the server, with the controller stopped                                    | Yes             |
-| `make demo`                      | The same as `make judge`, then the failed run stays open in the web app on this computer for up to 50 minutes. Ctrl+C removes everything | Yes             |
-| `make test-live`                 | `make judge` with 30 captures and 5 pairs for the timings                                                                                | Yes             |
-| `npm run github-app`             | Makes your GitHub App in the browser and stores its keys. See [Connect GitHub](github-app.md)                                            | No              |
-| `npm run enroll`                 | Lets a workflow of one repository use Midstep. Run it where the controller runs                                                          | No              |
-| `make judge-full`                | Checks and replays the newest failed GitHub job of the controller running here                                                           | Yes, and GitHub |
-| `make results`                   | Writes `results/` again from the recorded run                                                                                            | No              |
-| `make cleanup-plan`              | Lists what this installation has on the cluster. Reads only                                                                              | Yes             |
-| `make cleanup-owned CONFIRM=yes` | Deletes exactly that list                                                                                                                | Yes             |
+| Command                          | What it does                                                                                                                                             | Needs a cluster |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `make check`                     | Format, lint, types, build, tests and secret scan                                                                                                        | No              |
+| `make capabilities`              | Shows the cluster's version and what has been shown on it. Reads only                                                                                    | Yes             |
+| `make judge`                     | Runs the whole mechanism without GitHub, then cleans up                                                                                                  | Yes             |
+| `npm run judge -- --broker`      | The same with the runner image and the host broker. Run it on the server, with the controller stopped                                                    | Yes             |
+| `make demo`                      | The same as `make judge`, then the failed run stays open in the web app on this computer for up to 50 minutes. Ctrl+C removes everything                 | Yes             |
+| `make test-live`                 | `make judge` with 30 captures and 5 pairs for the timings                                                                                                | Yes             |
+| `npm run github-app`             | Makes your GitHub App in the browser and stores its keys. See [Connect GitHub](github-app.md)                                                            | No              |
+| `npm run enroll`                 | Lets a workflow of one repository use Midstep. Run it where the controller runs                                                                          | No              |
+| `make judge-full`                | Looks at the newest failed GitHub job of the controller running here: at its record on GitHub, at copies of its machine, and at replays of its last step | Yes, and GitHub |
+| `make results`                   | Writes `results/` again from the recorded run                                                                                                            | No              |
+| `make cleanup-plan`              | Lists what this installation has on the cluster. Reads only                                                                                              | Yes             |
+| `make cleanup-owned CONFIRM=yes` | Deletes exactly that list                                                                                                                                | Yes             |
+
+On the server that runs virtax, `--packets` makes `judge` and `judge-full` also watch the network devices from outside the machines, for packets of a copy that leave the server. It needs `tcpdump` and the right to use it.
 
 Every command also exists as an npm script, for example `npm run judge -- --replays 5`. Exit codes: `0` all right, `1` a check failed, `2` wrong usage, `3` something is missing or not approved.
 
