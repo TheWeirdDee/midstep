@@ -7,11 +7,15 @@ PATH=/usr/sbin:/usr/bin:/sbin:/bin
 state=/run/midstep
 : >"$state/quarantined"
 
+# `runuser` is what the machine's own first program started the runner with. A job cannot start one: it is not root.
+# A program that has ended stays in the list until its parent asks how. The parent is gone too, so those do not count.
 runners() {
-  local dir name
+  local dir stat name
   for dir in /proc/[0-9]*; do
-    name=$(<"$dir/comm") 2>/dev/null || continue
-    case $name in Runner.Listener | Runner.Worker | run.sh | run-helper.sh) echo "${dir#/proc/}" ;; esac
+    stat=$(<"$dir/stat") 2>/dev/null || continue
+    [[ ${stat##*) } == [ZX]* ]] && continue
+    name=${stat#*(} name=${name%)*}
+    case $name in Runner.Listener | Runner.Worker | run.sh | run-helper.sh | runuser) echo "${dir#/proc/}" ;; esac
   done
 }
 

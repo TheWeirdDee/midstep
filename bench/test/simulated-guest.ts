@@ -23,6 +23,7 @@ interface Memory {
   files: Record<string, string>;
   steps: Step[];
   log: string;
+  runners: number;
 }
 
 /** Ways in which a cluster could fail to do what Midstep rests on. The driver has to notice each of them. */
@@ -33,6 +34,7 @@ export interface Faults {
   copyRunsStep?: boolean;
   sharedDatabase?: boolean;
   noGit?: boolean;
+  runnerSurvives?: boolean;
   patchRefused?: boolean;
   /** Not a fault of the cluster: a call that arrives while a machine is held still for its capture is refused. */
   heldDuringCapture?: boolean;
@@ -125,6 +127,7 @@ export function simulateGuests(port: VirtaxPort, faults: Faults = {}, broker: Br
     files: {},
     steps: [],
     log: '',
+    runners: 0,
   });
   const exec = async (machine: string, command: readonly string[]): Promise<ExecResult> => {
     refuseIfHeld(machine);
@@ -187,6 +190,10 @@ export function simulateGuests(port: VirtaxPort, faults: Faults = {}, broker: Br
       if (step !== undefined) answered(memory, step, args[2]!);
       return result();
     }
+    if (name === 'runner') {
+      if (args[0] === 'start') memory.runners = 2;
+      return result(`${memory.runners}\n`);
+    }
     if (name === 'cat') return memory.files[args[0]!] === undefined ? result('', 1) : result(memory.files[args[0]!]);
     if (name === 'tail') return result(memory.log);
     if (name === 'reach.sh') {
@@ -199,6 +206,7 @@ export function simulateGuests(port: VirtaxPort, faults: Faults = {}, broker: Br
     }
     if (name === 'midstep-quarantine') {
       for (const step of memory.steps) step.question = null;
+      if (faults.runnerSurvives !== true) memory.runners = 0;
       return result();
     }
     if (name === 'midstep-replay') {

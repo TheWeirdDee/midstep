@@ -321,7 +321,7 @@ describe('replays', () => {
     await h.rounds();
     expect(h.commands()).toEqual([]);
     expect(h.db.prepare('SELECT state, error_code FROM replay_attempts').all()).toEqual([
-      { state: 'infra_failed', error_code: 'provider_conflict' },
+      { state: 'infra_failed', error_code: 'isolation_unverified' },
     ]);
     expect(await machines()).toEqual([]);
   });
@@ -333,7 +333,9 @@ describe('replays', () => {
     await h.write('POST', `/api/jobs/${job.id}/steps/${failed.id}/replays`, { count: 1 });
     await h.rounds();
     expect(h.commands().filter((c) => c.startsWith('midstep-replay'))).toEqual([]);
-    expect(h.count(`SELECT COUNT(*) AS n FROM replay_attempts WHERE state = 'infra_failed'`)).toBe(1);
+    expect(h.db.prepare('SELECT state, error_code FROM replay_attempts').all()).toEqual([
+      { state: 'infra_failed', error_code: 'quarantine_failed' },
+    ]);
   });
 });
 

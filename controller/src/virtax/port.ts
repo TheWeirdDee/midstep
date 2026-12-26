@@ -146,7 +146,11 @@ export class ProviderError extends Error {
   }
 }
 
-/** Kept apart from `ProviderError` codes so logs can show ours without echoing provider text to a client. */
+/** Said by Midstep about a copy it refused to use, and not by the cluster. An owner has to be able to tell these apart. */
+const OURS: ReadonlySet<string> = new Set(['isolation-unverified', 'quarantine-failed']);
+
+/** What an owner gets to see of an error. The cluster's own text never is. */
 export function providerCode(error: unknown): string {
-  return error instanceof ProviderError ? `provider_${error.kind}` : 'internal_error';
+  if (!(error instanceof ProviderError)) return 'internal_error';
+  return OURS.has(error.code) ? error.code.replaceAll('-', '_') : `provider_${error.kind}`;
 }

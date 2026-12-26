@@ -44,11 +44,12 @@ Copy the database with `sqlite3 var/midstep.db ".backup FILE"`. It holds webhook
 
 ## When something does not work
 
-| What you see                                    | Why                                                              | What to do                                                                           |
-| ----------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| "Infrastructure not connected"                  | The lock is on, or a value is missing                            | Read the sentence below it, then check the four values under "Cluster" in `.env`     |
-| "Not yet shown on this cluster"                 | `make judge` has not run, a check failed, or virtax was upgraded | Run `make judge` again                                                               |
-| Jobs stay queued on GitHub                      | The event did not arrive, or the job was refused                 | See the App's **Advanced** page for deliveries, then the controller's log            |
-| "no room for a point"                           | `MIDSTEP_MAX_POINTS` is reached                                  | Shorten the retention time, or raise the limit if the server has room                |
-| Steps run without points                        | No point became ready in time, or the broker did not answer      | Read `/run/midstep/shim.log` in the machine and the host service's log on the worker |
-| A copy "could not do it (isolation-unverified)" | virtax returned a machine that was not isolated as asked         | The copy was removed. Do not use copies until `make judge` passes                    |
+| What you see                           | Why                                                                               | What to do                                                                           |
+| -------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| "Infrastructure not connected"         | The lock is on, or a value is missing                                             | Read the sentence below it, then check the four values under "Cluster" in `.env`     |
+| "Not yet shown on this cluster"        | `make judge` has not run, a check failed, or virtax was upgraded                  | Run `make judge` again                                                               |
+| Jobs stay queued on GitHub             | The event did not arrive, or the job was refused                                  | See the App's **Advanced** page for deliveries, then the controller's log            |
+| "no room for a point"                  | `MIDSTEP_MAX_POINTS` is reached                                                   | Shorten the retention time, or raise the limit if the server has room                |
+| Steps run without points               | No point became ready in time, or the broker did not answer                       | Read `/run/midstep/shim.log` in the machine and the host service's log on the worker |
+| "The copy was not isolated as asked"   | virtax returned a machine with a network or a disk that Midstep had not asked for | The copy was removed. Do not use copies until `make judge` passes                    |
+| "The copied runner could not be ended" | A program of the runner was still alive in the copy                               | The copy was removed. Run `make judge`, which has the same check                     |

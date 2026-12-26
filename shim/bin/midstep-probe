@@ -15,6 +15,7 @@ case ${1-} in
       stat=$(<"$dir/stat") 2>/dev/null || continue
       name=${stat#*(} name=${name%)*} rest=${stat##*) }
       read -ra field <<<"$rest"
+      [[ ${field[0]} == [ZX] ]] && continue # it has ended
       ((field[6] & 0x200000)) && continue # a kernel thread
       printf '%7s %-12s %9s  %s\n' "${dir#/proc/}" "$(stat -c %U "$dir" 2>/dev/null)" "$((now - field[19] / hz))" "$name"
     done | sort -k3,3nr | head -100

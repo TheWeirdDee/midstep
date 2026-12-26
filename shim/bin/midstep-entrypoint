@@ -27,6 +27,7 @@ runuser -u runner -- env HOME=/home/runner USER=runner \
 unset ACTIONS_RUNNER_INPUT_JITCONFIG
 wait $!
 code=$?
-# A machine ends with this command. In a copy the runner has been killed on purpose and the machine has to stay.
-if [[ -e $state/quarantined ]]; then exec sleep infinity; fi
+# A machine ends with this command. In a copy the runner has been killed on purpose and the machine has to stay. The
+# shell stays too, because it also clears away the programs that ended without a parent.
+while [[ -e $state/quarantined ]]; do sleep 3600 & wait; done
 exit "$code"

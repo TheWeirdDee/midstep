@@ -50,6 +50,8 @@ const REASONS: Record<string, string> = {
   capture_deadline: 'the capture took too long',
   mode_disabled: 'capture is off',
   mode_failure_only: 'only failures are captured',
+  isolation_unverified: 'The copy was not isolated as asked, so it was removed before anything ran in it.',
+  quarantine_failed: 'The copied runner could not be ended, so the copy was removed.',
   provider_point_failed: 'the capture failed',
   controller_restarted: 'The controller restarted and does not know how this ended.',
   queue_timeout: 'It waited too long for room.',

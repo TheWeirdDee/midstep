@@ -86,6 +86,7 @@ export class DriverGuest {
             ['fixtures/demo/orders', '/opt/midstep/fixture/orders', 0o755] as [string, string, number],
           ]),
       ['fixtures/driver/run-step', '/opt/midstep/fixture/run-step', 0o755],
+      ['fixtures/driver/runner', '/opt/midstep/fixture/runner', 0o755],
       ...['demo', 'negative'].flatMap((dir) =>
         list(`fixtures/${dir}`).map(
           (name) => [`fixtures/${dir}/${name}`, `/work/fixtures/${dir}/${name}`, 0o755] as [string, string, number],
@@ -143,6 +144,15 @@ export class DriverGuest {
       checkRuns: Number(database.get('check_runs')),
       orders: text.split('\n').flatMap((line) => (line.startsWith('order=') ? [line.slice(6)] : [])),
     };
+  }
+
+  /** Two programs under the names of GitHub's runner, so that a copy has something to end. */
+  async startRunner(): Promise<void> {
+    await this.must(['/opt/midstep/fixture/runner', 'start']);
+  }
+
+  async runnersAlive(): Promise<number> {
+    return Number(await this.must(['/opt/midstep/fixture/runner', 'alive']));
   }
 
   /** Every way out that worked. */

@@ -1,0 +1,30 @@
+#!/bin/bash
+# runner start    starts a stand-in for GitHub's runner: two programs that do nothing, under its names, one started by
+#                 the other. Every copy has to end them, and the original has to keep them.
+# runner alive    says how many of them live. A program that ended stays in the list until somebody asks how it ended,
+#                 and in a copy nobody may ever do that. Such a one is dead.
+set -u
+here=${BASH_SOURCE[0]%/*}/runner.d
+case ${1-} in
+  start)
+    mkdir -p "$here"
+    cp /bin/bash "$here/Runner.Listener"
+    cp /bin/sleep "$here/Runner.Worker"
+    # shellcheck disable=SC2016
+    setsid "$here/Runner.Listener" -c '"$1/Runner.Worker" infinity & wait' runner "$here" </dev/null >/dev/null 2>&1 &
+    for ((i = 0; i < 50; i++)); do
+      [[ $("$0" alive) == 2 ]] && exit 0
+      sleep 0.1
+    done
+    exit 1
+    ;;
+  alive)
+    count=0
+    for dir in /proc/[0-9]*; do
+      stat=$(<"$dir/stat") 2>/dev/null || continue
+      [[ $stat == *'(Runner.'*') '[!ZX]* ]] && count=$((count + 1))
+    done
+    echo "$count"
+    ;;
+  *) exit 2 ;;
+esac

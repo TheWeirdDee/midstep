@@ -121,6 +121,7 @@ test.each([
   ['Postgres is started again', { postgresRestarted: true }, ['survival.postgres'], ['inspect', 'replay']],
   ['a fork can reach the internet', { forkHasNetwork: true }, ['fork.isolation', 'survival.network'], ['inspect', 'replay', 'terminal']],
   ['a copied step shell runs the step', { copyRunsStep: true }, ['fork.role'], ['inspect', 'replay', 'terminal']],
+  ['a copied runner lives on', { runnerSurvives: true }, ['fork.role'], ['inspect', 'replay', 'terminal']],
   ['machines share a database', { sharedDatabase: true }, ['fork.divergence'], ['inspect', 'replay']],
 ] as [string, Faults, string[], string[]][])('when %s, the check fails and forks stay switched off', async (_, faults, expected, off) => {
   const { failed, left, enabled, checks } = await attempt(faults);

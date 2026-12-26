@@ -132,9 +132,14 @@ try {
   step(`the way-out test works: ${reached.length} of ${tried} reached from here`);
   await guest.must(['/bin/bash', '-c', 'cd /work && ./fixtures/negative/network-step.sh'], { user });
 
+  // Nothing in this container ever asks how its programs ended, so the runner's stay in the list after they are dead.
+  await guest.startRunner();
+  assert.equal(await guest.runnersAlive(), 2);
   await guest.must(['/opt/midstep/bin/midstep-quarantine']);
-  assert.equal((await guest.facts()).nonce, before.nonce);
-  step('quarantine leaves the fixture alone');
+  assert.equal(await guest.runnersAlive(), 0);
+  const kept = await guest.facts();
+  assert.deepEqual([kept.nonce, kept.keeper, kept.postgresStarted], [before.nonce, before.keeper, before.postgresStarted]);
+  step('quarantine ends the runner and leaves the fixture alone');
 
   const replay = async (...args: string[]) => {
     await guest.must(['/bin/rm', '-rf', `${STATE}/replayed`]);
@@ -152,4 +157,39 @@ try {
   step('with the fix applied it passes');
 } finally {
   await docker(['rm', '-f', container]);
+}
+
+// The runner's image as it boots: its own first program starts the runner. In a copy the runner is ended, and the
+// machine has to stay, with nothing of the runner left in it.
+if ((await ok(['image', 'inspect', '--format', '{{json .Config.Entrypoint}}', image])).includes('midstep-entrypoint')) {
+  const whole = (await ok(['run', '-d', '--rm', image])).trim();
+  const run = (script: string) => ok(['exec', '-i', whole, '/bin/bash', '-s'], script);
+  try {
+    // A stand-in for GitHub's own script, with the same names one below the other, and the last one busy.
+    await run(`set -e
+      cd /opt/actions-runner
+      mkdir stand-in && cp /bin/bash stand-in/Runner.Listener && cp /bin/sleep stand-in/Runner.Worker
+      echo '#!/bin/bash' >run.sh
+      echo './run-helper.sh; exit 0' >>run.sh
+      echo '#!/bin/bash' >run-helper.sh
+      echo 'stand-in/Runner.Listener -c "stand-in/Runner.Worker infinity; exit 0"; exit 0' >>run-helper.sh
+      chmod 0755 run.sh run-helper.sh
+      echo registration >/run/midstep/jit.b64`);
+    const names = async () => (await run('cat /proc/[0-9]*/comm 2>/dev/null')).trim().split('\n');
+    for (let i = 0; i < 100 && !(await names()).includes('Runner.Worker'); i += 1) await sleep(100);
+    const started = await names();
+    for (const name of ['runuser', 'run.sh', 'run-helper.sh', 'Runner.Listener', 'Runner.Worker']) assert.ok(started.includes(name), name);
+    await run('/opt/midstep/bin/midstep-quarantine');
+    await sleep(2000);
+    const left = await names();
+    assert.deepEqual(
+      left.filter((name) => /^(run|Runner)/.test(name)),
+      [],
+      `left: ${left.join(' ')}`,
+    );
+    assert.ok(left.includes('midstep-entrypo'), 'the machine’s first program is gone');
+    step('the machine stays when its runner is ended, and nothing of the runner is left in the list');
+  } finally {
+    await docker(['rm', '-f', whole]);
+  }
 }

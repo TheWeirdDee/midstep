@@ -99,6 +99,7 @@ class Driver {
 
     const ready = await checks.run('boot.fixture', async () => {
       await original.must(['/bin/bash', '-c', 'cd /work && exec ./fixtures/demo/setup.sh'], { user: this.#user, timeoutMs: 90_000 });
+      await original.startRunner();
       before = await original.facts();
       expect(/^[0-9a-f]{32}$/.test(before.nonce), 'the keeper has no value');
       expect(before.checkRuns === 0 && before.orders.includes('4|refund|-1250'), 'the database is not as it was seeded');
@@ -236,8 +237,10 @@ class Driver {
     let verdicts: CheckpointResponse[] = [];
     let log = '';
     let runs = -1;
+    let runners = -1;
     const read = (guest: DriverGuest) => guest.must(['/usr/bin/tail', '-n', '20', `${STATE}/shim.log`]);
     const copy = await this.#fork(point, async (guest) => {
+      runners = await guest.runnersAlive();
       if (this.#o.broker) {
         // Nobody helps here. The copy asks the broker by itself, from a machine that has no other way out.
         log = await until('the copied shell’s answer', 60_000, async () => (await read(guest)).includes('hold: ') && read(guest));
@@ -265,7 +268,10 @@ class Driver {
       );
       expect(log.includes('hold: '), 'the copied shell did not stop');
       expect(runs === 0, `the step ran ${runs} times in the copy`);
-      return `the copy asked${this.#o.broker ? ' the host broker' : ''}, was told to hold, and ran nothing`;
+      expect(runners === 2, `the copy woke up with ${runners} of the 2 runner programs`);
+      const left = isFork(copy) ? await copy.guest.runnersAlive() : -1;
+      expect(left === 0, `${left} runner programs were still alive in the copy`);
+      return `the copy asked${this.#o.broker ? ' the host broker' : ''}, was told to hold, and ran nothing; its runner was ended`;
     });
     if (copy instanceof Error || !isFork(copy)) return;
     await checks.run('survival.before', async () => {
