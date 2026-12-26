@@ -1,11 +1,11 @@
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { ConfigError, loadConfig } from '../../controller/src/config.ts';
+import { ConfigError, loadConfig, type Config } from '../../controller/src/config.ts';
 import { openDatabase } from '../../controller/src/db/open.ts';
 import { systemClock } from '../../controller/src/domain/core.ts';
 import type { RepoRow } from '../../controller/src/domain/rows.ts';
-import { GitHubClient } from '../../controller/src/github/client.ts';
+import { GitHubClient, GitHubError } from '../../controller/src/github/client.ts';
 import { refOf } from '../../controller/src/queue/jobs.ts';
 import { connectSdk } from '../../controller/src/virtax/sdk.ts';
 import { compare, markdown, readJob, type Comparison } from './compare.ts';
@@ -19,26 +19,26 @@ Compares whole GitHub jobs with and without points. Run both on the server that 
   sample          writes down once a second what the server uses, until Ctrl+C
   report          reads a finished run of the "Midstep comparison" workflow and writes results/workflow
 
-  --samples FILE  where the samples are (var/samples.ndjson)
-  --disk PATH     a path on the disk that virtax uses (/var/lib/virtax)
-  --run ID        the run: the number in its address on GitHub`;
+  --run ID        the run: the number in its address on GitHub
+
+The samples are kept in samples.ndjson, next to the controller's database.`;
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
-    samples: { type: 'string', default: 'var/samples.ndjson' },
-    disk: { type: 'string', default: '/var/lib/virtax' },
     run: { type: 'string' },
     help: { type: 'boolean', short: 'h', default: false },
   },
 });
 
+const samplesFile = (config: Config): string => join(dirname(config.database), 'samples.ndjson');
+
 function sample(): void {
-  mkdirSync(dirname(values.samples), { recursive: true });
-  const take = () => appendFileSync(values.samples, `${JSON.stringify(sampleHost(values.disk))}\n`);
+  const file = samplesFile(loadConfig(process.env));
+  const take = () => appendFileSync(file, `${JSON.stringify(sampleHost())}\n`);
   take();
   setInterval(take, 1000);
-  console.log(`Writing to ${values.samples}. Ctrl+C stops it.`);
+  console.log(`Writing to ${file}. Ctrl+C stops it.`);
 }
 
 async function report(): Promise<void> {
@@ -48,7 +48,7 @@ async function report(): Promise<void> {
   const { app } = config.github;
   if (app === null) throw new ConfigError('No GitHub App is configured (docs/github-app.md).');
   if (config.infra.state === 'locked') throw new ConfigError(config.infra.message);
-  const samples = readFileSync(values.samples, 'utf8')
+  const samples = readFileSync(samplesFile(config), 'utf8')
     .split('\n')
     .filter((line) => line !== '')
     .map((line) => JSON.parse(line) as Sample);
@@ -65,7 +65,12 @@ async function report(): Promise<void> {
     if (listed.some(({ status }) => status !== 'completed')) throw new ConfigError('the run has not ended yet');
     const jobs = [];
     for (const { job } of listed) {
-      const read = readJob(job, await github.jobLog(ref, job.id), db, samples);
+      // A job that never got a runner has no log. It is counted as one that failed.
+      const log = await github.jobLog(ref, job.id).catch((error: unknown) => {
+        if (error instanceof GitHubError && error.status === 404) return '';
+        throw error;
+      });
+      const read = readJob(job, log, db, samples);
       if (read !== null) jobs.push(read);
     }
     jobs.sort((a, b) => (a.startedAt ?? '').localeCompare(b.startedAt ?? '', 'en'));

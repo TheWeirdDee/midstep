@@ -71,7 +71,7 @@ test('what a job used is taken between the samples around it', () => {
 
 test('the report counts failed jobs, compares inside a round, and says what each number is', () => {
   const db = openDatabase(':memory:');
-  const job = (round: number, capture: string, wait: number, conclusion = 'success'): ComparedJob => {
+  const job = (round: number, capture: string, wait: number | null, conclusion = 'success'): ComparedJob => {
     const row: WorkflowJob = {
       id: round * 10 + (capture === 'on' ? 1 : 2),
       run_id: 5,
@@ -89,7 +89,8 @@ test('the report counts failed jobs, compares inside a round, and says what each
         { number: 2, name: 'Work', status: 'completed', conclusion: 'success', started_at: stamp(1000), completed_at: stamp(38_000) },
       ],
     };
-    return readJob(row, log(wait), db, [])!;
+    // One that never got a runner has no steps and no log.
+    return wait === null ? readJob({ ...row, steps: [] }, '', db, [])! : readJob(row, log(wait), db, [])!;
   };
   const jobs = [job(1, 'on', 150), job(1, 'off', 0), job(2, 'off', 10), job(2, 'on', 130), job(3, 'on', 0, 'failure'), job(3, 'off', 20)];
   expect(jobs[0]).toMatchObject({ round: 1, capture: 'on', githubMs: 38_000, uncaptured: 0, captureMs: [], mode: null, used: null });
@@ -101,6 +102,10 @@ test('the report counts failed jobs, compares inside a round, and says what each
   expect(stat('The whole job, difference')).toMatchObject({ n: 2, failures: 1, min: 480, max: 600 });
   expect(stat('Short work, difference')).toMatchObject({ min: 120, max: 150 });
   expect(stat('Short work, only the work, difference')).toMatchObject({ min: 0, max: 0 });
+
+  const never = job(4, 'on', null, 'cancelled');
+  expect(never).toMatchObject({ round: 4, wholeMs: null, githubMs: null, steps: null, used: null });
+  expect(compare([...jobs, never]).find((s) => s.title === 'The whole job, captured')).toMatchObject({ n: 2, failures: 2 });
 
   const text = markdown({
     schema: 'midstep.comparison.v1',

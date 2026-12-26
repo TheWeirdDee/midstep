@@ -24,7 +24,14 @@ const SECTOR = 512;
 
 /** Processor time that something used, over all processors: everything but idle and waiting for a disk. */
 export function cpuMs(stat: string): number {
-  const [user = 0, nice = 0, system = 0, , , irq = 0, softirq = 0] = /^cpu +(.+)$/m.exec(stat)?.[1]?.split(' ').map(Number) ?? [];
+  // The first line is about all processors. After its name, `cpu`, it has two spaces.
+  const all =
+    stat
+      .split('\n', 1)[0]
+      ?.split(' ')
+      .filter((word) => word !== '') ?? [];
+  if (all[0] !== 'cpu') return 0;
+  const [user = 0, nice = 0, system = 0, , , irq = 0, softirq = 0] = all.slice(1).map(Number);
   // Time given to virtual machines is already in the first one.
   return (user + nice + system + irq + softirq) * TICK_MS;
 }
@@ -39,16 +46,22 @@ export function writtenMiB(diskstats: string, devices: ReadonlySet<string>): num
 }
 
 export function memoryMiB(meminfo: string): number {
-  const kib = (name: string) => Number(new RegExp(`^${name}: +(\\d+) kB$`, 'm').exec(meminfo)?.[1]);
+  const kib = (name: string) => {
+    const line = meminfo.split('\n').find((text) => text.startsWith(`${name}:`));
+    return Number.parseInt(line?.slice(name.length + 1).trim() ?? '', 10);
+  };
   return Math.round((kib('MemTotal') - kib('MemAvailable')) / 1024);
 }
 
-/** Reads this server, which has to be the one that runs virtax. `path` is on the disk that virtax keeps its data on. */
-export function sampleHost(path: string): Sample {
+/** Where virtax keeps its data. */
+const VIRTAX_DATA = '/var/lib/virtax';
+
+/** Reads this server, which has to be the one that runs virtax. */
+export function sampleHost(): Sample {
   const read = (file: string) => readFileSync(file, 'utf8');
   // Only real disks. What a loop device or a volume writes ends up on one of these and would be counted twice.
   const devices = new Set(readdirSync('/sys/block').filter((name) => /^(vd|sd|xvd|nvme)/.test(name)));
-  const { blocks, bfree, bsize } = statfsSync(path);
+  const { blocks, bfree, bsize } = statfsSync(VIRTAX_DATA);
   return {
     at: Date.now(),
     cpuMs: cpuMs(read('/proc/stat')),
