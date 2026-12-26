@@ -1,13 +1,37 @@
 {
   "id": "job_9e73d52c230f9cf90a0332a5",
   "mode": "github",
-  "publishedAt": "2026-12-26T10:33:54.712Z",
+  "publishedAt": "2026-12-26T10:46:13.910Z",
   "startedAt": "2026-12-26T10:32:41.019Z",
   "outcome": "failed",
   "captureMode": "full-history",
   "runUrl": "https://github.com/TheWeirdDee/midstep/actions/runs/51935168403/job/160572948287",
   "headSha": "ac9fa86756671155b3ff69483626627b87d4fab3",
   "steps": [
+    {
+      "ordinal": 1,
+      "coverage": "unsupported",
+      "state": "passed",
+      "exitCode": null,
+      "durationMs": null,
+      "points": []
+    },
+    {
+      "ordinal": 2,
+      "coverage": "unsupported",
+      "state": "passed",
+      "exitCode": null,
+      "durationMs": null,
+      "points": []
+    },
+    {
+      "ordinal": 3,
+      "coverage": "unsupported",
+      "state": "passed",
+      "exitCode": null,
+      "durationMs": null,
+      "points": []
+    },
     {
       "ordinal": 1,
       "coverage": "observed",
@@ -43,30 +67,6 @@
           "readyMs": 69
         }
       ]
-    },
-    {
-      "ordinal": 1,
-      "coverage": "unsupported",
-      "state": "passed",
-      "exitCode": null,
-      "durationMs": null,
-      "points": []
-    },
-    {
-      "ordinal": 2,
-      "coverage": "unsupported",
-      "state": "passed",
-      "exitCode": null,
-      "durationMs": null,
-      "points": []
-    },
-    {
-      "ordinal": 3,
-      "coverage": "unsupported",
-      "state": "passed",
-      "exitCode": null,
-      "durationMs": null,
-      "points": []
     },
     {
       "ordinal": 9,

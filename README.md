@@ -4,6 +4,10 @@
 
 Midstep runs a GitHub Actions job in a [virtax](https://docs.virtax.dev) microVM and captures the machine, with its memory, before each step and when a step fails. From a capture it starts a copy with no network. In the copy you can look at the processes, the database and the files, or run the step again up to 20 times. The original job is not touched, and GitHub gets the step's own result.
 
+<img src="docs/images/failed-machine.png" width="720" alt="The page of an opened copy. It lists the running processes, with Postgres and the keeper still up. In the terminal a query shows five orders, one of them a refund of -1250.">
+
+_A copy of the machine in which the demo's step failed, opened from `make demo` on the virtax server. Its Postgres is the one that the job started._
+
 ## State of this project
 
 Built for the Virtax Holiday Hackathon, December 2026.
@@ -77,7 +81,7 @@ make judge
 
 It starts Postgres and a process that keeps a random value in memory only, captures the machine before and after a failing step, opens a copy, and checks that the value, the process and the database are the same ones. It then replays the step, tries to reach the network from a copy, and removes everything it made. It prints its limits first and ends with an error if a check fails.
 
-To see it for yourself, run `make demo`. It does the same, and then keeps the failed run open in the web app on your computer. Open the copy, use its terminal and replay the step. Ctrl+C removes everything.
+To see it for yourself, run `make demo`. It does the same, and then keeps the failed run open in the web app on your computer. Open the copy, use its terminal and replay the step. In the terminal, `psql -h /tmp/midstep-fixture -U midstep postgres` opens the job's database. Ctrl+C removes everything.
 
 **With GitHub.** This needs a GitHub App of your own, the runner image and the host broker. See [Connect GitHub](docs/github-app.md). Start the [demo workflow](.github/workflows/midstep-demo.yml), wait until it fails, and then:
 

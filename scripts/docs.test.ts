@@ -9,7 +9,7 @@ import { CAPABILITIES } from '../controller/src/domain/capabilities.ts';
 
 const root = join(import.meta.dirname, '..');
 const read = (path: string) => readFileSync(join(root, path), 'utf8');
-const pages = ['README.md', ...readdirSync(join(root, 'docs')).map((name) => `docs/${name}`)];
+const pages = ['README.md', ...readdirSync(join(root, 'docs')).flatMap((name) => (name.endsWith('.md') ? [`docs/${name}`] : []))];
 const REPORTS = ['results/summary.json', 'results/broker/summary.json', 'results/github/summary.json'];
 const report = (path: string): EvidenceReport => evidenceReport.parse(JSON.parse(read(path)));
 const outsideCode = (text: string) => text.replace(/^```[\s\S]*?^```$/gm, '').replace(/`[^`\n]*`/g, '');
@@ -70,7 +70,7 @@ test('the timings in the README are the recorded ones', () => {
 });
 
 test.each(pages)('every link in %s leads somewhere', (page) => {
-  const broken: string[] = [];
+  const broken = [...read(page).matchAll(/<img src="([^"]+)"/g)].flatMap(([, src = '']) => (existsSync(join(root, src)) ? [] : [src]));
   for (const [, href = ''] of outsideCode(read(page)).matchAll(/\]\(([^)\s]+)\)/g)) {
     if (/^https:\/\//.test(href)) continue;
     const [path = '', hash] = href.split('#');
