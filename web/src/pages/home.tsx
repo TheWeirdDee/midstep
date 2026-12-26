@@ -1,7 +1,8 @@
-import type { PublicResults } from '@midstep/contract';
+import type { EvidenceReport, PublicResults } from '@midstep/contract';
 import { Link } from 'react-router';
 import { useLoad } from '../api.ts';
-import { Host, Measures } from '../measures.tsx';
+import { githubUrl } from '../format.ts';
+import { Compared, Host, Measures } from '../measures.tsx';
 import { Siding, Timetable } from '../timetable.tsx';
 import { Loading, Output, Page, Problem } from '../ui.tsx';
 
@@ -16,11 +17,25 @@ export default function Home() {
       lead="Midstep runs GitHub Actions jobs in virtax microVMs. It captures the machine just before a step and again when the step fails. You can open the failed machine with its processes and database still running, or run that one step again in an isolated copy."
     >
       <p className="ways">
-        <Link className="button" to="/docs/install">
-          Set it up
+        <Link className="button" to="/walkthrough">
+          See inside a failed job
         </Link>
-        <Link to="/runs">See recorded runs</Link>
+        <Link to="/docs/install">Set it up</Link>
       </p>
+
+      <section aria-labelledby="real">
+        <h2 id="real">A real GitHub job</h2>
+        {results.loading && <Loading what="the recorded job" />}
+        {results.error !== null && <Problem error={results.error} retry={results.reload} />}
+        {results.data !== null &&
+          (results.data.github === null ? (
+            <p className="notice">
+              <strong>Not recorded.</strong> No job from GitHub has been looked at on this installation yet.
+            </p>
+          ) : (
+            <RealJob report={results.data.github} />
+          ))}
+      </section>
 
       <section aria-labelledby="demo">
         <h2 id="demo">What happens to a job</h2>
@@ -100,19 +115,14 @@ export default function Home() {
 
       <section aria-labelledby="cost">
         <h2 id="cost">What a point costs</h2>
-        <p>
-          A step waits until its point is ready, so capture adds time to the job. These are the timings of the last recorded run.{' '}
-          <Link to="/report">Full report</Link>
-        </p>
-        {results.loading && <Loading what="the last recorded run" />}
-        {results.error !== null && <Problem error={results.error} retry={results.reload} />}
+        <p>A step waits until its point is ready, so capture adds time to the job.</p>
         {results.data !== null && (
           <>
-            <Host report={results.data.report} />
-            <Measures
-              report={results.data.report}
-              only={['capture_ready_ms', 'step_wall_ms:rolling', 'step_wall_ms:disabled', 'inspect_launch_ms', 'replay_launch_ms']}
-            />
+            {results.data.comparison !== null && <Compared comparison={results.data.comparison} />}
+            <p>
+              The mechanism was also measured alone, by a driver that needs no GitHub.{' '}
+              <Link to="/report">Those timings are in the report</Link>
+            </p>
           </>
         )}
       </section>
@@ -136,5 +146,44 @@ export default function Home() {
         </ul>
       </section>
     </Page>
+  );
+}
+
+/** The checks that carry the claim at the top of the page. The report has the rest. */
+const SAID = ['inspect.memory', 'inspect.postgres', 'job.replay', 'job.patch', 'copy.isolation', 'github.unchanged'];
+const TIMES = ['capture_ready_ms', 'inspect_launch_ms', 'replay_launch_ms', 'replay_run_ms', 'github_job_ms'];
+
+function RealJob({ report }: { report: EvidenceReport }) {
+  const url = githubUrl(report.job?.url ?? null);
+  const passed = report.checks.filter((check) => check.result === 'pass');
+  return (
+    <>
+      <p>
+        GitHub gave the demo job of this repository to a virtax machine. Its last step fails on purpose. This was then seen in copies of
+        that machine.{' '}
+        {url !== null && (
+          <a href={url} rel="noreferrer">
+            The job on GitHub
+          </a>
+        )}
+      </p>
+      <Host report={report} />
+      <dl className="reasons claims">
+        {passed
+          .filter((check) => SAID.includes(check.id))
+          .map((check) => (
+            <div key={check.id}>
+              <dt>{check.title}</dt>
+              <dd>{check.detail}</dd>
+            </div>
+          ))}
+      </dl>
+      <p>
+        <Link to="/report">
+          {passed.length} of {report.checks.length} checks of this job passed
+        </Link>
+      </p>
+      <Measures report={report} only={TIMES} name="Timings of the recorded job" />
+    </>
   );
 }

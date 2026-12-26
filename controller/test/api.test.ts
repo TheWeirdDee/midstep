@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -489,6 +489,15 @@ describe('the public side', () => {
     const [run] = await runs();
     expect(run).toMatchObject({ outcome: 'failed', replays: [{ stepOrdinal: 2, counts: { completed: 1, commandFailed: 1 } }] });
     expect(JSON.stringify(run)).not.toMatch(/private output|mch_|pnt_|"name"/);
+    // What is written down stays. Whether a copy could still be started is looked up each time.
+    const kept = async () => publicResults.parse((await h.app.inject('/api/public/results')).json()).kept;
+    const until = run!.steps.flatMap((step) => step.points.flatMap((point) => point.expiresAt ?? [])).sort()[0];
+    const usable = h.db.prepare(`SELECT count(*) AS n FROM points WHERE state = 'ready' AND barrier_confirmed = 1`).get() as { n: number };
+    expect(usable.n).toBeGreaterThan(0);
+    expect(await kept()).toEqual([{ runId: job.id, points: usable.n, until }]);
+    h.db.prepare('UPDATE points SET expires_at = ?').run(h.clock.now());
+    expect(await kept()).toEqual([]);
+    expect(await runs()).toEqual([run]);
     expect((await h.write('DELETE', `/api/jobs/${job.id}/publish`)).statusCode).toBe(204);
     expect(await runs()).toEqual([]);
   });
@@ -500,6 +509,10 @@ describe('the public side', () => {
     expect(await report()).toMatchObject({ mode: 'none', stats: [], notMeasured: expect.stringContaining('No live run') });
     writeFileSync(join(results, 'summary.json'), '{"schema":"midstep.evidence.v1","stats":[{"metric":"made up"}]}');
     expect(await report()).toMatchObject({ mode: 'none', stats: [], notMeasured: expect.stringContaining('could not be read') });
+    mkdirSync(join(results, 'github'));
+    writeFileSync(join(results, 'github/walkthrough.json'), '{"schema":"midstep.walkthrough.v1","scenes":{"made.up":"x"}}');
+    const all = publicResults.parse((await h.app.inject('/api/public/results')).json());
+    expect(all).toMatchObject({ github: null, walkthrough: null, comparison: null, runs: [], kept: [] });
     rmSync(results, { recursive: true });
   });
 });

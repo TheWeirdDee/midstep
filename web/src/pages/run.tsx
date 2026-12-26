@@ -3,9 +3,10 @@ import { isTerminal } from '@midstep/contract/states';
 import { Link, useParams } from 'react-router';
 import { send, useAction, useLoad } from '../api.ts';
 import { duration, githubUrl, reason, short } from '../format.ts';
+import { ReplayGroups } from '../replays.tsx';
 import { useBlocker, useOwner } from '../session.tsx';
 import { Siding, Timetable, type Stop } from '../timetable.tsx';
-import { Action, Confirm, Loading, MODES, Page, Problem, State, Time } from '../ui.tsx';
+import { Action, Confirm, Countdown, Loading, Mark, MODES, Page, Problem, State, Time } from '../ui.tsx';
 
 export const stepName = (step: StepView): string => step.name ?? `Covered step ${step.ordinal}`;
 const point = (step: StepView, role: PointView['role']) => step.points.find((p) => p.role === role);
@@ -27,6 +28,7 @@ export default function Run() {
     <Page title={data.job.name} tab={data.job.name}>
       {error !== null && <Problem error={error} retry={reload} />}
       <Facts run={data} />
+      <Kept run={data} />
       <Steps run={data} />
       <Copies run={data} />
       <Publishing key={String(data.published)} run={data} reload={reload} />
@@ -107,6 +109,35 @@ function Facts({ run: { job } }: { run: JobDetail }) {
   );
 }
 
+/** Whether anything of this run can still be opened, and for how long. */
+function Kept({ run }: { run: JobDetail }) {
+  if (!isTerminal('job', run.job.state)) return null;
+  const points = run.steps.flatMap((step) => step.points);
+  if (points.length === 0) return null;
+  const usable = points.filter((p) => p.usable);
+  const ends = usable.flatMap((p) => p.expiresAt ?? []).sort((a, b) => a.localeCompare(b));
+  if (usable.length === 0) {
+    return (
+      <p>
+        <Mark tone="off">History only.</Mark> No point of this run is left, so no copy can be started from it.
+      </p>
+    );
+  }
+  return (
+    <p>
+      <Mark tone="plain">
+        {usable.length} of {points.length} points can be used.
+      </Mark>
+      {ends[0] !== undefined && (
+        <>
+          {' '}
+          The first is deleted in <Countdown until={ends[0]} />, at <Time iso={ends[0]} date />.
+        </>
+      )}
+    </p>
+  );
+}
+
 function PointCell({ point: p }: { point: PointView | undefined }) {
   if (p === undefined) return <span className="muted">None</span>;
   return (
@@ -147,6 +178,7 @@ function Steps({ run }: { run: JobDetail }) {
             return {
               key: step.id,
               kind: 'through',
+              state: step.state,
               name: stepName(step),
               note: (
                 <>
@@ -159,6 +191,7 @@ function Steps({ run }: { run: JobDetail }) {
           return {
             key: step.id,
             kind: step.state === 'failed' ? 'failed' : 'covered',
+            state: step.state,
             name: stepName(step),
             note: <State of="step" is={step.state} />,
             before: <PointCell point={point(step, 'pre')} />,
@@ -238,27 +271,47 @@ function Copies({ run }: { run: JobDetail }) {
   const base = `/app/runs/${run.job.id}`;
   const step = (id: string) => {
     const found = run.steps.find((s) => s.id === id);
-    return found === undefined ? 'a step' : stepName(found);
+    return found === undefined ? 'A step' : stepName(found);
   };
   return (
     <section aria-labelledby="copies">
       <h2 id="copies">Copies made from this run</h2>
-      <ul className="list">
-        {run.batches.map((batch) => (
-          <li key={batch.id}>
-            <Link to={`${base}/replays?batch=${batch.id}`}>
-              {step(batch.stepId)}, run again{batch.patch !== null && ` with ${short(batch.patch.targetSha)}`}
-            </Link>{' '}
-            <Time iso={batch.createdAt} date />. {batch.summary}
-          </li>
-        ))}
-        {run.sessions.map((session) => (
-          <li key={session.id}>
-            <Link to={`${base}/inspect?session=${session.id}`}>Failed machine opened</Link> <Time iso={session.createdAt} date />.{' '}
-            <State of="session" is={session.state} />
-          </li>
-        ))}
-      </ul>
+      {run.batches.length > 0 && (
+        <>
+          <h3>Replays</h3>
+          <ReplayGroups
+            batches={run.batches.map((batch) => ({
+              key: batch.id,
+              group: `${batch.stepId} ${batch.patch?.targetSha ?? ''}`,
+              title: `${step(batch.stepId)}, ${batch.patch === null ? 'unchanged' : `with ${short(batch.patch.targetSha)}`}:`,
+              counts: batch.counts,
+              line: (
+                <>
+                  <Link to={`${base}/replays?batch=${batch.id}`}>
+                    {batch.counts.requested} {batch.counts.requested === 1 ? 'attempt' : 'attempts'}
+                  </Link>{' '}
+                  <Time iso={batch.createdAt} date />
+                </>
+              ),
+            }))}
+          />
+        </>
+      )}
+      {run.sessions.length > 0 && (
+        <>
+          <h3>The failed machine, opened</h3>
+          <ul className="list">
+            {run.sessions.map((session) => (
+              <li key={session.id}>
+                <Link to={`${base}/inspect?session=${session.id}`}>
+                  <Time iso={session.createdAt} date />
+                </Link>{' '}
+                <State of="session" is={session.state} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   );
 }

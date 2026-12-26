@@ -1,12 +1,13 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { summarize, together } from '@midstep/contract/outcome';
 import { describe, expect, test } from 'vitest';
 import { loadConfig } from '../src/config.ts';
 import { openDatabase } from '../src/db/open.ts';
 import { transition } from '../src/domain/core.ts';
 import { describe as summary, nearestRank } from '../src/evidence/stats.ts';
-import { countAttempts, summarize } from '../src/replay/outcome.ts';
+import { countAttempts } from '../src/replay/outcome.ts';
 import { checkPatch } from '../src/replay/patch.ts';
 import { roomMaker, type PolicyPoint } from '../src/retention/policy.ts';
 
@@ -144,9 +145,15 @@ test('the outcome of a batch is said in words that fit its size', () => {
     summarize(countAttempts(states.map((state) => ({ state, launched: true }))));
   expect(said('command_failed')).toBe('The failure was reproduced in the only completed replay.');
   expect(said('passed')).toBe('The step passed in the only completed replay.');
-  expect(said('command_failed', 'command_failed')).toBe('The failure was reproduced in all 2 completed replays.');
+  expect(said('command_failed', 'command_failed')).toBe('The failure was reproduced in both completed replays.');
+  expect(said('passed', 'passed', 'passed')).toBe('The step passed in all 3 completed replays.');
   expect(said('command_failed', 'timed_out')).toBe('The failure was reproduced in the only completed replay. 2 requested: 1 timed out.');
   expect(said('timed_out')).toBe('No replay has completed. 1 requested: 1 timed out.');
+  // Several batches read as one, with nothing lost.
+  const of = (state: 'passed' | 'command_failed' | 'timed_out') => countAttempts([{ state, launched: true }]);
+  expect(summarize(together([of('command_failed'), of('timed_out'), of('command_failed')]))).toBe(
+    'The failure was reproduced in both completed replays. 3 requested: 1 timed out.',
+  );
 });
 
 test('the oldest before-point of a step that is over makes room, never one of a step that failed or still runs', () => {

@@ -1,12 +1,12 @@
 import type { JobDetail, ProbeResult, SessionView } from '@midstep/contract';
 import { isTerminal } from '@midstep/contract/states';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { send, useAction, useLoad } from '../api.ts';
-import { countdown, duration, reason } from '../format.ts';
+import { duration, reason } from '../format.ts';
 import { useBlocker, useOwner, useStatus } from '../session.tsx';
 import { Terminal } from '../terminal.tsx';
-import { Confirm, Loading, Output, Page, Problem, State, Time } from '../ui.tsx';
+import { Confirm, Countdown, Loading, Output, Page, Problem, State, Time } from '../ui.tsx';
 import { stepName } from './run.tsx';
 
 export default function Inspect() {
@@ -153,19 +153,6 @@ function Session({ id, again, reloadRun }: { id: string; again: () => void; relo
         </button>
       )}
     </>
-  );
-}
-
-function Countdown({ until }: { until: string }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-  return (
-    <time className="mono" dateTime={until}>
-      {countdown(until, now)}
-    </time>
   );
 }
 

@@ -291,6 +291,8 @@ export const publicRun = z.strictObject({
           state: z.enum(POINT_STATES),
           acceptMs: z.number().nullable(),
           readyMs: z.number().nullable(),
+          /** When its retention ends. Older records do not say. */
+          expiresAt: z.string().nullable().default(null),
         }),
       ),
     }),
@@ -348,6 +350,50 @@ export const evidenceReport = z.strictObject({
 });
 export type EvidenceReport = z.infer<typeof evidenceReport>;
 
-/** `github` is null until `make judge-full` has looked at a real job. */
-export const publicResults = z.strictObject({ report: evidenceReport, github: evidenceReport.nullable(), runs: z.array(publicRun) });
+/**
+ * What there was to see in the job of the demo workflow, for everybody who cannot open a copy of it: its log on GitHub,
+ * the inside of a copy of its machine, and what the step printed when it ran again.
+ */
+export const SCENES = [
+  'log.start',
+  'log.failed',
+  'copy.processes',
+  'copy.memory',
+  'copy.postgres',
+  'copy.step',
+  'copy.workspace',
+  'copy.network',
+  'replay.unchanged',
+  'replay.change',
+  'replay.changed',
+] as const;
+export type Scene = (typeof SCENES)[number];
+
+export const walkthrough = z.strictObject({
+  schema: z.literal('midstep.walkthrough.v1'),
+  recordedAt: z.string(),
+  job: z.strictObject({ url: z.string(), sha: z.string() }),
+  scenes: z.partialRecord(z.enum(SCENES), z.string()),
+});
+export type Walkthrough = z.infer<typeof walkthrough>;
+
+/** The same work on GitHub with and without points. The file has every single job too, which this leaves out. */
+export const comparison = z.object({
+  schema: z.literal('midstep.comparison.v1'),
+  generatedAt: z.string(),
+  run: z.strictObject({ url: z.string(), sha: z.string() }),
+  stats: z.array(stat),
+});
+export type Comparison = z.infer<typeof comparison>;
+
+/** `github`, `walkthrough` and `comparison` are null until somebody has recorded them. */
+export const publicResults = z.strictObject({
+  report: evidenceReport,
+  github: evidenceReport.nullable(),
+  walkthrough: walkthrough.nullable(),
+  comparison: comparison.nullable(),
+  runs: z.array(publicRun),
+  /** Which of the runs still have points here that a copy could start from. The rest are records and nothing more. */
+  kept: z.array(z.strictObject({ runId: z.string(), points: z.number(), until: z.string() })),
+});
 export type PublicResults = z.infer<typeof publicResults>;

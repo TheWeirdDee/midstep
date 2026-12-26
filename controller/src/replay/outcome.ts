@@ -33,20 +33,3 @@ export function countAttempts(states: readonly { state: AttemptState; launched: 
     pending: count('queued') + count('launching') + count('running'),
   };
 }
-
-/** Says what was observed and over how many completed commands. It does not say why, and does not call anything flaky. */
-export function summarize(counts: BatchCounts): string {
-  const { requested, completed, passed, commandFailed, timedOut, infraFailed, canceled, pending } = counts;
-  const missing = [
-    timedOut > 0 ? `${timedOut} timed out` : null,
-    infraFailed > 0 ? `${infraFailed} could not be launched or observed` : null,
-    canceled > 0 ? `${canceled} canceled` : null,
-    pending > 0 ? `${pending} still pending` : null,
-  ].filter((part) => part !== null);
-  const tail = missing.length > 0 ? ` ${requested} requested: ${missing.join(', ')}.` : '';
-  if (completed === 0) return `No replay has completed.${tail}`;
-  const all = completed === 1 ? 'the only completed replay' : `all ${completed} completed replays`;
-  if (passed === 0) return `The failure was reproduced in ${all}.${tail}`;
-  if (commandFailed === 0) return `The step passed in ${all}.${tail}`;
-  return `Mixed outcomes: ${commandFailed} of ${completed} completed replays failed.${tail}`;
-}

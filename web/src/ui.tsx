@@ -1,8 +1,8 @@
 import type { AttemptState, JobState, PointView, SessionState, StepState } from '@midstep/contract';
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Component, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Link } from 'react-router';
 import type { ApiError } from './api.ts';
-import { clock, day } from './format.ts';
+import { clock, countdown, day } from './format.ts';
 
 /** Every page has one title. It takes focus after a navigation, so a screen reader and the keyboard start there. */
 export function Page({ title, tab, lead, children }: { title: string; tab?: string; lead?: ReactNode; children: ReactNode }) {
@@ -35,6 +35,19 @@ export function Time({ iso, date = false }: { iso: string; date?: boolean }) {
   );
 }
 
+export function Countdown({ until }: { until: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return (
+    <time className="mono" dateTime={until}>
+      {countdown(until, now)}
+    </time>
+  );
+}
+
 export const Loading = ({ what }: { what: string }) => (
   <p className="muted" role="status">
     Loading {what}…
@@ -62,6 +75,34 @@ export function Problem({ error, retry }: { error: ApiError; retry?: () => void 
       )}
     </div>
   );
+}
+
+/**
+ * A page that breaks must not take the rest of the site along. The likeliest cause is a new version on the server: the
+ * part of the old one that this page still asks for is gone, and loading it again helps.
+ */
+export class Guard extends Component<{ at: string; children: ReactNode }, { brokeAt: string | null }> {
+  override state: { brokeAt: string | null } = { brokeAt: null };
+  override componentDidCatch() {
+    this.setState({ brokeAt: this.props.at });
+  }
+  override render() {
+    // Another page of the site gets its own chance.
+    if (this.state.brokeAt !== this.props.at) return this.props.children;
+    return (
+      <Page
+        title="This page could not be shown"
+        lead="Midstep may have been updated since you opened it. Loading the page again usually helps."
+      >
+        <p className="ways">
+          <button type="button" onClick={() => window.location.reload()}>
+            Load it again
+          </button>
+          <a href="/">Start page</a>
+        </p>
+      </Page>
+    );
+  }
 }
 
 /**
@@ -159,6 +200,29 @@ export function Confirm({
         {no}
       </button>
     </span>
+  );
+}
+
+/** Which part of a list is shown. The numbers say what each choice would leave. */
+export function Choice<K extends string>({
+  label,
+  options,
+  chosen,
+  choose,
+}: {
+  label: string;
+  options: readonly { key: K; name: string; count: number }[];
+  chosen: K;
+  choose: (key: K) => void;
+}) {
+  return (
+    <div className="choice" role="group" aria-label={label}>
+      {options.map(({ key, name, count }) => (
+        <button key={key} type="button" aria-pressed={key === chosen} onClick={() => choose(key)}>
+          {name} ({count})
+        </button>
+      ))}
+    </div>
   );
 }
 

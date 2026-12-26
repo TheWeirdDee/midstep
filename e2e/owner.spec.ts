@@ -26,6 +26,7 @@ test('a run says what was covered and what was not', async ({ page }) => {
   await signIn(page);
   await openRun(page);
   await expect(page.getByText('2 of 4 covered.')).toBeVisible();
+  await expect(page.getByText('3 of 3 points can be used.')).toBeVisible();
   const steps = page.getByRole('region', { name: 'Steps' });
   for (const name of ['Set up job', 'Run actions/checkout', 'Start Postgres and the keeper', 'Check the orders']) {
     await expect(steps.getByText(name, { exact: true })).toBeVisible();
@@ -136,6 +137,7 @@ test('a run is public only after the owner says so, and without the names of its
 
   await page.goto('/runs');
   await expect(page.getByRole('heading', { name: /GitHub job/ })).toBeVisible();
+  await expect(page.getByText(/^\d+ points are still kept,$/)).toBeVisible();
   await expect(page.getByText('Check the orders')).toHaveCount(0);
   await expect(page.getByText('refund')).toHaveCount(0);
 

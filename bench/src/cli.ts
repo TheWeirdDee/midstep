@@ -319,6 +319,7 @@ async function judgeFull(): Promise<number> {
     out,
     buildGitHub(recorded, examined.job!, db, job.id),
     new Evidence(db, systemClock, config.resultsDir).document(job.id),
+    examined.scenes,
   );
   const bad = examined.checks.filter((c) => c.result !== 'pass').length;
   say(

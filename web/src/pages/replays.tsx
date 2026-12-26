@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { send, useAction, useLoad } from '../api.ts';
 import { Field } from '../enroll.tsx';
 import { duration, reason, short } from '../format.ts';
+import { ReplayGroups } from '../replays.tsx';
 import { useBlocker, useOwner } from '../session.tsx';
 import { Confirm, Loading, Output, Page, Problem, State, Time } from '../ui.tsx';
 import { stepName } from './run.tsx';
@@ -260,20 +261,26 @@ function Attempt({ attempt }: { attempt: AttemptView }) {
 function Earlier({ run, current }: { run: JobDetail; current: string | null }) {
   const others = run.batches.filter((b) => b.id !== current);
   if (others.length === 0) return null;
+  const step = (id: string) => {
+    const found = run.steps.find((s) => s.id === id);
+    return found === undefined ? 'A step' : stepName(found);
+  };
   return (
     <section aria-labelledby="earlier">
       <h2 id="earlier">Earlier attempts</h2>
-      <ul className="list">
-        {others.map((b) => (
-          <li key={b.id}>
+      <ReplayGroups
+        batches={others.map((b) => ({
+          key: b.id,
+          group: `${b.stepId} ${b.patch?.targetSha ?? ''}`,
+          title: `${step(b.stepId)}, ${b.patch === null ? 'unchanged' : `with ${short(b.patch.targetSha)}`}:`,
+          counts: b.counts,
+          line: (
             <Link to={`/app/runs/${run.job.id}/replays?batch=${b.id}`}>
               <Time iso={b.createdAt} date />
-            </Link>{' '}
-            {b.patch !== null && `with ${short(b.patch.targetSha)}. `}
-            {b.summary}
-          </li>
-        ))}
-      </ul>
+            </Link>
+          ),
+        }))}
+      />
     </section>
   );
 }

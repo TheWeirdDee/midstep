@@ -163,13 +163,13 @@ export class DriverGuest {
   }
 
   /** Every way out that worked. */
-  async reach(extra: readonly string[] = []): Promise<{ reached: string[]; tried: number }> {
+  async reach(extra: readonly string[] = []): Promise<{ reached: string[]; tried: number; said: string }> {
     const text = await this.must(['/work/fixtures/negative/reach.sh', ...extra], { timeoutMs: 90_000 });
     const lines = text.split('\n');
     const reached = lines.flatMap((line) => (line.startsWith('reached ') ? [line.slice(8)] : []));
     const tried = reached.length + lines.filter((line) => line.startsWith('blocked ')).length;
     if (!text.includes(`reached_count=${reached.length}`) || tried < 4) throw new CheckFailed('the reach test did not finish');
-    return { reached, tried };
+    return { reached, tried, said: text };
   }
 }
 

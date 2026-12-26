@@ -1,6 +1,14 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { evidenceReport, publicRun, type EvidenceReport, type PublicRun, type Stat } from '@midstep/contract';
+import {
+  evidenceReport,
+  publicRun,
+  walkthrough,
+  type EvidenceReport,
+  type PublicRun,
+  type Stat,
+  type Walkthrough,
+} from '@midstep/contract';
 import type { Db } from '../../controller/src/db/open.ts';
 import { describe } from '../../controller/src/evidence/stats.ts';
 import type { Check } from './checks.ts';
@@ -115,11 +123,18 @@ export function buildGitHub(recorded: Recorded, job: NonNullable<EvidenceReport[
   return evidenceReport.parse({ ...build(recorded, null, new Date()), mode: 'github', job, stats: [...stats(db, jobId), whole] });
 }
 
-export function writeGitHub(dir: string, report: EvidenceReport, run: PublicRun): string[] {
+export function writeGitHub(dir: string, report: EvidenceReport, run: PublicRun, scenes: Walkthrough['scenes']): string[] {
   mkdirSync(dir, { recursive: true });
+  const seen = walkthrough.parse({
+    schema: 'midstep.walkthrough.v1',
+    recordedAt: report.generatedAt,
+    job: { url: report.job?.url ?? '', sha: report.job?.sha ?? '' },
+    scenes,
+  } satisfies Walkthrough);
   const files = {
     'summary.json': `${JSON.stringify(report, null, 2)}\n`,
     'run.json': `${JSON.stringify(publicRun.parse(run), null, 2)}\n`,
+    'walkthrough.json': `${JSON.stringify(seen, null, 2)}\n`,
     'README.md': markdown(report),
   };
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);

@@ -148,7 +148,8 @@ nav a.active {
 }
 .top nav {
   display: flex;
-  gap: 1.25rem;
+  flex-wrap: wrap;
+  gap: 0 1rem;
 }
 .owner {
   display: flex;
@@ -336,6 +337,13 @@ fieldset [role='status'] {
   border-width: 1px;
   border-radius: 0;
 }
+/* A choice that changes what is listed below it */
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1.5rem 0 0;
+}
 .notice {
   max-width: 46rem;
   margin: 1rem 0 1.25rem;
@@ -383,6 +391,17 @@ td .muted {
   gap: 0.75rem;
   margin: 0.75rem 0 0;
 }
+.claims {
+  margin-bottom: 1.25rem;
+}
+.claims dt {
+  color: inherit;
+  font-weight: 500;
+}
+.claims dd {
+  max-width: 46rem;
+  color: var(--soft);
+}
 .scroll {
   overflow-x: auto;
   margin: 1rem 0 1.5rem;
@@ -429,6 +448,14 @@ td.method {
 .list li {
   padding: 0.55rem 0;
   border-top: 1px solid var(--rule);
+}
+.list ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+}
+.list li li {
+  padding: 0.15rem 0;
+  border-top: 0;
 }
 pre {
   margin: 1rem 0;
@@ -557,10 +584,10 @@ ol > .stop::before {
   width: 2px;
   background: var(--soft);
 }
-ol > .stop:first-child::before {
+ol > .first::before {
   top: 1.4rem;
 }
-ol > .stop:last-child::before {
+ol > .last::before {
   bottom: auto;
   height: 1.5rem;
 }
@@ -596,7 +623,7 @@ ol > .stop:last-child::before {
   margin-top: 0.75rem;
 }
 /* From the stop down to the first branch. The rows are explicit, so -2 is the line above the branches. */
-.stop:last-child:has(.sidings)::after {
+.last:has(.sidings)::after {
   content: '';
   position: absolute;
   grid-row: 1 / -2;
@@ -642,6 +669,63 @@ ol > .stop:last-child::before {
 .siding p {
   margin: 0.15rem 0 0;
   color: var(--soft);
+}
+
+/* Steps that need no look. The line runs on past them. */
+.fold {
+  position: relative;
+  margin: 0;
+  border-top: 1px solid var(--rule);
+}
+.fold > summary {
+  padding: 0.75rem 0 0.75rem var(--rail);
+  color: var(--soft);
+  list-style: none;
+}
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+.fold > summary::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--track) - 0.3rem - 2px);
+  top: 1.2rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 2px solid var(--soft);
+  background: var(--ground);
+  z-index: 1;
+}
+.fold > summary::after {
+  content: 'Show';
+  content: 'Show' / '';
+  margin-left: 0.75rem;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.fold[open] > summary::after {
+  content: 'Hide';
+  content: 'Hide' / '';
+}
+.fold::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--track) - 1px);
+  top: -1px;
+  height: 3rem;
+  width: 2px;
+  background: var(--soft);
+}
+.fold:first-child::before {
+  top: 1.4rem;
+  height: 1.6rem;
+}
+.fold:last-child:not([open])::before {
+  height: 1.5rem;
+}
+.fold .first::before {
+  top: -1px;
 }
 
 /* Documentation */
@@ -711,7 +795,7 @@ ol > .stop:last-child::before {
     grid-template-rows: auto auto auto;
     gap: 0.5rem;
   }
-  .stop:last-child:has(.sidings)::after {
+  .last:has(.sidings)::after {
     bottom: -1.25rem;
   }
   .columns {

@@ -1,15 +1,25 @@
-import type { EvidenceReport } from '@midstep/contract';
+import type { Comparison, EvidenceReport, Stat } from '@midstep/contract';
+import { githubUrl } from './format.ts';
 import { Table } from './ui.tsx';
 
 const value = (n: number | null): string => (n === null ? '–' : n.toLocaleString('en-GB'));
 
 /** Timings with their sample size next to them. A number without its sample size is not shown anywhere. */
-export function Measures({ report, only, name = 'Timings' }: { report: EvidenceReport; only?: readonly string[]; name?: string }) {
+export function Measures({
+  report,
+  only,
+  name = 'Timings',
+}: {
+  report: { readonly stats: readonly Stat[]; readonly notMeasured?: string | null };
+  only?: readonly string[];
+  name?: string;
+}) {
+  const notMeasured = report.notMeasured ?? null;
   const stats = report.stats.filter((s) => only === undefined || only.includes(s.metric));
-  if (report.notMeasured !== null || stats.length === 0) {
+  if (notMeasured !== null || stats.length === 0) {
     return (
       <p className="notice">
-        <strong>Not measured.</strong> {report.notMeasured ?? 'The recorded run has no timing for this.'}
+        <strong>Not measured.</strong> {notMeasured ?? 'The recorded run has no timing for this.'}
       </p>
     );
   }
@@ -70,5 +80,32 @@ export function Host({ report }: { report: EvidenceReport }) {
         </div>
       )}
     </dl>
+  );
+}
+
+/** The same job on GitHub with and without points, run in turns. */
+export function Compared({ comparison, full = false }: { comparison: Comparison; full?: boolean }) {
+  const { stats, run } = comparison;
+  const url = githubUrl(run.url);
+  const of = (metric: string) => stats.find((s) => s.metric === metric);
+  const [on, off, extra] = [of('compare_job_ms:on'), of('compare_job_ms:off'), of('compare_job_extra_ms')];
+  if (on === undefined || off === undefined || extra === undefined) return null;
+  return (
+    <>
+      <p>
+        GitHub ran the same job {on.n + on.failures} times with points and {off.n + off.failures} times without, in turns and one at a time.
+        In each pair, the one with points took {value(extra.median)} ms longer in the median, for a job of {value(off.median)} ms.{' '}
+        {url !== null && (
+          <a href={url} rel="noreferrer">
+            The run on GitHub
+          </a>
+        )}
+      </p>
+      <Measures
+        report={comparison}
+        name="Whole jobs with and without points"
+        {...(full ? {} : { only: ['compare_job_ms:on', 'compare_job_ms:off', 'compare_job_extra_ms'] })}
+      />
+    </>
   );
 }

@@ -1,10 +1,20 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { evidenceReport, publicRun, type EvidenceReport, type PublicResults, type PublicRun } from '@midstep/contract';
+import {
+  comparison,
+  evidenceReport,
+  publicRun,
+  walkthrough,
+  type EvidenceReport,
+  type PublicResults,
+  type PublicRun,
+} from '@midstep/contract';
+import { summarize } from '@midstep/contract/outcome';
 import type { Db } from '../db/open.ts';
 import { AppError, audit, notFound, type Clock } from '../domain/core.ts';
 import type { AttemptRow, BatchRow, JobRow, PointRow, StepRow } from '../domain/rows.ts';
-import { countAttempts, summarize } from '../replay/outcome.ts';
+import { countAttempts } from '../replay/outcome.ts';
+import { unusable } from '../retention/retention.ts';
 
 const iso = (at: number | null): string | null => (at === null ? null : new Date(at).toISOString());
 
@@ -25,27 +35,34 @@ export class Evidence {
       document_json: string;
     }[];
     const published = rows.map((row) => publicRun.parse(JSON.parse(row.document_json)));
-    const recorded = ['github/run.json', 'driver-run.json'].flatMap((file) => this.#recordedRun(file));
-    const github = this.#report('github/summary.json');
+    // The runs that `make judge-full` and `make judge` recorded.
+    const recorded = ['github/run.json', 'driver-run.json'].flatMap((file) => this.#file(file, publicRun) ?? []);
+    const runs = [...published, ...recorded.filter((run) => !published.some(({ id }) => id === run.id))];
+    const github = this.#file('github/summary.json', evidenceReport);
     return {
       report: this.report(),
       github: github?.mode === 'github' ? github : null,
-      runs: [...published, ...recorded.filter((run) => !published.some(({ id }) => id === run.id))],
+      walkthrough: this.#file('github/walkthrough.json', walkthrough),
+      comparison: this.#file('workflow/summary.json', comparison),
+      runs,
+      kept: runs.flatMap(({ id }) => this.#kept(id)),
     };
   }
 
-  /** The runs that `make judge-full` and `make judge` recorded. */
-  #recordedRun(file: string): PublicRun[] {
-    try {
-      return [publicRun.parse(JSON.parse(readFileSync(join(this.#resultsDir, file), 'utf8')))];
-    } catch {
-      return [];
-    }
+  /** A record outlives the points it tells of. This looks up which of them a copy could still start from. */
+  #kept(jobId: string): PublicResults['kept'] {
+    const now = this.#clock.now();
+    const points = (this.#db.prepare('SELECT * FROM points WHERE job_id = ?').all(jobId) as PointRow[]).filter(
+      (point) => unusable(point, now) === null,
+    );
+    if (points.length === 0) return [];
+    return [{ runId: jobId, points: points.length, until: new Date(Math.min(...points.map((p) => p.expires_at ?? now))).toISOString() }];
   }
 
-  #report(file: string): EvidenceReport | null {
+  /** Something that a live run wrote. What does not fit its schema counts as not there. */
+  #file<T>(file: string, schema: { parse: (value: unknown) => T }): T | null {
     try {
-      return evidenceReport.parse(JSON.parse(readFileSync(join(this.#resultsDir, file), 'utf8')));
+      return schema.parse(JSON.parse(readFileSync(join(this.#resultsDir, file), 'utf8')));
     } catch {
       return null;
     }
@@ -55,7 +72,7 @@ export class Evidence {
   report(): EvidenceReport {
     if (!existsSync(join(this.#resultsDir, 'summary.json')))
       return this.#nothing('No live run has been recorded yet, so nothing has been measured.');
-    return this.#report('summary.json') ?? this.#nothing('The recorded report could not be read, so none of it is shown.');
+    return this.#file('summary.json', evidenceReport) ?? this.#nothing('The recorded report could not be read, so none of it is shown.');
   }
 
   #nothing(reason: string): EvidenceReport {
@@ -125,7 +142,13 @@ export class Evidence {
         durationMs: step.duration_ms,
         points: points
           .filter((point) => point.step_id === step.id)
-          .map((point) => ({ role: point.role, state: point.state, acceptMs: point.accept_ms, readyMs: point.ready_ms })),
+          .map((point) => ({
+            role: point.role,
+            state: point.state,
+            acceptMs: point.accept_ms,
+            readyMs: point.ready_ms,
+            expiresAt: iso(point.expires_at),
+          })),
       })),
       replays: batches.map((batch) => {
         const attempts = this.#db.prepare('SELECT * FROM replay_attempts WHERE batch_id = ?').all(batch.id) as AttemptRow[];

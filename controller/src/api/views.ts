@@ -9,11 +9,12 @@ import type {
   SessionView,
   StepView,
 } from '@midstep/contract';
+import { summarize } from '@midstep/contract/outcome';
 import type { Db } from '../db/open.ts';
 import { notFound } from '../domain/core.ts';
 import type { AttemptRow, BatchRow, JobRow, PointRow, RepoRow, SessionRow, StepRow } from '../domain/rows.ts';
 import { PROBES, printable } from '../replay/inspect.ts';
-import { countAttempts, summarize } from '../replay/outcome.ts';
+import { countAttempts } from '../replay/outcome.ts';
 import { unusable } from '../retention/retention.ts';
 
 const iso = (at: number): string => new Date(at).toISOString();

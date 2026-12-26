@@ -1,7 +1,7 @@
 import type { CapabilityStatus, EvidenceReport, PublicResults } from '@midstep/contract';
 import { useLoad } from '../api.ts';
 import { githubUrl } from '../format.ts';
-import { Host, Measures } from '../measures.tsx';
+import { Compared, Host, Measures } from '../measures.tsx';
 import { useStatus } from '../session.tsx';
 import { Loading, Mark, Page, Problem, Table, Time } from '../ui.tsx';
 
@@ -58,6 +58,7 @@ function RealJob({ report }: { report: EvidenceReport }) {
           </a>
         )}
       </p>
+      <Host report={report} />
       <Checks report={report} name="Checks of the real job" />
       <h3>Its timings</h3>
       <Measures report={report} name="Timings of the real job" />
@@ -80,6 +81,12 @@ export default function Report() {
       {report !== undefined && (
         <>
           {github !== null && <RealJob report={github} />}
+          {results.data?.comparison && (
+            <section aria-labelledby="compared">
+              <h2 id="compared">Whole jobs with and without points</h2>
+              <Compared comparison={results.data.comparison} full />
+            </section>
+          )}
           {github !== null && <h2>The mechanism, without GitHub</h2>}
           <Host report={report} />
           <section aria-labelledby="timings">

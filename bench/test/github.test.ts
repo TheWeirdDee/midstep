@@ -1,7 +1,7 @@
 import { connect } from 'virtax';
 import { control } from 'virtax/testing';
 import { expect, test } from 'vitest';
-import { publicRun } from '@midstep/contract';
+import { publicRun, SCENES } from '@midstep/contract';
 import { loadConfig } from '../../controller/src/config.ts';
 import { openDatabase } from '../../controller/src/db/open.ts';
 import { systemClock } from '../../controller/src/domain/core.ts';
@@ -97,7 +97,18 @@ async function examined(story: Story = {}) {
         ],
         ...story.job,
       };
-      const text = printed.replace(/^/gm, '2026-12-26T09:00:03.0000000Z ') + '##[error]Process completed with exit code 1.\r\n';
+      const lines = [
+        '##[group]Run ./fixtures/demo/setup.sh',
+        'shell: /opt/midstep/bin/midstep-shell {0}',
+        '##[endgroup]',
+        ...printed.trimEnd().split('\n'),
+        '##[group]Run ./fixtures/demo/assert-order.sh',
+        '##[endgroup]',
+        '4|refund|-1250',
+        '##[error]Process completed with exit code 1.',
+        'Post job cleanup.',
+      ];
+      const text = lines.map((line) => `2026-12-26T09:00:03.0000000Z ${line}\r\n`).join('');
       let asked = 0;
       let looked = 0;
       const github: GitHubRecords = {
@@ -144,11 +155,12 @@ async function examined(story: Story = {}) {
   });
   await client.close();
   await cluster.close();
-  return { failed: found.checks.filter((c) => c.result !== 'pass').map((c) => c.id), checks: found.checks, job: found.job, report };
+  const failed = found.checks.filter((c) => c.result !== 'pass').map((c) => c.id);
+  return { failed, checks: found.checks, job: found.job, report, scenes: found.scenes };
 }
 
 test('a real job that is what it should be passes every check, and its report names nothing private', async () => {
-  const { failed, checks, job, report } = await examined();
+  const { failed, checks, job, report, scenes } = await examined();
   expect(failed).toEqual([]);
   expect(checks.map((c) => c.id)).toEqual(Object.keys(GITHUB_CHECKS).filter((id) => id !== 'copy.packets'));
   expect(job).toEqual({ url: RUN, sha: SHA, attempt: 1, seconds: 5 });
@@ -156,7 +168,27 @@ test('a real job that is what it should be passes every check, and its report na
   expect(report).toMatch(/\| The whole job, for comparison \| 1 \| 0 \| 5000 \|/);
   expect(report).toMatch(/\| Replay fork ready \| 6 \|/);
   expect(report).not.toMatch(/\b(mch|pnt|dsk|net|slot|ses|att)_[a-z0-9]{6}|midstep-abc/);
+
+  // The walkthrough has every scene, in the words of the job and of its copies.
+  expect(SCENES.filter((scene) => scenes[scene] === undefined)).toEqual([]);
+  expect(scenes['log.failed']).toBe('4|refund|-1250\nError: Process completed with exit code 1.');
+  expect(scenes['log.start']).not.toContain('midstep-shell');
+  const hash = /memory_sha256=([0-9a-f]{64})/;
+  expect(hash.exec(scenes['copy.memory']!)?.[1]).toBe(hash.exec(scenes['log.start']!)?.[1]);
+  expect(scenes['copy.memory']).not.toContain('nonce');
+  expect(scenes['copy.network']).toMatch(/blocked ipv4[\s\S]*reached_count=0/);
+  expect(JSON.stringify(scenes)).not.toMatch(/\b(mch|pnt|dsk|net|slot|ses|att)_[a-z0-9]{6}|midstep-abc/);
 });
+
+test('nothing that looks like a key gets into the walkthrough', async () => {
+  const leaky = await examined({ log: (log) => log.replace('4|refund|-1250', `4|refund|-1250 ghs_${'a'.repeat(36)}`) });
+  expect(leaky.scenes['log.failed']).toBeUndefined();
+  expect(leaky.scenes['copy.memory']).toBeDefined();
+});
+
+test('nothing of a job that is not the demo gets into the walkthrough', async () => {
+  expect((await examined({ log: (log) => log.replace(/memory_sha256=.*/, '') })).scenes).toEqual({});
+}, 90_000);
 
 test.each([
   ['GitHub says that it passed', { job: { conclusion: 'success' } }, ['github.conclusion']],

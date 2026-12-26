@@ -1,4 +1,5 @@
-import type { EvidenceReport } from '@midstep/contract';
+import { stripVTControlCharacters } from 'node:util';
+import type { EvidenceReport, Scene, Walkthrough } from '@midstep/contract';
 import { AppError, newId, sha256 } from '../../controller/src/domain/core.ts';
 import type { AttemptRow, JobRow, PointRow, RepoRow, SessionRow, StepRow } from '../../controller/src/domain/rows.ts';
 import type { GitHubClient } from '../../controller/src/github/client.ts';
@@ -22,6 +23,8 @@ export interface ExamineOptions {
 export interface Examined {
   readonly checks: Check[];
   readonly job: EvidenceReport['job'];
+  /** What there was to see. Empty for any job but the demo's, whose data are made up and which holds no secret. */
+  readonly scenes: Walkthrough['scenes'];
 }
 
 /** What the demo's first step wrote into the job's log about the processes it left running. */
@@ -34,6 +37,23 @@ interface Printed {
 /** Names the files that a runner is registered with, if there are any. The runner writes the first three itself. */
 const LEFT_OF_REGISTRATION =
   'cd /opt/actions-runner && find . /run/midstep -maxdepth 1 \\( -name ".credentials*" -o -name .runner -o -name .jitconfig -o -name jit.b64 \\) -printf "%f\\n"';
+
+/** Nothing that looks like a credential is written down for the public, even though the demo has none. */
+const LIKE_A_KEY = /\bgh[a-z]_\w{16}|github_pat_|-----BEGIN |\beyJ[\w-]{16,}\.|\bAKIA[0-9A-Z]{12}|\bBearer \S{16}/;
+
+/** What one step printed, from the log of the job on GitHub. */
+function printedBy(log: string, command: string): string | undefined {
+  const lines = log.split(/\r?\n/).map((line) => line.replace(/^\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z ?/, ''));
+  const start = lines.indexOf(`##[group]Run ${command}`);
+  const from = lines.indexOf('##[endgroup]', start);
+  if (start < 0 || from < 0) return undefined;
+  const rest = lines.slice(from + 1);
+  const end = rest.findIndex((line) => line.startsWith('##[group]') || line === 'Post job cleanup.');
+  return rest
+    .slice(0, end < 0 ? undefined : end)
+    .join('\n')
+    .replace(/^##\[error\]/gm, 'Error: ');
+}
 
 const steps = (n: number) => `${n} step${n === 1 ? '' : 's'}`;
 /** Everything GitHub says about a job that something else could have changed. */
@@ -54,6 +74,12 @@ export async function examine(runtime: Runtime, github: GitHubRecords, job: JobR
   const actor = (db.prepare('SELECT user_id AS id FROM repo_members WHERE repo_id = ? LIMIT 1').get(job.repo_id) as { id: string }).id;
   const ref = refOf(repo);
   const holders: string[] = [];
+  const scenes: Walkthrough['scenes'] = {};
+  let demo = false as boolean;
+  const show = (scene: Scene, text: string | null | undefined) => {
+    if (typeof text !== 'string' || text.trim() === '' || LIKE_A_KEY.test(text)) return;
+    scenes[scene] = stripVTControlCharacters(text).trimEnd().slice(0, 6000);
+  };
 
   const before = await github.job(ref, job.github_job_id!);
   const sha = before.job.head_sha;
@@ -147,6 +173,11 @@ export async function examine(runtime: Runtime, github: GitHubRecords, job: JobR
     const a = await open();
     const facts = await a.guest.facts().catch(() => null);
     const printed = readPrinted(log);
+    demo = facts !== null && printed !== null;
+    show('log.start', printedBy(log, './fixtures/demo/setup.sh'));
+    show('log.failed', printedBy(log, './fixtures/demo/assert-order.sh'));
+    show('copy.step', (await inspections.probe(a.id, 'step', actor)).output);
+    show('copy.postgres', (await inspections.probe(a.id, 'orders', actor)).output);
     const need = () => {
       if (facts === null) throw new CheckFailed('the demo is not running in the copy; this needs a job of the demo workflow');
       if (printed === null) throw new CheckFailed('the job’s log does not say what was in memory; run the demo workflow of this version');
@@ -159,6 +190,10 @@ export async function examine(runtime: Runtime, github: GitHubRecords, job: JobR
       expect(copy.keeper === original.keeper, 'the process was started again');
       const later = await a.guest.facts();
       expect(later.count > copy.count, 'the process is not running');
+      show(
+        'copy.memory',
+        `memory_sha256=${sha256(copy.nonce)}\nkeeper=${copy.keeper}\ncount=${copy.count}\n\nA moment later:\ncount=${later.count}`,
+      );
       return 'the original is gone; same process number and start time as in the job’s log, the value has the hash printed there, and it counts on';
     });
     await checks.run('inspect.postgres', async () => {
@@ -176,12 +211,14 @@ export async function examine(runtime: Runtime, github: GitHubRecords, job: JobR
     });
     await checks.run('inspect.workspace', async () => {
       const { output } = await inspections.probe(a.id, 'workspace', actor);
+      show('copy.workspace', output);
       expect(output.includes(`commit ${sha}`), 'the workspace is at another commit');
       return `at ${sha.slice(0, 12)}`;
     });
     await checks.run('inspect.terminal', async () => terminal(a.id));
     await checks.run('copy.runner', async () => {
       const { output } = await inspections.probe(a.id, 'processes', actor);
+      show('copy.processes', output);
       const names = output
         .split('\n')
         .slice(1)
@@ -211,6 +248,7 @@ export async function examine(runtime: Runtime, github: GitHubRecords, job: JobR
         const test = await guest.reach();
         expect(test.reached.length === 0, `a copy reached ${test.reached.join(', ')}`);
         tried += test.tried;
+        show('copy.network', test.said);
       }
       return `the original fetched the commit from GitHub; two copies tried ${tried} ways out and reached nothing`;
     });
@@ -286,6 +324,7 @@ export async function examine(runtime: Runtime, github: GitHubRecords, job: JobR
     };
     await checks.run('job.replay', async () => {
       const rows = await batch(options.replays, null);
+      show('replay.unchanged', rows[0]?.log);
       const same = rows.filter((a) => a.state === 'command_failed' && a.exit_code === failed!.exit_code);
       expect(same.length === rows.length, rows.map((a) => `${a.state} ${a.exit_code ?? a.error_code ?? ''}`.trim()).join(', '));
       expect(
@@ -295,12 +334,11 @@ export async function examine(runtime: Runtime, github: GitHubRecords, job: JobR
       return `${same.length} of ${rows.length} ended with exit code ${failed!.exit_code} and named the same order`;
     });
     await checks.run('job.patch', async () => {
-      const patch = new Patches(db, clock, null).record({ id: actor }, job, {
-        source: sha,
-        target: 'fixtures/demo/fix.patch',
-        diff: readRepoFile('fixtures/demo/fix.patch'),
-      });
+      const diff = readRepoFile('fixtures/demo/fix.patch');
+      const patch = new Patches(db, clock, null).record({ id: actor }, job, { source: sha, target: 'fixtures/demo/fix.patch', diff });
       const [attempt] = await batch(1, patch);
+      show('replay.change', diff);
+      show('replay.changed', attempt?.log);
       expect(attempt?.state === 'passed', `the replay ended as ${attempt?.state} ${attempt?.error_code ?? ''}`);
       return 'exit code 0 with the change, from the same before-point; the job on GitHub stays failed';
     });
@@ -311,6 +349,7 @@ export async function examine(runtime: Runtime, github: GitHubRecords, job: JobR
   const last = Math.max(...before.job.steps.map((step) => time(step.completed_at)).filter(Number.isFinite));
   return {
     checks: checks.list(),
+    scenes: demo ? scenes : {},
     job: { url: before.job.html_url ?? '', sha, attempt: before.job.run_attempt, seconds: Math.round((last - first) / 1000) },
   };
 }

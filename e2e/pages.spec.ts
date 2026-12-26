@@ -1,12 +1,13 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
-import { evidenceReport } from '@midstep/contract';
+import { evidenceReport, publicRun, walkthrough } from '@midstep/contract';
 import type { Page } from '@playwright/test';
 import { BARE, UNMEASURED } from '../playwright.config.ts';
 import { expect, NOBODY, openRun, signIn, test } from './fixtures.ts';
 
 const PUBLIC = [
   '/',
+  '/walkthrough',
   '/runs',
   '/report',
   ...['mechanism', 'install', 'github-app', 'coverage', 'security', 'operations', 'api', 'benchmarks', 'capabilities', 'architecture'].map(
@@ -96,16 +97,114 @@ test('a copy of the repository shows the run that is recorded in it, and nothing
   }
   await expect(page.getByRole('link', { name: 'The job on GitHub' })).toHaveAttribute('href', github.job!.url);
   await holds(page);
-  await page.goto(`${BARE}/runs`);
-  await expect(page.getByRole('region', { name: /^Run / })).toHaveCount(2);
-  await holds(page);
+  // The start page leads with the real job, not with the driver's timings.
   await page.goto(BARE);
+  const real = page.getByRole('region', { name: 'A real GitHub job' });
+  await expect(real.getByRole('link', { name: 'The job on GitHub' })).toHaveAttribute('href', github.job!.url);
+  await expect(real.getByRole('link', { name: `${github.checks.length} of ${github.checks.length} checks` })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText('A real GitHub job');
   await holds(page);
+});
+
+test('of a long run only what failed is open, and the runs can be told apart', async ({ page }) => {
+  const runs = ['results/github/run.json', 'results/driver-run.json'].map((file) =>
+    publicRun.parse(JSON.parse(readFileSync(file, 'utf8'))),
+  );
+  await page.goto(`${BARE}/runs`);
+  const shown = page.getByRole('region', { name: /^Run / });
+  await expect(shown).toHaveCount(2);
+  await holds(page);
+  for (const [index, run] of runs.entries()) {
+    const section = shown.nth(index);
+    // This copy of the repository has never had a machine, so nothing in it may look as if one could be opened.
+    await expect(section.getByText('History only.')).toBeVisible();
+    await expect(section.getByText('Ready', { exact: true })).toHaveCount(0);
+    const failed = run.steps.findIndex((step) => step.state === 'failed');
+    await expect(
+      section
+        .getByRole('listitem')
+        .filter({ hasText: `Covered step ${run.steps[failed]!.ordinal}` })
+        .first(),
+    ).toBeVisible();
+    const before = section.getByText(`${failed} steps before it: all passed`);
+    const first = section.getByRole('list', { name: new RegExp(`^${failed} steps before it`) });
+    await expect(first).toBeHidden();
+    await before.focus();
+    await page.keyboard.press('Enter');
+    await expect(first.getByRole('listitem')).toHaveCount(failed);
+    await expect(first).toBeVisible();
+    // The same step run again is one line, however often it was asked for.
+    await expect(section.getByText(/^Covered step \d+, unchanged:$/)).toHaveCount(1);
+  }
+  await holds(page);
+
+  await page.getByRole('button', { name: 'GitHub jobs (1)' }).click();
+  await expect(page).toHaveURL(/show=github$/);
+  await expect(shown).toHaveCount(1);
+  await expect(shown.getByRole('heading', { level: 2 })).toHaveText(/GitHub job$/);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'GitHub jobs (1)' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(shown).toHaveCount(1);
+  await page.getByRole('button', { name: 'Without GitHub (1)' }).click();
+  await expect(shown.getByRole('heading', { level: 2 })).toHaveText(/without GitHub$/);
+});
+
+test('anybody can walk through the recorded job, without signing in and without a machine', async ({ page }) => {
+  const file = 'results/github/walkthrough.json';
+  test.skip(!existsSync(file), 'the recorded job is from before walkthroughs were written down');
+  const recorded = walkthrough.parse(JSON.parse(readFileSync(file, 'utf8')));
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() !== 'GET' || /\/api\/(?!status$|public\/)/.test(request.url())) asked.push(request.url());
+  });
+  await page.goto(BARE);
+  await page.getByRole('link', { name: 'See inside a failed job' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Inside a failed job' })).toBeFocused();
+  await expect(page.getByText('This part was not recorded.')).toHaveCount(0);
+  await holds(page);
+  const lines = (text: string) => text.trim().split('\n');
+  for (const [name, scene] of [
+    ['Rows in Postgres', 'copy.postgres'],
+    ['A value held only in memory', 'copy.memory'],
+    ['Running processes', 'copy.processes'],
+    ['The workspace', 'copy.workspace'],
+    ['Ways out of the copy', 'copy.network'],
+  ] as const) {
+    const button = page.getByRole('button', { name });
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    const text = await page.getByRole('group', { name, exact: true }).innerText();
+    expect(lines(text)).toEqual(lines(recorded.scenes[scene]!));
+    await holds(page);
+  }
+  expect(asked).toEqual([]);
+});
+
+test('when a part of the site cannot be loaded, the rest of it still works', async ({ page, quiet }) => {
+  quiet.allow.push(/ERR_FAILED|Failed to fetch dynamically imported module|error loading dynamically imported/i);
+  await page.goto(BARE);
+  await page.route('**/assets/report-*.js', (route) => route.abort());
+  await page.getByRole('link', { name: 'Report', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'This page could not be shown' })).toBeVisible();
+  await holds(page);
+  await page.getByRole('link', { name: 'Runs', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Recorded runs' })).toBeVisible();
+  await page.goBack();
+  await page.unroute('**/assets/report-*.js');
+  await page.getByRole('button', { name: 'Load it again' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Report' })).toBeVisible();
 });
 
 test('without a recorded run the pages say so', async ({ page }) => {
   await page.goto(`${UNMEASURED}/report`);
   await expect(page.getByText('No live run has been recorded yet').first()).toBeVisible();
+  await holds(page);
+  await page.goto(`${UNMEASURED}/walkthrough`);
+  await expect(page.getByText('Nothing has been recorded yet.')).toBeVisible();
+  await holds(page);
+  await page.goto(UNMEASURED);
+  await expect(page.getByText('No job from GitHub has been looked at on this installation yet.')).toBeVisible();
   await holds(page);
   await page.goto(`${UNMEASURED}/runs`);
   await expect(page.getByText('No run has been published yet.')).toBeVisible();
@@ -119,11 +218,11 @@ test('the keyboard is enough', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#main$/);
   await page.keyboard.press('Tab');
-  const first = page.getByRole('link', { name: 'Set it up' });
+  const first = page.getByRole('link', { name: 'See inside a failed job' });
   await expect(first).toBeFocused();
   expect(await first.evaluate((e) => getComputedStyle(e).outlineStyle)).not.toBe('none');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { level: 1, name: 'Install' })).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1, name: 'Inside a failed job' })).toBeFocused();
 });
 
 test('a box is a stop for the keyboard only while it has something to scroll to', async ({ page }) => {
