@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest';
 import type { BatchView, JobDetail, SessionView } from '@midstep/contract';
+import { Evidence } from '../src/evidence/evidence.ts';
 import { ProviderError, type VirtaxPort } from '../src/virtax/port.ts';
 import { Harness, OWNER } from './harness.ts';
 
@@ -73,6 +74,8 @@ describe('a job from demand to evidence', () => {
       ['Set up job', 'unsupported', 'not_instrumented'],
       ['Run tests', 'observed', null],
     ]);
+    // What an owner publishes has the same order, without the names.
+    expect(new Evidence(h.db, h.clock, 'none').document(job.id).steps.map((s) => s.coverage)).toEqual(['unsupported', 'observed']);
   });
 
   test('when GitHub gives the runner to another job, the work follows the runner', async () => {

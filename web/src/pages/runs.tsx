@@ -44,18 +44,16 @@ function Run({ run }: { run: PublicRun }) {
       </>
     );
   };
-  const stops = [...run.steps]
-    .sort((a, b) => a.ordinal - b.ordinal)
-    .map((step): Stop => ({
-      key: `${step.coverage}-${step.ordinal}`,
-      kind: step.coverage === 'unsupported' ? 'through' : step.state === 'failed' ? 'failed' : 'covered',
-      name: step.coverage === 'unsupported' ? 'Step without a point' : `Covered step ${step.ordinal}`,
-      note: <State of="step" is={step.state} />,
-      before: point(step.points, 'pre'),
-      ran: step.durationMs === null ? undefined : <span className="mono">{duration(step.durationMs)}</span>,
-      exit: step.exitCode === null ? undefined : <span className={step.exitCode === 0 ? 'mono' : 'mono bad'}>{step.exitCode}</span>,
-      after: point(step.points, 'failure'),
-    }));
+  const stops = run.steps.map((step): Stop => ({
+    key: `${step.coverage}-${step.ordinal}`,
+    kind: step.coverage === 'unsupported' ? 'through' : step.state === 'failed' ? 'failed' : 'covered',
+    name: step.coverage === 'unsupported' ? 'Step without a point' : `Covered step ${step.ordinal}`,
+    note: <State of="step" is={step.state} />,
+    before: point(step.points, 'pre'),
+    ran: step.durationMs === null ? undefined : <span className="mono">{duration(step.durationMs)}</span>,
+    exit: step.exitCode === null ? undefined : <span className={step.exitCode === 0 ? 'mono' : 'mono bad'}>{step.exitCode}</span>,
+    after: point(step.points, 'failure'),
+  }));
   return (
     <section aria-label={`Run ${run.id}`} className="run">
       <h2>

@@ -102,7 +102,10 @@ export class Evidence {
 
   /** Copies named fields only. Step names, logs and provider ids can hold anything a job wrote, so they stay private. */
   #sanitize(job: JobRow, now: number): PublicRun {
-    const steps = this.#db.prepare('SELECT * FROM steps WHERE job_id = ? ORDER BY coverage, ordinal').all(job.id) as StepRow[];
+    // In the order GitHub ran them. The two kinds of steps are counted separately, so their own numbers do not give it.
+    const steps = this.#db
+      .prepare('SELECT * FROM steps WHERE job_id = ? ORDER BY COALESCE(github_number, 100000 + ordinal), ordinal')
+      .all(job.id) as StepRow[];
     const points = this.#db.prepare('SELECT * FROM points WHERE job_id = ?').all(job.id) as PointRow[];
     const batches = this.#db.prepare('SELECT * FROM replay_batches WHERE job_id = ? ORDER BY created_at').all(job.id) as BatchRow[];
     return publicRun.parse({
