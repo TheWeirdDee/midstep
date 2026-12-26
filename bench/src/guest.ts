@@ -34,7 +34,10 @@ export class DriverGuest {
 
   async must(command: readonly string[], options: { user?: string; timeoutMs?: number } = {}): Promise<string> {
     const result = await this.exec(command, options);
-    if (result.code !== 0) throw new CheckFailed(`${command[0]?.split('/').at(-1)} ended with ${result.code}`);
+    if (result.code !== 0) {
+      const said = result.text.trim().split('\n').at(-1)!.slice(0, 160);
+      throw new CheckFailed(`${command[0]?.split('/').at(-1)} ended with ${result.code}${said === '' ? '' : `: ${said}`}`);
+    }
     return decode(result.stdout);
   }
 
@@ -69,6 +72,13 @@ export class DriverGuest {
       { mode: 0o644, user: 'root' },
     );
     await this.must(['/bin/chown', '-R', user, '/work']);
+    // A replay applies a change with git, which a runner's image has and a database's image may not. Now is the time to
+    // add it: the original has a network, and a fork of it never will.
+    const git = await this.exec(
+      ['/bin/bash', '-c', 'type git || { apt-get update -qq && apt-get install -y -qq --no-install-recommends git; }'],
+      { timeoutMs: 180_000 },
+    );
+    if (git.code !== 0) throw new CheckFailed('the image has no git, and it could not be installed');
     return user;
   }
 

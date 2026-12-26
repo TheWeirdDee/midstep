@@ -324,7 +324,8 @@ export const evidenceReport = z.strictObject({
       virtaxBuild: z.string(),
       sdkVersion: z.string(),
       architecture: z.string(),
-      nodes: z.number(),
+      /** Servers that run machines. One server also runs the control plane and the ingress. */
+      workers: z.number(),
       virtualization: z.enum(['bare-metal', 'nested', 'unknown']),
     })
     .nullable(),

@@ -137,7 +137,7 @@ export function markdown(report: EvidenceReport): string {
     `- Run finished: ${report.generatedAt}`,
     `- Mode: ${report.mode} (${report.mode === 'driver' ? 'the mechanism without GitHub' : 'a real GitHub job'})`,
     `- Midstep commit: ${report.gitSha ?? 'unknown'}`,
-    `- virtax ${host.virtaxBuild}, SDK ${host.sdkVersion}, ${host.nodes} node${host.nodes === 1 ? '' : 's'}, ${host.architecture}, ${host.virtualization}`,
+    `- virtax ${host.virtaxBuild}, SDK ${host.sdkVersion}, ${host.workers} worker${host.workers === 1 ? '' : 's'}, ${host.architecture}, ${host.virtualization}`,
     '',
     `## Checks: ${passed} of ${report.checks.length} passed`,
     '',

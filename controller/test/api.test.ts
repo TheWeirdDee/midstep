@@ -467,7 +467,6 @@ describe('the terminal', () => {
           write: async (bytes: Uint8Array) => void written.push(Harness.text(bytes)),
           resize: async () => undefined,
           close: async () => end(),
-          exit: ended.then(() => 0),
           ...stream,
         }),
       }),

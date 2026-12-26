@@ -141,6 +141,10 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
   if ((e.GITHUB_APP_ID === undefined) !== (e.GITHUB_APP_PRIVATE_KEY_FILE === undefined)) {
     throw new ConfigError('GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY_FILE go together');
   }
+  // The SDK knows two forms and would look anything else up as a name in DNS.
+  if (e.VIRTAX_API !== undefined && !/^(https:\/\/)?[A-Za-z0-9.-]+$/.test(e.VIRTAX_API)) {
+    throw new ConfigError('VIRTAX_API is an address such as 10.0.0.5, or https:// and a name. The port is always the same and is left out');
+  }
   const ownerIds = (e.MIDSTEP_OWNER_GITHUB_IDS ?? '')
     .split(',')
     .filter((part) => part.trim() !== '')

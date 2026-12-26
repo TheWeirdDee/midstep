@@ -5,14 +5,17 @@ dir=${MIDSTEP_FIXTURE_DIR:-/tmp/midstep-fixture}
 pid=$(<"$dir/keeper.pid")
 exec 3<>"$dir/ask" 4<>"$dir/answer"
 token=$$-$RANDOM
-echo "$token" >&3
-while read -r -t 5 nonce count back <&4; do
-  [[ $back == "$token" ]] || continue
-  read -ra field < <(sed 's/.*) //' "/proc/$pid/stat")
-  echo "nonce=$nonce"
-  echo "count=$count"
-  echo "keeper=$pid:${field[19]}"
-  exit 0
+# The keeper stops listening ten times a second, and a question that arrives just then can be lost. So it is asked again.
+for ((i = 0; i < 25; i++)); do
+  echo "$token" >&3
+  while read -r -t 0.4 nonce count back <&4; do
+    [[ $back == "$token" ]] || continue
+    read -ra field < <(sed 's/.*) //' "/proc/$pid/stat")
+    echo "nonce=$nonce"
+    echo "count=$count"
+    echo "keeper=$pid:${field[19]}"
+    exit 0
+  done
 done
 echo 'the keeper did not answer'
 exit 1

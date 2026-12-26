@@ -249,7 +249,6 @@ export function sdkPort(client: Client, namespace: string): VirtaxPort {
         const process = await client.machine.connect(id.machine(value), { terminal: size });
         return {
           output: process.output,
-          exit: process.exit.then((ended) => ('code' in ended ? ended.code : 128)),
           write: (data) => process.write(data),
           resize: (next) => process.resize(next),
           close: () => process.close(),

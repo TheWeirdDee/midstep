@@ -211,7 +211,7 @@ class Driver {
             if (text.includes('midstep-42')) return true;
           }
           return false;
-        })();
+        })().catch(() => false);
         expect(await Promise.race([reading, sleep(10_000).then(() => false)]), 'the terminal did not answer');
         return 'a command typed into it was run';
       } finally {
@@ -323,7 +323,7 @@ class Driver {
         diff: readRepoFile('fixtures/demo/fix.patch'),
       });
       const [attempt] = await batch(1, patch);
-      if (attempt?.error_code === 'replay_helper_failed') expect(false, 'the change could not be applied; the image may have no git');
+      if (attempt?.error_code === 'replay_helper_failed') expect(false, 'the change could not be applied');
       expect(attempt?.state === 'passed', `the replay ended as ${attempt?.state} ${attempt?.error_code ?? ''}`);
       return 'exit code 0 with the change, from the same before-point';
     });

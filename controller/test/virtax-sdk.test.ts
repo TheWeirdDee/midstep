@@ -148,3 +148,32 @@ describe('the SDK adapter against the upstream fake', () => {
     expect(info.build).toEqual(expect.any(String));
   });
 });
+
+test('closing a terminal is not an error that nobody handles', async () => {
+  // As the real client does it: everything that is still waiting on the call fails when the call is given up.
+  let cut: (error: Error) => void = () => undefined;
+  const lost = new Promise<never>((_resolve, reject) => (cut = reject));
+  lost.catch(() => undefined);
+  const client = {
+    machine: {
+      connect: async () => ({
+        exit: lost,
+        output: (async function* () {
+          yield new Uint8Array([36]);
+          await lost;
+        })(),
+        write: async () => undefined,
+        resize: async () => undefined,
+        close: async () => cut(new Error('cancelled')),
+      }),
+    },
+  } as unknown as Client;
+  const terminal = await sdkPort(client, 'ns').openTerminal('mch_00000000000000000001', { columns: 80, rows: 24 });
+  const unhandled: unknown[] = [];
+  const note = (error: unknown) => unhandled.push(error);
+  process.on('unhandledRejection', note);
+  await terminal.close();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  process.off('unhandledRejection', note);
+  expect(unhandled).toEqual([]);
+});

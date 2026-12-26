@@ -23,7 +23,6 @@ function echo(): TerminalStream {
         else await new Promise<void>((done) => (wake = done));
       }
     })(),
-    exit: new Promise<number>(() => undefined),
     write: async (data) => {
       waiting.push(typeof data === 'string' ? new TextEncoder().encode(data) : data);
       wake();

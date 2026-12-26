@@ -146,12 +146,10 @@ try {
   assert.equal((await guest.facts()).checkRuns, 2);
   step('a replay runs the recorded step again with the same result');
 
-  if ((await guest.exec(['/bin/bash', '-c', 'type git'])).code === 0) {
-    await port.writeFile(container, `${STATE}/replay.patch`, readRepoFile('fixtures/demo/fix.patch'), { mode: 0o600, user: 'root' });
-    const fixed = await replay('--patch', `${STATE}/replay.patch`);
-    assert.equal(fixed.result?.exitCode, 0, fixed.ran.text);
-    step('with the fix applied it passes');
-  } else console.log('skip  the image has no git, so the patch was not tried');
+  await port.writeFile(container, `${STATE}/replay.patch`, readRepoFile('fixtures/demo/fix.patch'), { mode: 0o600, user: 'root' });
+  const fixed = await replay('--patch', `${STATE}/replay.patch`);
+  assert.equal(fixed.result?.exitCode, 0, fixed.ran.text);
+  step('with the fix applied it passes');
 } finally {
   await docker(['rm', '-f', container]);
 }

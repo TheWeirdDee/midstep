@@ -69,7 +69,7 @@ test('on a cluster that does what it says, every check passes and nothing is lef
   expect(adopted).toEqual(enabled);
 
   // And the report made of it is whole, and holds nothing that names the cluster's things.
-  const host = { virtaxBuild: '0.0.0-test', sdkVersion: 'x', architecture: 'x86-64', nodes: 1, virtualization: 'unknown' } as const;
+  const host = { virtaxBuild: '0.0.0-test', sdkVersion: 'x', architecture: 'x86-64', workers: 1, virtualization: 'unknown' } as const;
   const report = build(
     { startedAt: '', finishedAt: '2026-12-25T00:00:00.000Z', gitSha: null, image: 'x', host, checks, run: null },
     db,
@@ -111,10 +111,16 @@ test.each([
   expect(left).toEqual([]);
 });
 
-test('an image without git fails the patch check, and says why', async () => {
-  const { failed, checks } = await attempt({ noGit: true });
+test('a change that does not apply fails that check alone', async () => {
+  const { failed } = await attempt({ patchRefused: true });
   expect(failed).toEqual(['replay.patch']);
-  expect(checks.find((c) => c.id === 'replay.patch')!.detail).toMatch(/git/);
+});
+
+test('an image without git, where none can be installed, stops the run and says why', async () => {
+  const { failed, checks, left } = await attempt({ noGit: true });
+  expect(failed[0]).toBe('boot.machine');
+  expect(checks.find((c) => c.id === 'boot.machine')!.detail).toMatch(/no git/);
+  expect(left).toEqual([]);
 });
 
 test('with nothing recorded the report says that nothing was measured', () => {
@@ -131,7 +137,7 @@ test('without an approval no command contacts or makes anything, and each says w
       env: {
         PATH: process.env['PATH'],
         SYSTEMROOT: process.env['SYSTEMROOT'],
-        VIRTAX_API: '10.0.0.1:7400',
+        VIRTAX_API: '10.0.0.1',
         VIRTAX_API_KEY: 'secret-value',
       },
     });

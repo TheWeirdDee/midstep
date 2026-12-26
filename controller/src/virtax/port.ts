@@ -118,7 +118,6 @@ export interface TerminalSize {
 
 export interface TerminalStream {
   readonly output: AsyncIterable<Uint8Array>;
-  readonly exit: Promise<number>;
   write(data: Uint8Array | string): Promise<void>;
   resize(size: TerminalSize): Promise<void>;
   close(): Promise<void>;

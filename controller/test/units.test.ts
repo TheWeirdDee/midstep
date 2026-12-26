@@ -36,6 +36,9 @@ describe('configuration', () => {
     expect(refused({ MIDSTEP_PUBLIC_ORIGIN: 'http://midstep.example' })).toMatch(/https/);
     expect(refused({ MIDSTEP_LOCAL_LOGIN: 'true', MIDSTEP_HOST: '0.0.0.0' })).toMatch(/loopback/);
     expect(refused({ MIDSTEP_LOCAL_LOGIN: 'true', MIDSTEP_TRUST_PROXY: 'true' })).toMatch(/loopback/);
+    for (const api of ['10.0.0.5:7400', 'http://10.0.0.5', 'https://api.example/v1'])
+      expect(refused({ VIRTAX_API: api })).toMatch(/^VIRTAX_API is an address/);
+    expect(refused({ VIRTAX_API: 'https://api.example' })).toBe('accepted');
     expect(refused({ GITHUB_WEBHOOK_SECRET: 'short-secret' })).toMatch(/^GITHUB_WEBHOOK_SECRET must be at least 32/);
     expect(refused({ GITHUB_OAUTH_CLIENT_ID: 'a', GITHUB_OAUTH_CLIENT_SECRET: 'b' })).toMatch(/names nobody/);
     expect(refused({ MIDSTEP_PORT: 'hunter2' })).not.toContain('hunter2');

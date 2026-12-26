@@ -55,7 +55,7 @@ export function Host({ report }: { report: EvidenceReport }) {
       <div>
         <dt>Host</dt>
         <dd>
-          {host.nodes} {host.nodes === 1 ? 'node' : 'nodes'}, {host.architecture},{' '}
+          {host.workers} {host.workers === 1 ? 'worker' : 'workers'}, {host.architecture},{' '}
           {{ 'bare-metal': 'bare metal', nested: 'nested virtualization', unknown: 'virtualization not known' }[host.virtualization]}
         </dd>
       </div>

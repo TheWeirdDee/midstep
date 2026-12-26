@@ -74,7 +74,7 @@ async function cluster(config: Config): Promise<VirtaxPort> {
         'Needed, in the environment or in .env:',
         '  LIVE_INFRA_APPROVED=true      the owner of the cluster agrees that machines are made on it',
         '  LIVE_INFRA_TARGET=ADDRESS     the cluster that was agreed on, the same as VIRTAX_API',
-        '  VIRTAX_API=ADDRESS            its API, such as 10.0.0.5:7400',
+        '  VIRTAX_API=ADDRESS            its API, such as 10.0.0.5 (without a port)',
         '  VIRTAX_API_KEY=KEY            an operator key; it is not printed or stored',
         '',
         'Nothing was contacted and nothing was made.',
@@ -104,7 +104,7 @@ async function host(port: VirtaxPort): Promise<Recorded['host']> {
     virtaxBuild: info.build,
     sdkVersion: info.sdkVersion,
     architecture: [...new Set(info.nodes.flatMap((node) => node.architecture ?? []))].join(', ') || 'unknown',
-    nodes: info.nodes.length,
+    workers: info.nodes.filter((node) => node.worker).length,
     virtualization: said === 'nested' || said === 'bare-metal' ? said : 'unknown',
   };
 }
@@ -115,8 +115,8 @@ async function capabilities(): Promise<number> {
   const db = database(config.database);
   const runtime = new Runtime({ db, config, clock: systemClock, port, github: null });
   await runtime.capabilities.refresh();
-  const { virtaxBuild, sdkVersion, nodes, architecture } = await host(port);
-  say(`virtax ${virtaxBuild}, SDK ${sdkVersion}, ${nodes} node(s), ${architecture}\n`);
+  const { virtaxBuild, sdkVersion, workers, architecture } = await host(port);
+  say(`virtax ${virtaxBuild}, SDK ${sdkVersion}, ${workers} worker(s), ${architecture}\n`);
   const driver = database(DRIVER_DB);
   const shown = new Runtime({ db: driver, config: forDriver(config), clock: systemClock, port, github: null });
   await shown.capabilities.refresh();
@@ -143,7 +143,7 @@ async function judge(defaults: { captures: number; pairs: number }): Promise<num
   const found = await host(port);
   const { limits } = config;
   say(`DRIVER MODE: the real mechanism on a real cluster, without GitHub.
-  cluster      virtax ${found.virtaxBuild}, ${found.nodes} node(s), ${found.architecture}
+  cluster      virtax ${found.virtaxBuild}, ${found.workers} worker(s), ${found.architecture}
   image        ${options.image}
   at most      ${limits.machines} machines, ${limits.cpus} vCPU, ${limits.memoryMiB} MiB, ${limits.points} points
   namespace    ${config.infra.namespace} (everything made carries it, and all of it is removed at the end)

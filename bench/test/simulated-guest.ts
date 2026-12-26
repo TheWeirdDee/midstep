@@ -31,6 +31,7 @@ export interface Faults {
   copyRunsStep?: boolean;
   sharedDatabase?: boolean;
   noGit?: boolean;
+  patchRefused?: boolean;
 }
 
 /**
@@ -110,6 +111,7 @@ export function simulateGuests(port: VirtaxPort, faults: Faults = {}): VirtaxPor
     const orders = () => `postgres_started=${memory.postgres}\ncheck_runs=${memory.runs}\norder=1|sale|1999\norder=4|refund|-1250\n`;
     if (name === 'uname') return result('6.12.0-test\n');
     if (shell.includes('id -u')) return result('postgres\n');
+    if (shell.includes('type git')) return result('', faults.noGit === true ? 100 : 0);
     if (shell.includes('setup.sh')) {
       Object.assign(memory, { nonce: randomBytes(16).toString('hex'), keeper: '40:1234', postgres: '2026-12-25 10:00:00+00' });
       return result();
@@ -175,7 +177,7 @@ export function simulateGuests(port: VirtaxPort, faults: Faults = {}): VirtaxPor
     }
     if (name === 'midstep-replay') {
       const patched = args.includes('--patch');
-      if (patched && faults.noGit === true) return result('', 3, 'midstep-replay: the change does not apply\n');
+      if (patched && faults.patchRefused === true) return result('', 3, 'midstep-replay: the change does not apply\n');
       return result(
         patched ? 'All orders are valid.\n' : '4|refund|-1250\n',
         0,
@@ -216,7 +218,6 @@ export function simulateGuests(port: VirtaxPort, faults: Faults = {}): VirtaxPor
         output: (async function* () {
           yield new TextEncoder().encode((await input).includes('6 * 7') ? 'midstep-42\r\n' : '');
         })(),
-        exit: new Promise<number>(() => undefined),
         write: async (data) => typed(String(data)),
         resize: async () => undefined,
         close: async () => undefined,
