@@ -19,6 +19,7 @@
     "dev": "node scripts/dev.mjs",
     "start": "node --env-file-if-exists=.env controller/src/main.ts",
     "github-app": "node --env-file-if-exists=.env controller/src/github/make-app.ts",
+    "enroll": "node --env-file-if-exists=.env controller/src/github/enroll.ts",
     "owner-link": "node --env-file-if-exists=.env controller/src/auth/owner-link.ts",
     "build": "npm run build -w web",
     "typecheck": "tsc -p tsconfig.json && tsc -p web/tsconfig.json && tsc -p e2e/tsconfig.json",

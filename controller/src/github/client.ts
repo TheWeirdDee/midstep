@@ -77,6 +77,24 @@ export class GitHubClient implements GitHubApi {
     return new GitHubClient({ appId: options.appId, clock: options.clock, privateKey: readFileSync(options.privateKeyFile, 'utf8') });
   }
 
+  /** Finds the App's installation on a repository, and the repository's id, from its name alone. */
+  async find(fullName: string): Promise<RepoRef> {
+    const json = 'application/vnd.github+json';
+    const found = await this.#send('GET', `/repos/${fullName}/installation`, `Bearer ${this.#jwt()}`, undefined, json);
+    const { id } = z.object({ id: z.number() }).parse(await found.json());
+    const response = await this.#send(
+      'POST',
+      `/app/installations/${id}/access_tokens`,
+      `Bearer ${this.#jwt()}`,
+      { repositories: [fullName.split('/')[1]], permissions: { metadata: 'read' } },
+      json,
+    );
+    const { repositories } = z
+      .object({ repositories: z.tuple([z.object({ id: z.number(), full_name: z.string() })]) })
+      .parse(await response.json());
+    return { fullName: repositories[0].full_name, githubRepoId: repositories[0].id, installationId: id };
+  }
+
   async repository(repo: RepoRef): Promise<{ id: number; fullName: string }> {
     const response = await this.#send(
       'GET',

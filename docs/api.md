@@ -11,6 +11,7 @@
 | `make demo`                      | The same as `make judge`, then the failed run stays open in the web app on this computer for up to 50 minutes. Ctrl+C removes everything | Yes             |
 | `make test-live`                 | `make judge` with 30 captures and 5 pairs for the timings                                                                                | Yes             |
 | `npm run github-app`             | Makes your GitHub App in the browser and stores its keys. See [Connect GitHub](github-app.md)                                            | No              |
+| `npm run enroll`                 | Lets a workflow of one repository use Midstep. Run it where the controller runs                                                          | No              |
 | `make judge-full`                | Checks and replays the newest failed GitHub job of the controller running here                                                           | Yes, and GitHub |
 | `make results`                   | Writes `results/` again from the recorded run                                                                                            | No              |
 | `make cleanup-plan`              | Lists what this installation has on the cluster. Reads only                                                                              | Yes             |

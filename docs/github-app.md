@@ -54,7 +54,14 @@ Events: **Workflow job** and **Check run**.
 ## Enroll a repository
 
 1. Install the App on the repository.
-2. Sign in to Midstep, open **Settings**, and add the repository, its branch and its workflow file. The installation id is the number at the end of the installation's address on GitHub.
+2. Where the controller runs, with its settings:
+
+   ```sh
+   npm run enroll -- --repo OWNER/NAME --workflow .github/workflows/FILE.yml --no-secrets
+   ```
+
+   `--no-secrets` is your word that the workflow's jobs use no secrets. An owner can also do this in the web app, under **Settings**. The form there asks for the installation id, which is the number at the end of the installation's address on GitHub.
+
 3. Change the workflow as shown in [What is covered](coverage.md).
 4. Start the workflow by hand.
 
@@ -62,4 +69,4 @@ GitHub advises against self-hosted runners on public repositories. Midstep refus
 
 ## The check on GitHub
 
-When a covered step has failed and has a point, Midstep adds a check named **Midstep evidence** to the commit. Its result is always neutral, so it never changes whether the commit passes. **Replay step** runs the step once more, and **Replay step x5** runs it five times. The buttons only work for owners who have signed in to Midstep before.
+When a covered step has failed and has a point, Midstep adds a check named **Midstep evidence** to the commit. Its result is always neutral, so it never changes whether the commit passes. **Replay step** runs the step once more, and **Replay step x5** runs it five times. The buttons only work for the owners of the installation.

@@ -26,7 +26,21 @@ export class Repos {
       .all(user.id) as RepoRow[];
   }
 
-  async enroll(user: User, input: Enroll): Promise<RepoRow> {
+  enroll(user: User, input: Enroll): Promise<RepoRow> {
+    return this.#add(user.id, () => [user.id], input);
+  }
+
+  /** By whoever runs the server, for the owners it is configured with. Each of them still has to sign in to see it. */
+  enrollOnServer(ownerIds: readonly number[], input: Enroll): Promise<RepoRow> {
+    const user = this.#db.prepare(
+      `INSERT INTO users (id, kind, github_user_id, login, created_at) VALUES (?, 'github', ?, ?, ?)
+       ON CONFLICT (github_user_id) DO UPDATE SET login = login RETURNING id`,
+    );
+    const members = () => ownerIds.map((id) => (user.get(newId('usr'), id, `github:${id}`, this.#clock.now()) as { id: string }).id);
+    return this.#add('server', members, input);
+  }
+
+  async #add(actor: string, members: () => string[], input: Enroll): Promise<RepoRow> {
     const { eligibility, reason } = await this.#check(input);
     const now = this.#clock.now();
     return this.#db
@@ -56,8 +70,8 @@ export class Repos {
             now,
             now,
           );
-        this.#db.prepare('INSERT INTO repo_members (repo_id, user_id) VALUES (?, ?)').run(id, user.id);
-        audit(this.#db, this.#clock, { actor: user.id, action: 'repo.enroll', target: id, outcome: 'allowed', detail: eligibility });
+        for (const member of members()) this.#db.prepare('INSERT INTO repo_members (repo_id, user_id) VALUES (?, ?)').run(id, member);
+        audit(this.#db, this.#clock, { actor, action: 'repo.enroll', target: id, outcome: 'allowed', detail: eligibility });
         return this.#get(id);
       })
       .immediate();

@@ -20,6 +20,7 @@ import {
   type SessionView,
 } from '@midstep/contract';
 import { makeLocalLink } from '../src/auth/auth.ts';
+import { Repos } from '../src/domain/repos.ts';
 import { GitHubError } from '../src/github/client.ts';
 import { Harness, OWNER, REPO, SHA } from './harness.ts';
 
@@ -376,6 +377,29 @@ describe('repositories', () => {
     ]) {
       expect(code(await h.write('POST', '/api/repos', input(extra)))).toBe('invalid_request');
     }
+  });
+
+  test('enrolled on the server are there for its owners, once they have signed in', async () => {
+    h = await Harness.start();
+    const input = {
+      githubRepoId: REPO.id,
+      installationId: REPO.installation,
+      fullName: REPO.name,
+      trustedRef: 'refs/heads/main',
+      trustedWorkflow: '.github/workflows/ci.yml',
+      captureMode: 'rolling' as const,
+      retentionHours: 24,
+      confirmsNoSecrets: true as const,
+    };
+    const repos = new Repos(h.db, h.clock, h.github);
+    expect(await repos.enrollOnServer([OWNER, OWNER + 1], input)).toMatchObject({ eligibility: 'eligible' });
+    await expect(repos.enrollOnServer([OWNER], input)).rejects.toMatchObject({ code: 'already_enrolled' });
+    expect(h.db.prepare(`SELECT actor, outcome FROM audit_events WHERE action = 'repo.enroll'`).all()).toEqual([
+      { actor: 'server', outcome: 'allowed' },
+    ]);
+    expect((await h.get('/api/repos')).statusCode).toBe(401);
+    await h.signIn();
+    expect((await h.get('/api/repos')).json<{ repos: RepoView[] }>().repos.map((r) => r.fullName)).toEqual([REPO.name]);
   });
 
   test('settings changed in two tabs do not undo each other', async () => {
