@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { connect } from 'virtax';
 import { control } from 'virtax/testing';
 import { expect, test } from 'vitest';
-import { evidenceReport } from '@midstep/contract';
+import { answerLine, evidenceReport, readQuestion } from '@midstep/contract';
 import { loadConfig } from '../../controller/src/config.ts';
 import { openDatabase } from '../../controller/src/db/open.ts';
 import { adoptEvidence } from '../../controller/src/domain/capabilities.ts';
@@ -14,10 +14,10 @@ import { Runtime } from '../../controller/src/runtime.ts';
 import { sdkPort } from '../../controller/src/virtax/sdk.ts';
 import { drive } from '../src/driver.ts';
 import { build, markdown, write } from '../src/report.ts';
-import { simulateGuests, type Faults } from './simulated-guest.ts';
+import { simulateGuests, type Broker, type Faults } from './simulated-guest.ts';
 
 /** The driver against a pretend cluster. What is tested is whether it can tell a good cluster from a bad one. */
-async function attempt(faults: Faults = {}, options: { captures?: number; pairs?: number } = {}) {
+async function attempt(faults: Faults = {}, options: { captures?: number; pairs?: number; broker?: boolean } = {}, brokerRuns = true) {
   const cluster = await control();
   const client = await connect({ endpoint: 'api.virtax.example', apiKey: 'test-only' });
   const db = openDatabase(':memory:');
@@ -29,12 +29,18 @@ async function attempt(faults: Faults = {}, options: { captures?: number; pairs?
     MIDSTEP_NAMESPACE: 'midstep-driver',
   });
   const real = sdkPort(client, 'midstep-driver');
-  const runtime = new Runtime({ db, config, clock: systemClock, port: simulateGuests(real, faults), github: null });
+  const broker: Broker = (machine, role, fields) =>
+    role === 'original'
+      ? answerLine(runtime.checkpoints.handle(readQuestion(fields, { machine, labelRole: role })!))
+      : answerLine({ verdict: 'hold', reason: 'not_original' });
+  const port = simulateGuests(real, faults, options.broker === true && brokerRuns ? broker : null);
+  const runtime: Runtime = new Runtime({ db, config, clock: systemClock, port, github: null });
   const { checks } = await drive(runtime, {
     image: 'registry.example/postgres:test',
     replays: 3,
     captures: 0,
     pairs: 0,
+    broker: false,
     commit: null,
     log: () => undefined,
     ...options,
@@ -71,7 +77,7 @@ test('on a cluster that does what it says, every check passes and nothing is lef
   // And the report made of it is whole, and holds nothing that names the cluster's things.
   const host = { virtaxBuild: '0.0.0-test', sdkVersion: 'x', architecture: 'x86-64', workers: 1, virtualization: 'unknown' } as const;
   const report = build(
-    { startedAt: '', finishedAt: '2026-12-25T00:00:00.000Z', gitSha: null, image: 'x', host, checks, run: null },
+    { startedAt: '', finishedAt: '2026-12-25T00:00:00.000Z', gitSha: null, image: 'x', channel: 'management', host, checks, run: null },
     db,
     new Date(),
   );
@@ -109,6 +115,23 @@ test.each([
   for (const feature of off) expect(enabled).not.toContain(feature);
   expect(checks.find((c) => c.id === 'replay.same')!.result).toBe('fail');
   expect(left).toEqual([]);
+});
+
+test('with a host broker the step shells ask by themselves, and the copy is told to hold', async () => {
+  const { checks, left } = await attempt({}, { broker: true });
+  expect(checks.filter((c) => c.result !== 'pass')).toEqual([]);
+  expect(checks.find((c) => c.id === 'fork.role')!.detail).toMatch(/asked the host broker, was told to hold/);
+  expect(left).toEqual([]);
+});
+
+test('an image whose step shell asks no broker is refused in that mode', async () => {
+  const { checks } = await attempt({}, { broker: true }, false);
+  expect(checks.find((c) => c.id === 'boot.machine')).toMatchObject({ result: 'fail', detail: expect.stringContaining('no step shell') });
+});
+
+test('a call that is refused while the machine is being captured is made again', async () => {
+  const { checks } = await attempt({ heldDuringCapture: true }, { captures: 2 });
+  expect(checks.filter((c) => c.result !== 'pass')).toEqual([]);
 });
 
 test('a change that does not apply fails that check alone', async () => {

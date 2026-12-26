@@ -319,6 +319,8 @@ export const evidenceReport = z.strictObject({
   generatedAt: z.string(),
   gitSha: z.string().nullable(),
   mode: z.enum(['none', 'driver', 'github']),
+  /** How the step shell's questions reached the controller: over the management channel, or through the host broker. */
+  channel: z.enum(['management', 'broker']).nullable(),
   host: z
     .strictObject({
       virtaxBuild: z.string(),

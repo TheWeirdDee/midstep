@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { ExecResult, VirtaxPort } from '../../controller/src/virtax/port.ts';
+import { ProviderError, type ExecResult, type VirtaxPort } from '../../controller/src/virtax/port.ts';
 import { CheckFailed } from './checks.ts';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -17,6 +17,21 @@ export interface Facts {
   readonly orders: readonly string[];
 }
 
+/**
+ * A machine is held still for some milliseconds while it is captured, and a call that arrives just then is refused before
+ * anything of it runs. The driver watches a machine all the time, so it meets that, and asks again.
+ */
+async function unlessHeld<T>(call: () => Promise<T>): Promise<T> {
+  for (let left = 40; ; left -= 1) {
+    try {
+      return await call();
+    } catch (error) {
+      if (left === 0 || !(error instanceof ProviderError && error.code === 'wrong-phase')) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+}
+
 /** One machine of the driver's, original or fork, reached only over the management channel. */
 export class DriverGuest {
   readonly machine: string;
@@ -28,8 +43,12 @@ export class DriverGuest {
   }
 
   async exec(command: readonly string[], options: { user?: string; timeoutMs?: number } = {}): Promise<ExecResult & { text: string }> {
-    const result = await this.#port.exec(this.machine, command, { user: 'root', timeoutMs: 30_000, ...options });
+    const result = await unlessHeld(() => this.#port.exec(this.machine, command, { user: 'root', timeoutMs: 30_000, ...options }));
     return { ...result, text: decode(result.stdout) + decode(result.stderr) };
+  }
+
+  async write(path: string, data: string, options: { mode: number; user: string }): Promise<void> {
+    await unlessHeld(() => this.#port.writeFile(this.machine, path, data, options));
   }
 
   async must(command: readonly string[], options: { user?: string; timeoutMs?: number } = {}): Promise<string> {
@@ -41,16 +60,31 @@ export class DriverGuest {
     return decode(result.stdout);
   }
 
-  /** Puts the step shell, the helpers and the fixtures into a machine whose image does not have them. */
-  async install(): Promise<string> {
+  /**
+   * Puts the fixtures into a machine and, if its image is a stock one, the step shell and the helpers too. A runner's
+   * image has its own, set up to ask the host broker, and those stay as they are.
+   */
+  async install(ownShell = false): Promise<string> {
     const user = (
       await this.must(['/bin/bash', '-c', 'for u in runner postgres; do id -u $u >/dev/null 2>&1 && echo $u && exit; done; exit 1'])
     ).trim();
     if (!/^[a-z]+$/.test(user)) throw new CheckFailed('the image has no user to run the step as');
+    if (ownShell) {
+      const has = await this.exec([
+        '/bin/bash',
+        '-c',
+        'cd /opt/midstep && test -x bin/midstep-shell && grep -q ^broker=http etc/shim.conf',
+      ]);
+      if (has.code !== 0) throw new CheckFailed('the image has no step shell that asks a host broker');
+    }
     const files: [string, string, number][] = [
-      ...list('shim/bin').map((name) => [`shim/bin/${name}`, `/opt/midstep/bin/${name}`, 0o755] as [string, string, number]),
-      ['fixtures/demo/nonce', '/opt/midstep/fixture/nonce', 0o755],
-      ['fixtures/demo/orders', '/opt/midstep/fixture/orders', 0o755],
+      ...(ownShell
+        ? []
+        : [
+            ...list('shim/bin').map((name) => [`shim/bin/${name}`, `/opt/midstep/bin/${name}`, 0o755] as [string, string, number]),
+            ['fixtures/demo/nonce', '/opt/midstep/fixture/nonce', 0o755] as [string, string, number],
+            ['fixtures/demo/orders', '/opt/midstep/fixture/orders', 0o755] as [string, string, number],
+          ]),
       ['fixtures/driver/run-step', '/opt/midstep/fixture/run-step', 0o755],
       ...['demo', 'negative'].flatMap((dir) =>
         list(`fixtures/${dir}`).map(
@@ -63,14 +97,14 @@ export class DriverGuest {
       '-c',
       `mkdir -p /opt/midstep/bin /opt/midstep/etc /opt/midstep/fixture /work/fixtures/demo /work/fixtures/negative && install -d -m 0700 -o ${user} ${STATE} && install -d -o ${user} ${STATE}/driver`,
     ]);
-    for (const [from, to, mode] of files)
-      await this.#port.writeFile(this.machine, to, lf(readFileSync(ROOT + from, 'utf8')), { mode, user: 'root' });
-    await this.#port.writeFile(
-      this.machine,
-      '/opt/midstep/etc/shim.conf',
-      `broker=mail:\nstate=${STATE}\ncurl=/opt/midstep/bin/midstep-mail\npoll=0.1\npolls=900\nconfirm=60\nrun_as=${user}\n`,
-      { mode: 0o644, user: 'root' },
-    );
+    for (const [from, to, mode] of files) await this.write(to, lf(readFileSync(ROOT + from, 'utf8')), { mode, user: 'root' });
+    if (!ownShell) {
+      await this.write(
+        '/opt/midstep/etc/shim.conf',
+        `broker=mail:\nstate=${STATE}\ncurl=/opt/midstep/bin/midstep-mail\npoll=0.1\npolls=900\nconfirm=60\nrun_as=${user}\n`,
+        { mode: 0o644, user: 'root' },
+      );
+    }
     await this.must(['/bin/chown', '-R', user, '/work']);
     // A replay applies a change with git, which a runner's image has and a database's image may not. Now is the time to
     // add it: the original has a network, and a fork of it never will.

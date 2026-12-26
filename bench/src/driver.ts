@@ -14,6 +14,8 @@ export interface DriveOptions {
   readonly captures: number;
   /** Pairs of the same step with and without capture. */
   readonly pairs: number;
+  /** The image is a runner's, and its step shell asks through the host broker. A server has to be listening for that. */
+  readonly broker: boolean;
   readonly commit: string | null;
   readonly log: (line: string) => void;
 }
@@ -40,8 +42,8 @@ async function until<T>(
 /**
  * Runs the whole mechanism on a real cluster, with no GitHub in it. It is the product's own code: the same step shell
  * in the machine, and the same controller for barriers, points, forks, replays and clean-up. Two things differ from a
- * GitHub job. The driver starts the steps itself, and the step shell's questions travel over the management channel
- * instead of the host broker, because a borrowed cluster has no Midstep service on it.
+ * GitHub job. The driver starts the steps itself. And the step shell's questions travel over the management channel
+ * instead of the host broker, because a borrowed cluster has no Midstep service on it, unless `broker` says it has one.
  */
 export async function drive(runtime: Runtime, options: DriveOptions): Promise<DriveResult> {
   const driver = new Driver(runtime, options);
@@ -82,7 +84,7 @@ class Driver {
       const job = await jobs.drive(this.#repo(), 'fixture', { image: this.#o.image, command: ['/bin/sleep'], args: ['infinity'] });
       this.jobId = job.id;
       original = new DriverGuest(port, job.machine_id!);
-      this.#user = await original.install();
+      this.#user = await original.install(this.#o.broker);
       const kernel = (await original.must(['/bin/uname', '-r'])).trim();
       return `running, guest kernel ${kernel}, steps run as ${this.#user}`;
     });
@@ -98,7 +100,7 @@ class Driver {
     });
     if (!ready) return;
 
-    this.#pump = this.#answerQuestions(original);
+    if (!this.#o.broker) this.#pump = this.#answerQuestions(original);
     await this.#samples(original);
 
     // The step that fails, between its two points.
@@ -118,7 +120,7 @@ class Driver {
         throw new CheckFailed(`points: ${rows.map((p) => `${p.role} ${p.state} ${p.reason ?? ''}`).join(', ') || 'none'}`);
       }
       points = { pre, failure };
-      return `ready after ${pre.ready_ms} ms and ${failure.ready_ms} ms`;
+      return `${this.#o.broker ? 'asked for through the host broker, ' : ''}ready after ${pre.ready_ms} ms and ${failure.ready_ms} ms`;
     });
     await checks.run('capture.once', async () => {
       after = await original.facts();
@@ -139,7 +141,7 @@ class Driver {
     });
     this.#recordForks();
 
-    await this.#pump.stop();
+    await this.#pump?.stop();
     this.#pump = null;
     await this.#product(points, failed, after);
   }
@@ -228,13 +230,22 @@ class Driver {
     let verdicts: CheckpointResponse[] = [];
     let log = '';
     let runs = -1;
+    const read = (guest: DriverGuest) => guest.must(['/usr/bin/tail', '-n', '20', `${STATE}/shim.log`]);
     const copy = await this.#fork(point, async (guest) => {
+      if (this.#o.broker) {
+        // Nobody helps here. The copy asks the broker by itself, from a machine that has no other way out.
+        log = await until('the copied shell’s answer', 60_000, async () => (await read(guest)).includes('hold: ') && read(guest));
+        verdicts = [{ verdict: 'hold', reason: /hold: (\S+)/.exec(log)![1]! }];
+        await sleep(3000);
+        runs = (await guest.facts()).checkRuns;
+        return;
+      }
       const question = await until('the copied shell’s question', 30_000, async () => (await guest.questions())[0]);
       // Asked twice: with the role the cluster has on record, and as if somebody had managed to change that.
       for (const labelRole of ['original', 'fork']) verdicts.push(this.#decide(guest.machine, labelRole, question.fields));
       await guest.answer(question.id, answerLine(verdicts.at(-1)!));
       await sleep(3000);
-      log = await guest.must(['/usr/bin/tail', '-n', '20', `${STATE}/shim.log`]);
+      log = await read(guest);
       runs = (await guest.facts()).checkRuns;
     }).catch((error: unknown) => {
       verdicts = [];
@@ -243,12 +254,12 @@ class Driver {
     await checks.run('fork.role', async () => {
       if (copy instanceof Error) throw copy;
       expect(
-        verdicts.length === 2 && verdicts.every((v) => v.verdict === 'hold'),
+        verdicts.length === (this.#o.broker ? 1 : 2) && verdicts.every((v) => v.verdict === 'hold'),
         `the copy was told: ${verdicts.map(answerLine).join(', ')}`,
       );
       expect(log.includes('hold: '), 'the copied shell did not stop');
       expect(runs === 0, `the step ran ${runs} times in the copy`);
-      return 'the copy asked, was told to hold, and ran nothing';
+      return `the copy asked${this.#o.broker ? ' the host broker' : ''}, was told to hold, and ran nothing`;
     });
     if (copy instanceof Error || !isFork(copy)) return;
     await checks.run('survival.before', async () => {
@@ -350,7 +361,7 @@ class Driver {
 
   async #step(guest: DriverGuest, name: string, script: string): Promise<{ code: number; ms: number }> {
     const file = `${STATE}/driver/${name}.sh`;
-    await this.#r.port.writeFile(guest.machine, file, script, { mode: 0o644, user: this.#user });
+    await guest.write(file, script, { mode: 0o644, user: this.#user });
     await guest.must(['/opt/midstep/fixture/run-step', name, file], { user: this.#user });
     const read = async (kind: string) => (await guest.exec(['/bin/cat', `${STATE}/driver/${name}.${kind}`])).text.trim();
     const code = await until(`the end of step ${name}`, 180_000, async () => {

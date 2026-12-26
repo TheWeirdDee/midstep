@@ -11,6 +11,7 @@ export interface Recorded {
   readonly finishedAt: string;
   readonly gitSha: string | null;
   readonly image: string;
+  readonly channel: 'management' | 'broker';
   readonly host: NonNullable<EvidenceReport['host']>;
   readonly checks: Check[];
   readonly run: PublicRun | null;
@@ -84,6 +85,7 @@ export function build(recorded: Recorded | null, db: Db | null, now: Date): Evid
     generatedAt: (recorded === null ? now : new Date(recorded.finishedAt)).toISOString(),
     gitSha: recorded?.gitSha ?? null,
     mode: recorded === null ? 'none' : 'driver',
+    channel: recorded?.channel ?? null,
     host: recorded?.host ?? null,
     notMeasured: recorded === null ? 'No live run has been recorded yet, so nothing has been measured.' : null,
     stats: recorded === null || db === null ? [] : stats(db),
@@ -136,6 +138,7 @@ export function markdown(report: EvidenceReport): string {
   lines.push(
     `- Run finished: ${report.generatedAt}`,
     `- Mode: ${report.mode} (${report.mode === 'driver' ? 'the mechanism without GitHub' : 'a real GitHub job'})`,
+    `- The step shell asked: ${report.channel === 'broker' ? 'the host broker, from the runner image' : 'over the management channel, from a stock image'}`,
     `- Midstep commit: ${report.gitSha ?? 'unknown'}`,
     `- virtax ${host.virtaxBuild}, SDK ${host.sdkVersion}, ${host.workers} worker${host.workers === 1 ? '' : 's'}, ${host.architecture}, ${host.virtualization}`,
     '',

@@ -1,7 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto';
-import type { ExecResult, VirtaxPort } from '../../controller/src/virtax/port.ts';
+import { ProviderError, type ExecResult, type VirtaxPort } from '../../controller/src/virtax/port.ts';
 
 type Fields = Record<string, string>;
+/** Answers a machine's question the way the host broker does. */
+export type Broker = (machine: string, role: string | null, fields: Map<string, string>) => string;
 interface Step {
   readonly name: string;
   readonly script: string;
@@ -32,13 +34,22 @@ export interface Faults {
   sharedDatabase?: boolean;
   noGit?: boolean;
   patchRefused?: boolean;
+  /** Not a fault of the cluster: a call that arrives while a machine is held still for its capture is refused. */
+  heldDuringCapture?: boolean;
 }
 
 /**
  * A pretend machine for testing the driver's judgement. It keeps just enough state to be copied by a capture, and
  * follows the step shell's conversation. It is no evidence of anything about virtax. Only tests may use it.
  */
-export function simulateGuests(port: VirtaxPort, faults: Faults = {}): VirtaxPort {
+export function simulateGuests(port: VirtaxPort, faults: Faults = {}, broker: Broker | null = null): VirtaxPort {
+  const held = new Map<string, number>();
+  const refuseIfHeld = (machine: string) => {
+    const left = held.get(machine) ?? 0;
+    if (left === 0) return;
+    held.set(machine, left - 1);
+    throw new ProviderError('conflict', 'wrong-phase', 'the machine cannot do this in the phase it is in');
+  };
   const machines = new Map<string, Memory>();
   const points = new Map<string, Memory>();
   const shared = { runs: 0 };
@@ -86,6 +97,19 @@ export function simulateGuests(port: VirtaxPort, faults: Faults = {}): VirtaxPor
     else end(memory, step);
   };
 
+  // With a broker the step shells ask by themselves, originals and copies alike.
+  const asking = async () => {
+    for (const [id, memory] of machines) {
+      for (const step of memory.steps) {
+        const { question } = step;
+        if (question === null) continue;
+        const { role } = await port.machine(id);
+        if (step.question === question) answered(memory, step, broker!(id, role, new Map(Object.entries(question.fields))));
+      }
+    }
+  };
+  if (broker !== null) setInterval(() => void asking().catch(() => undefined), 5).unref();
+
   const result = (stdout = '', code = 0, stderr = ''): ExecResult => ({
     code,
     stdout: new TextEncoder().encode(stdout),
@@ -103,6 +127,7 @@ export function simulateGuests(port: VirtaxPort, faults: Faults = {}): VirtaxPor
     log: '',
   });
   const exec = async (machine: string, command: readonly string[]): Promise<ExecResult> => {
+    refuseIfHeld(machine);
     const memory = machines.get(machine)!;
     const [program = '', ...args] = command;
     const name = program.split('/').at(-1);
@@ -111,6 +136,7 @@ export function simulateGuests(port: VirtaxPort, faults: Faults = {}): VirtaxPor
     const orders = () => `postgres_started=${memory.postgres}\ncheck_runs=${memory.runs}\norder=1|sale|1999\norder=4|refund|-1250\n`;
     if (name === 'uname') return result('6.12.0-test\n');
     if (shell.includes('id -u')) return result('postgres\n');
+    if (shell.includes('test -x bin/midstep-shell')) return result('', broker === null ? 1 : 0);
     if (shell.includes('type git')) return result('', faults.noGit === true ? 100 : 0);
     if (shell.includes('setup.sh')) {
       Object.assign(memory, { nonce: randomBytes(16).toString('hex'), keeper: '40:1234', postgres: '2026-12-25 10:00:00+00' });
@@ -197,6 +223,7 @@ export function simulateGuests(port: VirtaxPort, faults: Faults = {}): VirtaxPor
     async capture(spec) {
       const id = await port.capture(spec);
       points.set(id, structuredClone(machines.get(spec.machine)!));
+      if (faults.heldDuringCapture === true) held.set(spec.machine, 3);
       return id;
     },
     async startFork(spec) {
@@ -209,6 +236,7 @@ export function simulateGuests(port: VirtaxPort, faults: Faults = {}): VirtaxPor
     },
     exec,
     async writeFile(machine, path, data) {
+      refuseIfHeld(machine);
       machines.get(machine)!.files[path] = String(data);
     },
     async openTerminal() {

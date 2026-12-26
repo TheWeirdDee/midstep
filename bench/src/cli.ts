@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { buildServer } from '../../controller/src/api/server.ts';
 import { loadConfig, ConfigError, type Config } from '../../controller/src/config.ts';
 import { openDatabase, type Db } from '../../controller/src/db/open.ts';
 import { adoptEvidence } from '../../controller/src/domain/capabilities.ts';
@@ -18,13 +19,15 @@ import { build, load, write, type Recorded } from './report.ts';
 const DRIVER_IMAGE = 'docker.io/library/postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57';
 const RECORDED = 'results/raw/driver.json';
 const DRIVER_DB = 'var/driver.db';
+const BROKER_DB = 'var/broker.db';
 const ORDER: Record<OwnedThing['kind'], number> = { machine: 0, point: 1, disk: 2, network: 3 };
 
 const USAGE = `usage: node bench/src/cli.ts COMMAND [options]
 
   capabilities    what the approved cluster is, and what has been shown on it (reads only)
   judge           driver mode: the whole mechanism on an approved cluster, without GitHub, then clean up
-                    --replays N (3)   --image REF
+                    --replays N (3)   --image REF   --captures N   --pairs N
+                    --broker: with the runner image and the host broker, in the place of the controller
   test-live       the same with 30 captures and 5 pairs for the timings
                     --captures N   --pairs N   --replays N   --image REF
   judge-full      GitHub mode: checks and replays the newest failed GitHub job of the controller running here
@@ -47,6 +50,7 @@ const { positionals, values } = parseArgs({
     pairs: { type: 'string' },
     image: { type: 'string' },
     job: { type: 'string' },
+    broker: { type: 'boolean', default: false },
     yes: { type: 'boolean', default: false },
     help: { type: 'boolean', short: 'h', default: false },
   },
@@ -132,9 +136,18 @@ async function capabilities(): Promise<number> {
 }
 
 async function judge(defaults: { captures: number; pairs: number }): Promise<number> {
-  const config = forDriver(loadConfig(process.env));
+  const { broker } = values;
+  const base = loadConfig(process.env);
+  // The host service knows one controller and one namespace. With --broker this run takes the place of that controller.
+  const config = broker ? { ...base, database: BROKER_DB } : forDriver(base);
+  const runner = base.infra.state === 'approved' ? base.infra.runnerImage : null;
+  if (broker && base.infra.state === 'approved') {
+    if (base.brokerSecret === null) throw new Missing('--broker needs MIDSTEP_BROKER_SECRET, the value that the host service has.');
+    if (values.image === undefined && runner === null) throw new Missing('--broker needs the runner image, in MIDSTEP_RUNNER_IMAGE.');
+  }
   const options = {
-    image: values.image ?? process.env['MIDSTEP_DRIVER_IMAGE'] ?? DRIVER_IMAGE,
+    broker,
+    image: values.image ?? (broker ? runner : process.env['MIDSTEP_DRIVER_IMAGE']) ?? DRIVER_IMAGE,
     replays: count('replays', 3, 20),
     captures: count('captures', defaults.captures, 200),
     pairs: count('pairs', defaults.pairs, 50),
@@ -166,30 +179,37 @@ async function judge(defaults: { captures: number; pairs: number }): Promise<num
   const startedAt = new Date().toISOString();
   const commit = git('rev-parse', 'HEAD');
   const dirty = (git('status', '--porcelain') ?? '') !== '';
+  const app = broker ? await buildServer({ runtime, identity: null }) : null;
+  await app?.listen({ host: config.host, port: config.port });
   const { checks, jobId } = await drive(runtime, { ...options, commit, log: say });
+  await app?.close();
 
+  const out = broker ? 'results/broker' : 'results';
   let run: Recorded['run'] = null;
   if (jobId !== null) {
     const { id } = (db.prepare(`SELECT id FROM users LIMIT 1`).get() as { id: string } | undefined) ?? { id: null };
-    if (id !== null) run = new Evidence(db, systemClock, 'results').publish(jobId, id);
+    if (id !== null) run = new Evidence(db, systemClock, out).publish(jobId, id);
   }
   const recorded: Recorded = {
     startedAt,
     finishedAt: new Date().toISOString(),
     gitSha: commit === null ? null : dirty ? `${commit}-dirty` : commit,
     image: options.image,
+    channel: broker ? 'broker' : 'management',
     host: found,
     checks,
     run,
   };
-  mkdirSync(dirname(RECORDED), { recursive: true });
-  writeFileSync(RECORDED, `${JSON.stringify(recorded, null, 2)}\n`);
-  const files = write('results', build(recorded, db, new Date()), run);
+  if (!broker) {
+    mkdirSync(dirname(RECORDED), { recursive: true });
+    writeFileSync(RECORDED, `${JSON.stringify(recorded, null, 2)}\n`);
+  }
+  const files = write(out, build(recorded, db, new Date()), run);
   const own = database(loadConfig(process.env).database);
   adoptEvidence(db, own);
   own.close();
   const bad = checks.filter((c) => c.result !== 'pass');
-  say(`\n${checks.length - bad.length} of ${checks.length} checks passed. Written: ${files.map((f) => join('results', f)).join(', ')}`);
+  say(`\n${checks.length - bad.length} of ${checks.length} checks passed. Written: ${files.map((f) => join(out, f)).join(', ')}`);
   db.close();
   await port.close();
   return bad.length === 0 ? 0 : 1;

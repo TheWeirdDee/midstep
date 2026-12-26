@@ -57,6 +57,7 @@ export class Evidence {
       generatedAt: new Date(this.#clock.now()).toISOString(),
       gitSha: null,
       mode: 'none',
+      channel: null,
       host: null,
       notMeasured: reason,
       stats: [],
