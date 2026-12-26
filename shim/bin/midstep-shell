@@ -63,7 +63,7 @@ freeze() {
   while :; do sleep 3600 3>&- 4>&- 5<&-; done
 }
 
-pause() { sleep "$poll" 3>&- 4>&- 5<&-; }
+pause() { sleep "${1:-$poll}" 3>&- 4>&- 5<&-; }
 
 # barrier pre|failure
 barrier() {
@@ -97,7 +97,8 @@ barrier() {
     esac
     # Counted in questions, not in time: a copy wakes with its clock moved, and would think its time was up.
     ((++asked > polls)) && break
-    pause
+    # Most points are ready within a tenth of a second, and the step waits for the answer. So the first questions are quick.
+    if ((asked <= 8)); then pause 0.05; else pause; fi
     [[ -n $canceled ]] && return
     ask op=poll "barrier=$id" "nonce=$nonce" || true
   done
