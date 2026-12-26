@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { connect, type Client } from 'virtax';
 import { control, Failed, type Control, type FakeExec } from 'virtax/testing';
 import { LABEL, sdkPort } from '../src/virtax/sdk.ts';
@@ -73,7 +73,13 @@ describe('the SDK adapter against the upstream fake', () => {
 
   test('a disk of a point that is not ready yet cannot be copied', async () => {
     const { machine } = await boot();
+    // The fake finishes a point after 20 ms. A slow computer would lose that race, so here it takes longer.
+    const wait = globalThis.setTimeout;
+    const held = vi
+      .spyOn(globalThis, 'setTimeout')
+      .mockImplementation((run: () => void, ms?: number) => wait(run, ms === 20 ? 20_000 : ms));
     const pointId = await port.capture({ ...tag('op_pt'), machine });
+    held.mockRestore();
     const early = await port.point(pointId);
     expect(early.ready).toBe(false);
     await expect(port.copyDisk({ ...tag('op_early'), disk: early.disks['boot']! }, soon())).rejects.toMatchObject({ kind: 'conflict' });

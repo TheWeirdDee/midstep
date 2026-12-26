@@ -21,7 +21,6 @@ import {
 } from '@midstep/contract';
 import { makeLocalLink } from '../src/auth/auth.ts';
 import { GitHubError } from '../src/github/client.ts';
-import type { TerminalStream } from '../src/virtax/port.ts';
 import { Harness, OWNER, REPO, SHA } from './harness.ts';
 
 let h: Harness;
@@ -452,23 +451,29 @@ describe('the public side', () => {
 });
 
 describe('the terminal', () => {
-  const ready = async (stream: Partial<TerminalStream> = {}) => {
+  const ready = async (opened: Promise<void> = Promise.resolve()) => {
     const written: string[] = [];
+    const closed: true[] = [];
     let end: () => void = () => undefined;
     const ended = new Promise<void>((resolve) => (end = resolve));
     h = await Harness.start({
       wrapPort: (port) => ({
         ...port,
-        openTerminal: async () => ({
-          output: (async function* () {
-            yield new TextEncoder().encode('$ ');
-            await ended;
-          })(),
-          write: async (bytes: Uint8Array) => void written.push(Harness.text(bytes)),
-          resize: async () => undefined,
-          close: async () => end(),
-          ...stream,
-        }),
+        openTerminal: async () => {
+          await opened;
+          return {
+            output: (async function* () {
+              yield new TextEncoder().encode('$ ');
+              await ended;
+            })(),
+            write: async (bytes: Uint8Array) => void written.push(Harness.text(bytes)),
+            resize: async () => undefined,
+            close: async () => {
+              closed.push(true);
+              end();
+            },
+          };
+        },
       }),
     });
     const { job, failed } = await h.failedJob();
@@ -490,7 +495,7 @@ describe('the terminal', () => {
         });
         ws.on('error', () => undefined);
       });
-    return { id, ticket, open, outcome, written };
+    return { id, ticket, open, outcome, written, closed };
   };
 
   test('opens once for a ticket, from our page, with the cookie', async () => {
@@ -509,6 +514,20 @@ describe('the terminal', () => {
     const closed = new Promise<number>((resolve) => ws.on('close', resolve));
     await h.write('POST', `/api/sessions/${t.id}/close`);
     expect(await closed).toBe(1000);
+  });
+
+  test('what is typed before the cluster has opened the terminal is not lost, and neither is leaving', async () => {
+    let opens: () => void = () => undefined;
+    const t = await ready(new Promise<void>((resolve) => (opens = resolve)));
+    const ws = t.open(['midstep.terminal', await t.ticket()]);
+    expect(await t.outcome(ws)).toBe('open');
+    ws.send(Buffer.from('hostname\n'));
+    ws.close(1000);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(t.written).toEqual([]);
+    opens();
+    await expect.poll(() => t.written).toEqual(['hostname\n']);
+    await expect.poll(() => t.closed.length).toBeGreaterThan(0);
   });
 
   test('a ticket goes stale', async () => {

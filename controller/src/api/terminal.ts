@@ -52,9 +52,12 @@ export function attachTerminal(
 
 async function serve(ws: WebSocket, runtime: Runtime, sessionId: string, machine: string): Promise<void> {
   let stream: TerminalStream;
+  // Opening takes a moment. What is typed meanwhile waits in the socket, because here it would have nowhere to go.
+  ws.pause();
   try {
     stream = await runtime.port.openTerminal(machine, { columns: 80, rows: 24 });
   } catch {
+    ws.resume();
     ws.close(1011, 'the terminal did not open');
     return;
   }
@@ -93,6 +96,7 @@ async function serve(ws: WebSocket, runtime: Runtime, sessionId: string, machine
   });
   ws.on('close', () => end(1000, 'closed'));
   ws.on('error', () => end(1011, 'socket error'));
+  ws.resume();
   try {
     for await (const chunk of stream.output) {
       sent += chunk.length;

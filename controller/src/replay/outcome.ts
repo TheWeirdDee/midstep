@@ -45,8 +45,8 @@ export function summarize(counts: BatchCounts): string {
   ].filter((part) => part !== null);
   const tail = missing.length > 0 ? ` ${requested} requested: ${missing.join(', ')}.` : '';
   if (completed === 0) return `No replay has completed.${tail}`;
-  const noun = completed === 1 ? 'completed replay' : 'completed replays';
-  if (passed === 0) return `The failure was reproduced in all ${completed} ${noun}.${tail}`;
-  if (commandFailed === 0) return `The step passed in all ${completed} ${noun}.${tail}`;
-  return `Mixed outcomes: ${commandFailed} of ${completed} ${noun} failed.${tail}`;
+  const all = completed === 1 ? 'the only completed replay' : `all ${completed} completed replays`;
+  if (passed === 0) return `The failure was reproduced in ${all}.${tail}`;
+  if (commandFailed === 0) return `The step passed in ${all}.${tail}`;
+  return `Mixed outcomes: ${commandFailed} of ${completed} completed replays failed.${tail}`;
 }
