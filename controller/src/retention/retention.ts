@@ -43,6 +43,14 @@ export class Retention {
 
   /** Applies the policy to every job that still has points, then hands evicted points to the resource sweep. */
   apply(): void {
+    // Somebody removed it from the cluster, by hand or with `cleanup-owned`. It must not be offered any more.
+    for (const { id } of this.#db
+      .prepare(
+        `SELECT p.id FROM points p JOIN resources r ON r.provider_id = p.provider_id WHERE p.state = 'ready' AND r.state = 'deleted'`,
+      )
+      .all() as { id: string }[]) {
+      this.evict(id, 'vanished');
+    }
     const jobs = this.#db
       .prepare(
         `SELECT * FROM jobs WHERE id IN (SELECT DISTINCT job_id FROM points WHERE state IN ('ready', 'evicted', 'deleting', 'failed'))`,
@@ -158,6 +166,7 @@ const EVICTED: Record<string, string> = {
   expired: 'The retention period ended.',
   barrier_not_confirmed: 'The runner moved on before the point was confirmed, so it cannot be trusted.',
   made_room: 'It was removed to make room for a newer point.',
+  vanished: 'It is no longer on the cluster.',
 };
 
 /** Why a point cannot start a machine, in words for the owner; null when it can. */

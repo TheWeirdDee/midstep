@@ -46,6 +46,7 @@ const REASONS: Record<string, string> = {
   expired: 'removed, retention ended',
   barrier_not_confirmed: 'removed, the runner had moved on',
   made_room: 'removed to make room',
+  vanished: 'no longer on the cluster',
   point_cap: 'no room for a point',
   capture_deadline: 'the capture took too long',
   mode_disabled: 'capture is off',

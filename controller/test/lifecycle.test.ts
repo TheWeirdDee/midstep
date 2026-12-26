@@ -110,6 +110,25 @@ describe('capture modes', () => {
     expect(h.steps().map((s) => s.state)).toEqual(['passed', 'failed']);
   });
 
+  test('a point that somebody removed from the cluster is not offered any more', async () => {
+    h = await Harness.start();
+    const { job, failed } = await h.failedJob();
+    const [, pre, failure] = h.points();
+    await h.port.remove('point', pre!.provider_id!, AbortSignal.timeout(5000));
+    h.clock.advance(120_000);
+    await h.rounds();
+    expect(h.points().slice(1)).toMatchObject([
+      { state: 'deleted', reason: 'vanished' },
+      { id: failure!.id, state: 'ready' },
+    ]);
+    const refused = await h.write('POST', `/api/jobs/${job.id}/steps/${failed.id}/replays`, { count: 1 });
+    expect([refused.statusCode, refused.json()]).toMatchObject([
+      409,
+      { error: { code: 'point_evicted', message: 'It is no longer on the cluster.' } },
+    ]);
+    expect(h.runtime.ledger.livePoints()).toBe(1);
+  });
+
   test('full history keeps every point of a failed job until it expires', async () => {
     h = await Harness.start();
     await h.failedJob({ captureMode: 'full-history', retentionHours: 2 });

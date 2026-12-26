@@ -9,7 +9,7 @@ export interface PolicyPoint extends Pick<PointRow, 'id' | 'role' | 'state' | 'b
 }
 
 export type EvictionReason =
-  'rolled_forward' | 'job_did_not_fail' | 'step_did_not_fail' | 'expired' | 'barrier_not_confirmed' | 'made_room';
+  'rolled_forward' | 'job_did_not_fail' | 'step_did_not_fail' | 'expired' | 'barrier_not_confirmed' | 'made_room' | 'vanished';
 
 const FINISHED_WITHOUT_FAILURE: readonly JobState[] = ['passed', 'canceled', 'expired', 'infra_error'];
 const KEPT: readonly StepState[] = ['blocked', 'running', 'failed'];
