@@ -54,6 +54,23 @@ sequenceDiagram
 
 The hard part is the last line. A capture holds a runner in the middle of its job, so a copy wakes up believing that it is that runner. If it went on, the step would run twice and GitHub would hear from two machines. [How it works](docs/mechanism.md) explains what stops it, and [a test](fixtures/negative) tries to get past that.
 
+## What is new
+
+Everything in this repository was written during the hackathon, from 25 December 2026 on.
+
+The new part is the pause around a step. It makes it safe to capture a CI runner in the middle of its job: the original goes on exactly once, and a copy never does. Around it are the runner machines that GitHub's jobs run in, copies to look into, replays, limits, clean-up after a crash, and two programs that check all of this on a real cluster.
+
+## How it uses virtax
+
+| Part of virtax                                            | What Midstep does with it                                                                                                                                    |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Points of a running machine                               | Takes one before each step and one after a failure, memory included, and lets the step go on only when the point is ready                                    |
+| Machines from a point                                     | Starts each copy with disks and a network of its own, and denies egress in the same request, so that no instruction runs with a way out                      |
+| Host services                                             | Runs the broker next to the machines. It asks the worker which machine is calling, so a copy cannot pass for the original                                    |
+| Machines from OCI images                                  | Boots GitHub's runner, one new machine for each job, from a copy of the imported image                                                                       |
+| Commands, files and terminals over the management channel | Looks into copies that have no network                                                                                                                       |
+| Labels                                                    | Marks each thing with the request that made it. If an answer is lost or the controller dies, the thing is found by its label, and nothing foreign is deleted |
+
 ## Look at it without a cluster
 
 You need Node.js 24.
@@ -66,7 +83,7 @@ npm run build
 npm start          # http://127.0.0.1:8787
 ```
 
-This contacts nothing outside your computer. `npm run check` runs every check that needs no cluster.
+This contacts nothing outside your computer. `npm run check` runs every check that needs no cluster. The CI of this repository runs the same ones. It has no access to a cluster, so the live runs were started by hand.
 
 ## Run it on a cluster
 
