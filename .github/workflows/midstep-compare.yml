@@ -1,0 +1,57 @@
+# What do the points cost? The same work, many times, on the same kind of machine: once with Midstep's step shell and once
+# with GitHub's plain bash. Nothing else differs. Who goes first changes from round to round, and one job runs at a time.
+# `npm run compare -- report` reads the logs of a finished run and writes results/workflow (docs/benchmarks.md).
+#
+# Only by hand, and only for a controller that this file is enrolled with. It uses no secret.
+name: Midstep comparison
+on:
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: How many jobs of each kind
+        type: number
+        default: 20
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+    steps:
+      - id: plan
+        env:
+          ROUNDS: ${{ inputs.rounds }}
+        run: |
+          jobs=$(jq -cn --argjson rounds "$ROUNDS" '[range(1; $rounds + 1) as $round
+            | (if $round % 2 == 1 then ["on", "off"] else ["off", "on"] end)[] | {round: $round, capture: .}]')
+          echo "jobs=$jobs" >>"$GITHUB_OUTPUT"
+
+  compare:
+    needs: plan
+    name: round ${{ matrix.round }}, capture ${{ matrix.capture }}
+    runs-on: [self-hosted, midstep]
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    defaults:
+      run:
+        shell: ${{ matrix.capture == 'on' && '/opt/midstep/bin/midstep-shell {0}' || 'bash' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start Postgres and the keeper
+        run: ./fixtures/demo/setup.sh
+      - name: Short work
+        run: ./fixtures/bench/work.sh 1
+      - name: Medium work
+        run: ./fixtures/bench/work.sh 8
+      - name: Long work
+        run: ./fixtures/bench/work.sh 30

@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -15,7 +14,7 @@ import { GitHubClient } from '../../controller/src/github/client.ts';
 import { Runtime, type Log } from '../../controller/src/runtime.ts';
 import type { OwnedThing, VirtaxPort } from '../../controller/src/virtax/port.ts';
 import { connectSdk } from '../../controller/src/virtax/sdk.ts';
-import { program } from '../../scripts/program.ts';
+import { commitHere } from './commit.ts';
 import { drive } from './driver.ts';
 import { examine } from './github.ts';
 import { DRIVER_IMAGE } from './guest.ts';
@@ -137,20 +136,6 @@ async function cluster(config: Config): Promise<VirtaxPort> {
 function database(path: string): Db {
   mkdirSync(dirname(path), { recursive: true });
   return openDatabase(path);
-}
-
-const git = (...args: string[]): string | null => {
-  try {
-    return execFileSync(program('git'), args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-  } catch {
-    return null;
-  }
-};
-
-/** Which code this is, marked if it was changed since. The results are not code, and a run before this one wrote them. */
-function commitHere(): string | null {
-  const commit = git('rev-parse', 'HEAD');
-  return commit === null || (git('status', '--porcelain', '--', '.', ':!results') ?? '') === '' ? commit : `${commit}-dirty`;
 }
 
 async function host(port: VirtaxPort): Promise<Recorded['host']> {

@@ -34,6 +34,7 @@
     "judge": "node --env-file-if-exists=.env bench/src/cli.ts judge",
     "demo": "node --env-file-if-exists=.env bench/src/cli.ts judge --open",
     "judge-full": "node --env-file-if-exists=.env bench/src/cli.ts judge-full",
+    "compare": "node --env-file-if-exists=.env bench/src/compare-cli.ts",
     "results": "node --env-file-if-exists=.env bench/src/cli.ts results",
     "cleanup-plan": "node --env-file-if-exists=.env bench/src/cli.ts cleanup-plan",
     "cleanup-owned": "node --env-file-if-exists=.env bench/src/cli.ts cleanup-owned",

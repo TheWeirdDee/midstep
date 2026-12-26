@@ -134,6 +134,14 @@ export class GitHubClient implements GitHubApi {
     return { status: z.object({ status: z.string() }).parse(body).status, job: workflowJob.parse(body) };
   }
 
+  /** The jobs of a run, up to the hundred that one page holds. */
+  async runJobs(repo: RepoRef, runId: number): Promise<{ status: string; job: WorkflowJob }[]> {
+    const body = z
+      .object({ total_count: z.number().max(100), jobs: z.array(z.unknown()) })
+      .parse(await this.#json(repo, { actions: 'read' }, 'GET', `actions/runs/${runId}/jobs?per_page=100`));
+    return body.jobs.map((job) => ({ status: z.object({ status: z.string() }).parse(job).status, job: workflowJob.parse(job) }));
+  }
+
   /** What a finished job printed. GitHub answers with an address that is good for a short time and is asked without a token. */
   async jobLog(repo: RepoRef, jobId: number): Promise<string> {
     const token = await this.#token(repo, { actions: 'read' });
