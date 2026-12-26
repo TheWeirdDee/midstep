@@ -14,7 +14,7 @@ Built for the Virtax Holiday Hackathon, December 2026.
 
 | Part                                        | State                                                                                                                                                                                |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A real GitHub Actions job from start to end | **Shown** on 26 December 2026 with [this job](https://github.com/TheWeirdDee/midstep/actions/runs/51935168403/job/160572948287): 16 of 16 checks. [Report](results/github/README.md) |
+| A real GitHub Actions job from start to end | **Shown** on 26 December 2026 with [this job](https://github.com/TheWeirdDee/midstep/actions/runs/51941316669/job/160592335554): 16 of 16 checks. [Report](results/github/README.md) |
 | The mechanism on a real virtax cluster      | **Shown** on the same day: 29 of 29 checks, with a stock Postgres image and again with our runner image and host broker                                                              |
 | Timings                                     | **Measured** on the same server. See [Results](#results)                                                                                                                             |
 | Web app on that cluster                     | Tried by hand: open a failed run, look at its processes, use the terminal, replay the step                                                                                           |
@@ -24,7 +24,7 @@ The real job is the [demo workflow](.github/workflows/midstep-demo.yml), which f
 
 - a copy still had the same process with the same value in its memory, and the same Postgres server with the bad row in it;
 - 20 of 20 replays of the failed step ended with exit code 1, as on GitHub, and with the source fix applied the replay passed;
-- of 73 packets that copies sent, none left the server;
+- of 68 packets that copies sent, none left the server;
 - GitHub's record of the job was the same as before.
 
 [Evidence](docs/capabilities.md) lists each part and how we know that it works. The controller uses the same list: inspection and replay stay off until they have been shown on the cluster it is connected to.
@@ -116,14 +116,14 @@ One nested virtax server (a virtual machine with 8 CPUs), with the controller on
 
 | Timing                   | [Stock Postgres image](results/README.md) | [Runner image and host broker](results/broker/README.md) | [Real GitHub job](results/github/README.md) |
 | ------------------------ | ----------------------------------------- | -------------------------------------------------------- | ------------------------------------------- |
-| Capture ready            | 55                                        | 56                                                       | 190                                         |
-| Empty step, captured     | 930                                       | 500                                                      | –                                           |
-| Empty step, not captured | 310                                       | 170                                                      | –                                           |
-| Inspection fork ready    | 361                                       | 337                                                      | 452                                         |
-| Replay fork ready        | 411                                       | 409                                                      | 988                                         |
-| Replayed step            | 260                                       | 250                                                      | 330                                         |
+| Capture ready            | 59                                        | 56                                                       | 121                                         |
+| Empty step, captured     | 910                                       | 510                                                      | –                                           |
+| Empty step, not captured | 380                                       | 180                                                      | –                                           |
+| Inspection fork ready    | 400                                       | 421                                                      | 429                                         |
+| Replay fork ready        | 411                                       | 457                                                      | 790                                         |
+| Replayed step            | 220                                       | 240                                                      | 260                                         |
 
-A capture is slower now and then: the p95 of 43 was 520 ms and 354 ms. None failed. The real job has only 3 captures, and its copies take longer to be ready. The linked reports have every sample count, and [How results are measured](docs/benchmarks.md) says what each timing means.
+A capture is slower now and then: the p95 of 43 was 495 ms and 389 ms. None failed. The real job has only 3 captures, and its copies take longer to be ready. The linked reports have every sample count, and [How results are measured](docs/benchmarks.md) says what each timing means.
 
 `make test-live` takes them again on your own cluster.
 

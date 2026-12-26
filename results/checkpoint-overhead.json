@@ -1,7 +1,7 @@
 {
   "schema": "midstep.evidence.v1",
-  "generatedAt": "2026-12-26T09:57:20.886Z",
-  "gitSha": "6ee66cb3b670537cea6fed70c51646138945aa09",
+  "generatedAt": "2026-12-26T11:38:34.667Z",
+  "gitSha": "4b5450032370a8ca78ee99f080c5513d6e4f03f6",
   "mode": "driver",
   "channel": "management",
   "host": {
@@ -10,7 +10,7 @@
     "architecture": "x86-64",
     "workers": 1,
     "virtualization": "nested",
-    "apiMs": 1.5
+    "apiMs": 1.2
   },
   "job": null,
   "notMeasured": null,
@@ -21,8 +21,8 @@
       "unit": "ms",
       "n": 43,
       "failures": 0,
-      "median": 7,
-      "p95": 11,
+      "median": 8,
+      "p95": 10,
       "min": 5,
       "max": 11,
       "method": "From the capture request to its acceptance, on the controller’s monotonic clock.",
@@ -34,10 +34,10 @@
       "unit": "ms",
       "n": 43,
       "failures": 0,
-      "median": 55,
-      "p95": 520,
-      "min": 47,
-      "max": 586,
+      "median": 59,
+      "p95": 495,
+      "min": 39,
+      "max": 687,
       "method": "From the capture request until the point was ready, on the controller’s monotonic clock. The step waits for this.",
       "notMeasured": null
     },
@@ -47,10 +47,10 @@
       "unit": "ms",
       "n": 10,
       "failures": 0,
-      "median": 930,
+      "median": 910,
       "p95": null,
-      "min": 710,
-      "max": 1390,
+      "min": 750,
+      "max": 1300,
       "method": "A step that only prints a line, from before its shell starts until it has ended, on the guest’s uptime. Paired with the next row on one machine.",
       "notMeasured": null
     },
@@ -60,10 +60,10 @@
       "unit": "ms",
       "n": 10,
       "failures": 0,
-      "median": 310,
+      "median": 380,
       "p95": null,
-      "min": 290,
-      "max": 420,
+      "min": 280,
+      "max": 500,
       "method": "The same step on the same machine with capture off.",
       "notMeasured": null
     }
@@ -73,7 +73,7 @@
       "id": "capture.points",
       "title": "The failed step has a ready point from before it and one from after it",
       "result": "pass",
-      "detail": "ready after 55 ms and 61 ms"
+      "detail": "ready after 490 ms and 75 ms"
     },
     {
       "id": "capture.once",

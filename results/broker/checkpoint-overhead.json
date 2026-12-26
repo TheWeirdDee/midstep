@@ -1,7 +1,7 @@
 {
   "schema": "midstep.evidence.v1",
-  "generatedAt": "2026-12-26T09:54:05.933Z",
-  "gitSha": "6ee66cb3b670537cea6fed70c51646138945aa09",
+  "generatedAt": "2026-12-26T11:35:27.703Z",
+  "gitSha": "4b5450032370a8ca78ee99f080c5513d6e4f03f6",
   "mode": "driver",
   "channel": "broker",
   "host": {
@@ -10,7 +10,7 @@
     "architecture": "x86-64",
     "workers": 1,
     "virtualization": "nested",
-    "apiMs": 1.2
+    "apiMs": 1.1
   },
   "job": null,
   "notMeasured": null,
@@ -21,8 +21,8 @@
       "unit": "ms",
       "n": 43,
       "failures": 0,
-      "median": 8,
-      "p95": 11,
+      "median": 7,
+      "p95": 13,
       "min": 5,
       "max": 16,
       "method": "From the capture request to its acceptance, on the controller’s monotonic clock.",
@@ -35,9 +35,9 @@
       "n": 43,
       "failures": 0,
       "median": 56,
-      "p95": 354,
-      "min": 43,
-      "max": 491,
+      "p95": 389,
+      "min": 44,
+      "max": 462,
       "method": "From the capture request until the point was ready, on the controller’s monotonic clock. The step waits for this.",
       "notMeasured": null
     },
@@ -47,10 +47,10 @@
       "unit": "ms",
       "n": 10,
       "failures": 0,
-      "median": 500,
+      "median": 510,
       "p95": null,
-      "min": 410,
-      "max": 990,
+      "min": 350,
+      "max": 620,
       "method": "A step that only prints a line, from before its shell starts until it has ended, on the guest’s uptime. Paired with the next row on one machine.",
       "notMeasured": null
     },
@@ -60,10 +60,10 @@
       "unit": "ms",
       "n": 10,
       "failures": 0,
-      "median": 170,
+      "median": 180,
       "p95": null,
-      "min": 140,
-      "max": 230,
+      "min": 150,
+      "max": 270,
       "method": "The same step on the same machine with capture off.",
       "notMeasured": null
     }
@@ -73,7 +73,7 @@
       "id": "capture.points",
       "title": "The failed step has a ready point from before it and one from after it",
       "result": "pass",
-      "detail": "asked for through the host broker, ready after 63 ms and 43 ms"
+      "detail": "asked for through the host broker, ready after 75 ms and 59 ms"
     },
     {
       "id": "capture.once",

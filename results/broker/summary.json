@@ -1,7 +1,7 @@
 {
   "schema": "midstep.evidence.v1",
-  "generatedAt": "2026-12-26T09:54:05.933Z",
-  "gitSha": "6ee66cb3b670537cea6fed70c51646138945aa09",
+  "generatedAt": "2026-12-26T11:35:27.703Z",
+  "gitSha": "4b5450032370a8ca78ee99f080c5513d6e4f03f6",
   "mode": "driver",
   "channel": "broker",
   "host": {
@@ -10,7 +10,7 @@
     "architecture": "x86-64",
     "workers": 1,
     "virtualization": "nested",
-    "apiMs": 1.2
+    "apiMs": 1.1
   },
   "job": null,
   "notMeasured": null,
@@ -21,8 +21,8 @@
       "unit": "ms",
       "n": 43,
       "failures": 0,
-      "median": 8,
-      "p95": 11,
+      "median": 7,
+      "p95": 13,
       "min": 5,
       "max": 16,
       "method": "From the capture request to its acceptance, on the controller’s monotonic clock.",
@@ -35,9 +35,9 @@
       "n": 43,
       "failures": 0,
       "median": 56,
-      "p95": 354,
-      "min": 43,
-      "max": 491,
+      "p95": 389,
+      "min": 44,
+      "max": 462,
       "method": "From the capture request until the point was ready, on the controller’s monotonic clock. The step waits for this.",
       "notMeasured": null
     },
@@ -47,10 +47,10 @@
       "unit": "ms",
       "n": 10,
       "failures": 0,
-      "median": 500,
+      "median": 510,
       "p95": null,
-      "min": 410,
-      "max": 990,
+      "min": 350,
+      "max": 620,
       "method": "A step that only prints a line, from before its shell starts until it has ended, on the guest’s uptime. Paired with the next row on one machine.",
       "notMeasured": null
     },
@@ -60,10 +60,10 @@
       "unit": "ms",
       "n": 10,
       "failures": 0,
-      "median": 170,
+      "median": 180,
       "p95": null,
-      "min": 140,
-      "max": 230,
+      "min": 150,
+      "max": 270,
       "method": "The same step on the same machine with capture off.",
       "notMeasured": null
     },
@@ -73,10 +73,10 @@
       "unit": "ms",
       "n": 1,
       "failures": 0,
-      "median": 26381,
+      "median": 26316,
       "p95": null,
-      "min": 26381,
-      "max": 26381,
+      "min": 26316,
+      "max": 26316,
       "method": "From the request until the machine runs, including the image import if it was not there.",
       "notMeasured": null
     },
@@ -86,10 +86,10 @@
       "unit": "ms",
       "n": 1,
       "failures": 0,
-      "median": 337,
+      "median": 421,
       "p95": null,
-      "min": 337,
-      "max": 337,
+      "min": 421,
+      "max": 421,
       "method": "Network, disk copies, start and quarantine of the fork.",
       "notMeasured": null
     },
@@ -99,10 +99,10 @@
       "unit": "ms",
       "n": 21,
       "failures": 0,
-      "median": 409,
-      "p95": 468,
-      "min": 310,
-      "max": 477,
+      "median": 457,
+      "p95": 531,
+      "min": 319,
+      "max": 542,
       "method": "Network, disk copies, start and quarantine of the fork, without the time in the queue.",
       "notMeasured": null
     },
@@ -112,10 +112,10 @@
       "unit": "ms",
       "n": 21,
       "failures": 0,
-      "median": 250,
-      "p95": 320,
-      "min": 180,
-      "max": 330,
+      "median": 240,
+      "p95": 280,
+      "min": 140,
+      "max": 310,
       "method": "The step itself, on the fork’s own uptime.",
       "notMeasured": null
     },
@@ -125,10 +125,10 @@
       "unit": "ms",
       "n": 1,
       "failures": 0,
-      "median": 206,
+      "median": 209,
       "p95": null,
-      "min": 206,
-      "max": 206,
+      "min": 209,
+      "max": 209,
       "method": "From the end of the run until the cluster listed nothing of ours.",
       "notMeasured": null
     }
@@ -150,7 +150,7 @@
       "id": "capture.points",
       "title": "The failed step has a ready point from before it and one from after it",
       "result": "pass",
-      "detail": "asked for through the host broker, ready after 63 ms and 43 ms"
+      "detail": "asked for through the host broker, ready after 75 ms and 59 ms"
     },
     {
       "id": "capture.once",
@@ -162,7 +162,7 @@
       "id": "survival.memory",
       "title": "A fork has the same process, with the same value in memory, still counting",
       "result": "pass",
-      "detail": "two forks: same value, same process, still counting (289 then 293)"
+      "detail": "two forks: same value, same process, still counting (292 then 296)"
     },
     {
       "id": "survival.postgres",
@@ -222,7 +222,7 @@
       "id": "replay.original_gone",
       "title": "After the original is gone, its failure point still opens for inspection",
       "result": "pass",
-      "detail": "point captured in 43 ms, opened with the same value in memory"
+      "detail": "point captured in 59 ms, opened with the same value in memory"
     },
     {
       "id": "replay.same",
@@ -252,13 +252,13 @@
       "id": "retention.full",
       "title": "In full-history mode points are kept, but never more than the limit",
       "result": "pass",
-      "detail": "3 of 6 steps kept their point, never more than 7 at once with a limit of 8; when it was full, a step ran without one and the oldest gave way"
+      "detail": "5 steps, each with its point, and never more than 7 points at once with a limit of 8; when it was full the 2 oldest gave way, and a step waited at most 260 ms for the place"
     },
     {
       "id": "limits.timeout",
       "title": "A replay that does not end is stopped at the time limit",
       "result": "pass",
-      "detail": "stopped after 22.0 s with a limit of 20 s, reported as out of time and not as failed"
+      "detail": "stopped after 20.0 s with a limit of 20 s, reported as out of time and not as failed"
     },
     {
       "id": "limits.machines",
@@ -270,7 +270,7 @@
       "id": "limits.cancel",
       "title": "Canceling ends the running copies and gives their room back",
       "result": "pass",
-      "detail": "5 of 5 canceled; the copies were gone and their room free after 0.9 s"
+      "detail": "5 of 5 canceled; the copies were gone and their room free after 0.8 s"
     },
     {
       "id": "limits.session",

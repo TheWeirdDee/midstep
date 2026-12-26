@@ -1,12 +1,12 @@
 {
-  "id": "job_9e73d52c230f9cf90a0332a5",
+  "id": "job_68a645c86644b696117b1a2e",
   "mode": "github",
-  "publishedAt": "2026-12-26T10:46:13.910Z",
-  "startedAt": "2026-12-26T10:32:41.019Z",
+  "publishedAt": "2026-12-26T11:32:23.385Z",
+  "startedAt": "2026-12-26T11:29:59.714Z",
   "outcome": "failed",
   "captureMode": "full-history",
-  "runUrl": "https://github.com/TheWeirdDee/midstep/actions/runs/51935168403/job/160572948287",
-  "headSha": "ac9fa86756671155b3ff69483626627b87d4fab3",
+  "runUrl": "https://github.com/TheWeirdDee/midstep/actions/runs/51941316669/job/160592335554",
+  "headSha": "4b5450032370a8ca78ee99f080c5513d6e4f03f6",
   "steps": [
     {
       "ordinal": 1,
@@ -37,13 +37,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 2610,
+      "durationMs": 2490,
       "points": [
         {
           "role": "pre",
           "state": "ready",
-          "acceptMs": 12,
-          "readyMs": 595
+          "acceptMs": 10,
+          "readyMs": 450
         }
       ]
     },
@@ -52,19 +52,19 @@
       "coverage": "observed",
       "state": "failed",
       "exitCode": 1,
-      "durationMs": 150,
+      "durationMs": 180,
       "points": [
         {
           "role": "pre",
           "state": "ready",
-          "acceptMs": 9,
-          "readyMs": 190
+          "acceptMs": 7,
+          "readyMs": 121
         },
         {
           "role": "failure",
           "state": "ready",
-          "acceptMs": 7,
-          "readyMs": 69
+          "acceptMs": 10,
+          "readyMs": 66
         }
       ]
     },
@@ -94,6 +94,38 @@
     }
   ],
   "replays": [
+    {
+      "stepOrdinal": 2,
+      "patched": false,
+      "counts": {
+        "requested": 5,
+        "launched": 5,
+        "completed": 5,
+        "passed": 0,
+        "commandFailed": 5,
+        "timedOut": 0,
+        "infraFailed": 0,
+        "canceled": 0,
+        "pending": 0
+      },
+      "summary": "The failure was reproduced in all 5 completed replays."
+    },
+    {
+      "stepOrdinal": 2,
+      "patched": true,
+      "counts": {
+        "requested": 1,
+        "launched": 1,
+        "completed": 1,
+        "passed": 1,
+        "commandFailed": 0,
+        "timedOut": 0,
+        "infraFailed": 0,
+        "canceled": 0,
+        "pending": 0
+      },
+      "summary": "The step passed in the only completed replay."
+    },
     {
       "stepOrdinal": 2,
       "patched": false,
