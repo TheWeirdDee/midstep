@@ -197,6 +197,11 @@ if ((await ok(['image', 'inspect', '--format', '{{json .Config.Entrypoint}}', im
     assert.ok(left.includes('midstep-entrypo'), 'the machine’s first program is gone');
     step('the machine stays when its runner is ended, and nothing of the runner is left in the list');
 
+    // As after a restart of the server: the same disk, and the first program once more.
+    const again = await run('timeout 5 /opt/midstep/bin/midstep-entrypoint 2>&1; echo "ended with $?"');
+    assert.match(again, /had its job before[\s\S]*ended with 1\n$/);
+    step('a machine that is started again does not wait for a second job');
+
     // A point is taken while the step shell asks a question. Here nobody answers it, so it is still waiting.
     const asking = await run(`set -e
       cp /bin/sleep /tmp/waiting

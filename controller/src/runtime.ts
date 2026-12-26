@@ -96,6 +96,7 @@ export class Runtime {
         await this.#part('operations', () => this.ops.recover());
         await this.#part('inventory', () => this.resources.reconcile());
         await this.#part('github', () => this.jobs.reconcile());
+        await this.#part('lost', () => this.jobs.endLost());
       }
       if (this.#nudged) {
         this.#nudged = false;

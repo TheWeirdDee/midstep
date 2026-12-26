@@ -57,6 +57,7 @@ const REASONS: Record<string, string> = {
   controller_restarted: 'The controller restarted and does not know how this ended.',
   queue_timeout: 'It waited too long for room.',
   job_ttl: 'The job ran past the time limit and was ended.',
+  machine_lost: 'The machine of the job stopped before the job had ended, as when the server restarts.',
   repo_not_eligible: 'The repository is not set up for Midstep.',
   ran_elsewhere: 'Another runner took this job.',
   github_error: 'GitHub refused the runner registration.',

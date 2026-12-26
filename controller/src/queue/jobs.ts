@@ -16,6 +16,8 @@ import type { Ledger } from './ledger.ts';
 export const RUNNER_LABEL = 'midstep';
 export const JIT_PATH = '/run/midstep/jit.b64';
 const BOOT_MS = 180_000;
+/** A machine also stops when its job has ended, a moment before GitHub says so. */
+const LOST_MS = 45_000;
 const TERMINAL: readonly JobState[] = ['passed', 'failed', 'canceled', 'expired', 'infra_error'];
 
 /** We stopped trying, but the job never started. At GitHub it still waits, and takes the next runner that fits. */
@@ -38,6 +40,8 @@ interface Deps {
 export class Jobs {
   readonly #d: Deps;
   readonly #running = new Map<string, Promise<void>>();
+  /** When a running job's machine was first seen not to run. */
+  readonly #stopped = new Map<string, number>();
 
   constructor(deps: Deps) {
     this.#d = deps;
@@ -293,6 +297,36 @@ export class Jobs {
     for (const job of db.prepare(`SELECT * FROM jobs WHERE state IN ('provisioning', 'running', 'finishing')`).all() as JobRow[]) {
       if (now - (job.started_at ?? job.queued_at) > config.limits.jobTtlMs + (job.started_at === null ? config.limits.queueTtlMs : 0)) {
         this.finish(job.id, 'infra_error', 'job_ttl', now);
+      }
+    }
+  }
+
+  /**
+   * Ends the jobs whose machine has stopped, as after a restart of the server. Nothing more will be heard from them, and
+   * GitHub takes many minutes to notice. Until then they would keep the place of a job that could run.
+   */
+  async endLost(): Promise<void> {
+    const { db, port, clock } = this.#d;
+    const running = db
+      .prepare(`SELECT * FROM jobs WHERE state = 'running' AND source = 'github' AND machine_id IS NOT NULL`)
+      .all() as JobRow[];
+    for (const id of this.#stopped.keys()) if (!running.some((job) => job.id === id)) this.#stopped.delete(id);
+    for (const job of running) {
+      const alive = await port.machine(job.machine_id!).then(
+        ({ phase }) => phase !== 'stopped',
+        (error: unknown) => {
+          if (error instanceof ProviderError && error.kind === 'missing') return false;
+          throw error;
+        },
+      );
+      if (alive) {
+        this.#stopped.delete(job.id);
+        continue;
+      }
+      const since = this.#stopped.get(job.id) ?? clock.now();
+      this.#stopped.set(job.id, since);
+      if (clock.now() - since >= LOST_MS && this.get(job.id).state === 'running') {
+        this.finish(job.id, 'infra_error', 'machine_lost', clock.now());
       }
     }
   }

@@ -754,6 +754,33 @@ describe('when things go wrong', () => {
     expect(h.job().state).toBe('passed');
   });
 
+  test('a job whose machine stopped is ended, and the next one gets the place', async () => {
+    h = await Harness.start();
+    const { machine } = await h.running();
+    await h.step(machine, 1, 0);
+    await h.webhook('workflow_job', { action: 'queued', workflow_job: h.workflowJob({ id: 9002 }) });
+    const states = () =>
+      (
+        h.db.prepare('SELECT state, error_code FROM jobs ORDER BY github_job_id').all() as { state: string; error_code: string | null }[]
+      ).map((j) => `${j.state} ${j.error_code}`);
+    // The server was restarted: the machine is there, and stopped. GitHub still says that the job is running.
+    h.github.jobs.set(9001, { status: 'in_progress', job: h.workflowJob({ runner_name: h.job().runner_name }) });
+    h.github.jobs.set(9002, { status: 'queued', job: h.workflowJob({ id: 9002 }) });
+    await h.client.machine.stop(machine as never, { force: true, wait: true });
+    h.clock.advance(60_000);
+    await h.rounds(1);
+    // It can also have stopped because the job has just ended.
+    expect(states()).toEqual(['running null', 'queued null']);
+    h.clock.advance(60_000);
+    await h.rounds(4);
+    expect(states()).toEqual(['infra_error machine_lost', 'provisioning null']);
+    expect((await machines()).map((m) => m.id)).not.toContain(machine);
+    // GitHub notices later. That changes nothing.
+    await h.webhook('workflow_job', { action: 'completed', workflow_job: h.workflowJob({ conclusion: 'failure' }) });
+    await h.rounds(1);
+    expect(states()[0]).toBe('infra_error machine_lost');
+  });
+
   test('a job that runs for ever is ended here', async () => {
     h = await Harness.start();
     await h.running();
