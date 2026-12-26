@@ -18,6 +18,7 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "start": "node --env-file-if-exists=.env controller/src/main.ts",
+    "github-app": "node --env-file-if-exists=.env controller/src/github/make-app.ts",
     "owner-link": "node --env-file-if-exists=.env controller/src/auth/owner-link.ts",
     "build": "npm run build -w web",
     "typecheck": "tsc -p tsconfig.json && tsc -p web/tsconfig.json && tsc -p e2e/tsconfig.json",
@@ -30,6 +31,7 @@
     "capabilities": "node --env-file-if-exists=.env bench/src/cli.ts capabilities",
     "test-live": "node --env-file-if-exists=.env bench/src/cli.ts test-live",
     "judge": "node --env-file-if-exists=.env bench/src/cli.ts judge",
+    "demo": "node --env-file-if-exists=.env bench/src/cli.ts judge --open",
     "judge-full": "node --env-file-if-exists=.env bench/src/cli.ts judge-full",
     "results": "node --env-file-if-exists=.env bench/src/cli.ts results",
     "cleanup-plan": "node --env-file-if-exists=.env bench/src/cli.ts cleanup-plan",

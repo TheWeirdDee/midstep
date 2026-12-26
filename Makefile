@@ -1,6 +1,6 @@
 # Each target is an npm script under a shorter name. On a computer without make, use `npm run NAME`.
 # Nothing here buys, rents or sets up a server. Targets marked (live) use a cluster that you approved in .env.
-.PHONY: help check capabilities test-live judge judge-full results cleanup-plan cleanup-owned
+.PHONY: help check capabilities test-live judge demo judge-full results cleanup-plan cleanup-owned
 .DEFAULT_GOAL := help
 
 help: ## Shows this list
@@ -17,6 +17,9 @@ judge: node_modules ## (live) The whole mechanism without GitHub, then clean-up.
 
 test-live: node_modules ## (live) The same, with 30 captures and 5 pairs for the timings
 	@npm run --silent test-live
+
+demo: node_modules ## (live) The same, then the failed run stays open in the web app on this computer until Ctrl+C
+	@npm run --silent build && npm run --silent demo
 
 judge-full: node_modules ## (live) Checks and replays the newest failed GitHub job. REPLAYS=1
 	@npm run --silent judge-full -- --replays $(or $(REPLAYS),1)

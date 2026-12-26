@@ -1,8 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 import { buildServer } from '../../controller/src/api/server.ts';
+import { makeLocalLink } from '../../controller/src/auth/auth.ts';
 import { loadConfig, ConfigError, type Config } from '../../controller/src/config.ts';
 import { openDatabase, type Db } from '../../controller/src/db/open.ts';
 import { adoptEvidence } from '../../controller/src/domain/capabilities.ts';
@@ -28,6 +30,7 @@ const USAGE = `usage: node bench/src/cli.ts COMMAND [options]
   judge           driver mode: the whole mechanism on an approved cluster, without GitHub, then clean up
                     --replays N (3)   --image REF   --captures N   --pairs N
                     --broker: with the runner image and the host broker, in the place of the controller
+                    --open: then keeps the failed run open in the web app on this computer, until Ctrl+C
   test-live       the same with 30 captures and 5 pairs for the timings
                     --captures N   --pairs N   --replays N   --image REF
   judge-full      GitHub mode: checks and replays the newest failed GitHub job of the controller running here
@@ -51,6 +54,7 @@ const { positionals, values } = parseArgs({
     image: { type: 'string' },
     job: { type: 'string' },
     broker: { type: 'boolean', default: false },
+    open: { type: 'boolean', default: false },
     yes: { type: 'boolean', default: false },
     help: { type: 'boolean', short: 'h', default: false },
   },
@@ -67,6 +71,38 @@ const forDriver = (config: Config): Config => ({
   database: DRIVER_DB,
   infra: { ...config.infra, namespace: `${config.infra.namespace.slice(0, 24)}-driver` },
 });
+
+/** Served to this computer and nobody else, whatever the settings say about a controller here. */
+const onlyHere = (config: Config): Config => ({
+  ...config,
+  host: '127.0.0.1',
+  publicOrigin: `http://127.0.0.1:${config.port}`,
+  trustProxy: false,
+  localLogin: true,
+});
+
+/** A point of the driver's lives for an hour, so the run is not kept open longer than that. */
+const OPEN_MINUTES = 50;
+async function keepOpen(db: Db, config: Config): Promise<void> {
+  const link = () => say(`\n  ${makeLocalLink(db, systemClock, config)}\n`);
+  say('\nThe failed run is open in the web app. Only this computer can reach it. This link signs you in, once, within 5 minutes:');
+  link();
+  say(
+    `Press Enter for another link. Type q and Enter, or press Ctrl+C, to remove everything and stop. That also happens after ${OPEN_MINUTES} minutes.`,
+  );
+  const lines = createInterface({ input: process.stdin });
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, OPEN_MINUTES * 60_000);
+    const stop = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    process.once('SIGINT', stop).once('SIGTERM', stop);
+    lines.on('line', (line) => (line.trim() === 'q' ? stop() : link()));
+  });
+  lines.close();
+  say('\nRemoving everything …');
+}
 
 async function cluster(config: Config): Promise<VirtaxPort> {
   const { infra } = config;
@@ -143,10 +179,12 @@ async function capabilities(): Promise<number> {
 }
 
 async function judge(defaults: { captures: number; pairs: number }): Promise<number> {
-  const { broker } = values;
+  const { broker, open } = values;
   const base = loadConfig(process.env);
+  if (open && broker) throw new Missing('--open is for this computer only, and --broker listens on an address. Choose one.');
+  if (open && !existsSync(join(base.webDist, 'index.html'))) throw new Missing('The web app is not built. Run: npm run build');
   // The host service knows one controller and one namespace. With --broker this run takes the place of that controller.
-  const config = broker ? { ...base, database: BROKER_DB } : forDriver(base);
+  const config = broker ? { ...base, database: BROKER_DB } : open ? onlyHere(forDriver(base)) : forDriver(base);
   const runner = base.infra.state === 'approved' ? base.infra.runnerImage : null;
   if (broker && base.infra.state === 'approved') {
     if (base.brokerSecret === null) throw new Missing('--broker needs MIDSTEP_BROKER_SECRET, the value that the host service has.');
@@ -186,9 +224,9 @@ async function judge(defaults: { captures: number; pairs: number }): Promise<num
   const startedAt = new Date().toISOString();
   const commit = git('rev-parse', 'HEAD');
   const dirty = (git('status', '--porcelain') ?? '') !== '';
-  const app = broker ? await buildServer({ runtime, identity: null }) : null;
+  const app = broker || open ? await buildServer({ runtime, identity: null }) : null;
   await app?.listen({ host: config.host, port: config.port });
-  const { checks, jobId } = await drive(runtime, { ...options, commit, log: say });
+  const { checks, jobId } = await drive(runtime, { ...options, commit, log: say, ...(open ? { hold: () => keepOpen(db, config) } : {}) });
   await app?.close();
 
   const out = broker ? 'results/broker' : 'results';

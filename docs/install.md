@@ -59,6 +59,8 @@ make judge              # makes machines, checks everything, and removes them
 
 `make judge` prints its limits before it starts. It ends with an error if any check fails. Its results are written to `results/`, and the controller takes over what was shown about this cluster. Inspection and replay stay off without it.
 
+`make demo` does the same and then keeps the failed run open in the web app on your computer, so that you can try the copy, its terminal and a replay yourself.
+
 Through a tunnel the timings are mostly those of the tunnel. For real ones, run it on the server.
 
 ## 3. Add the host broker
@@ -84,7 +86,7 @@ virtax takes images from a private address only if it has a sign-in saved for th
 
 ## 4. Run the controller
 
-Run it on the server or anywhere that reaches the virtax API. [deploy/midstep.service](../deploy/midstep.service) is an example unit for systemd. Put a proxy with TLS in front of it, set `MIDSTEP_PUBLIC_ORIGIN` to the public address, and set `MIDSTEP_TRUST_PROXY=true`. Do not pass `/internal/` through the proxy.
+Run it on the server or anywhere that reaches the virtax API. [deploy/midstep.service](../deploy/midstep.service) is an example unit for systemd. Put a proxy with TLS in front of it, such as [nginx](../deploy/nginx.example.conf), set `MIDSTEP_PUBLIC_ORIGIN` to the public address, and set `MIDSTEP_TRUST_PROXY=true`. Do not pass `/internal/` through the proxy.
 
 Run one controller for each database. A second one on the same database waits until the first has stopped.
 

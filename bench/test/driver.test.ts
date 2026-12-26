@@ -7,7 +7,7 @@ import { control } from 'virtax/testing';
 import { expect, test } from 'vitest';
 import { answerLine, evidenceReport, readQuestion } from '@midstep/contract';
 import { loadConfig } from '../../controller/src/config.ts';
-import { openDatabase } from '../../controller/src/db/open.ts';
+import { openDatabase, type Db } from '../../controller/src/db/open.ts';
 import { adoptEvidence } from '../../controller/src/domain/capabilities.ts';
 import { systemClock } from '../../controller/src/domain/core.ts';
 import { Runtime } from '../../controller/src/runtime.ts';
@@ -17,7 +17,12 @@ import { build, markdown, write } from '../src/report.ts';
 import { simulateGuests, type Broker, type Faults } from './simulated-guest.ts';
 
 /** The driver against a pretend cluster. What is tested is whether it can tell a good cluster from a bad one. */
-async function attempt(faults: Faults = {}, options: { captures?: number; pairs?: number; broker?: boolean } = {}, brokerRuns = true) {
+async function attempt(
+  faults: Faults = {},
+  options: { captures?: number; pairs?: number; broker?: boolean } = {},
+  brokerRuns = true,
+  hold?: (db: Db, jobId: string) => void,
+) {
   const cluster = await control();
   const client = await connect({ endpoint: 'api.virtax.example', apiKey: 'test-only' });
   const db = openDatabase(':memory:');
@@ -43,6 +48,7 @@ async function attempt(faults: Faults = {}, options: { captures?: number; pairs?
     broker: false,
     commit: null,
     log: () => undefined,
+    ...(hold === undefined ? {} : { hold: async (jobId: string) => hold(db, jobId) }),
     ...options,
   });
   const failed = checks.filter((c) => c.result === 'fail').map((c) => c.id);
@@ -121,6 +127,21 @@ test.each([
   expect(failed).toEqual(expect.arrayContaining(expected));
   for (const feature of off) expect(enabled).not.toContain(feature);
   expect(checks.find((c) => c.id === 'replay.same')!.result).toBe('fail');
+  expect(left).toEqual([]);
+});
+
+test('the failed run can be kept open for the person at this computer, and is removed afterwards', async () => {
+  let seen: unknown;
+  const { checks, left } = await attempt({}, {}, true, (db, jobId) => {
+    seen = db
+      .prepare(
+        `SELECT j.state, u.kind, (SELECT count(*) FROM points p WHERE p.job_id = j.id AND p.state = 'ready') AS points
+         FROM jobs j JOIN repo_members m ON m.repo_id = j.repo_id JOIN users u ON u.id = m.user_id WHERE j.id = ?`,
+      )
+      .all(jobId);
+  });
+  expect(seen).toEqual([{ state: 'failed', kind: 'local-operator', points: 2 }]);
+  expect(checks.filter((c) => c.result !== 'pass')).toEqual([]);
   expect(left).toEqual([]);
 });
 

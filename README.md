@@ -8,13 +8,12 @@ Midstep runs a GitHub Actions job in a [virtax](https://docs.virtax.dev) microVM
 
 Built for the Virtax Holiday Hackathon, December 2026.
 
-| Part                                                 | State                                                                             |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Controller, step shell, host broker, web app, driver | Written, and tested without a cluster                                             |
-| Scripts inside the machine image                     | Run on real Linux in GitHub Actions, in the images they are made for              |
-| The mechanism on a real virtax cluster               | **Not run yet**                                                                   |
-| A real GitHub job from start to end                  | **Not run yet**                                                                   |
-| Timings                                              | **None yet.** [results/](results/README.md) stays empty until a live run fills it |
+| Part                                   | State                                                                                                                 |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| The mechanism on a real virtax cluster | **Shown** on 26 December 2026: 17 of 17 checks, with a stock Postgres image and with our runner image and host broker |
+| Timings                                | **Measured** on the same server. See [Results](#results)                                                              |
+| Web app on that cluster                | Tried by hand: open a failed run, look at its processes, use the terminal, replay the step                            |
+| A real GitHub job from start to end    | **Not run yet.** The code for it is tested against a stand-in for GitHub                                              |
 
 [Evidence](docs/capabilities.md) lists each part and how we know that it works. The controller uses the same list: inspection and replay stay off until they have been shown on the cluster it is connected to.
 
@@ -70,6 +69,8 @@ make judge
 
 It starts Postgres and a process that keeps a random value in memory only, captures the machine before and after a failing step, opens a copy, and checks that the value, the process and the database are the same ones. It then replays the step, tries to reach the network from a copy, and removes everything it made. It prints its limits first and ends with an error if a check fails.
 
+To see it for yourself, run `make demo`. It does the same, and then keeps the failed run open in the web app on your computer. Open the copy, use its terminal and replay the step. Ctrl+C removes everything.
+
 **With GitHub.** This needs a GitHub App of your own, the runner image and the host broker. See [Connect GitHub](docs/github-app.md). Start the [demo workflow](.github/workflows/midstep-demo.yml), wait until it fails, and then:
 
 ```sh
@@ -80,7 +81,19 @@ make judge-full
 
 ## Results
 
-None yet. `make test-live` takes the timings, and [How results are measured](docs/benchmarks.md) says what each one means.
+One nested virtax server (a virtual machine with 8 CPUs), with the controller on the same server. Medians, in milliseconds:
+
+| Timing                   | [Stock Postgres image](results/README.md) | [Runner image and host broker](results/broker/README.md) |
+| ------------------------ | ----------------------------------------- | -------------------------------------------------------- |
+| Capture ready            | 67                                        | 51                                                       |
+| Empty step, captured     | 870                                       | 520                                                      |
+| Empty step, not captured | 360                                       | 170                                                      |
+| Inspection fork ready    | 392                                       | 327                                                      |
+| Replay fork ready        | 376                                       | 334                                                      |
+
+A capture is slower now and then: the p95 of 43 was 557 ms and 414 ms. None failed. The rows about copies come from one to four samples each. The linked reports have every sample count, and [How results are measured](docs/benchmarks.md) says what each timing means.
+
+`make test-live` takes them again on your own cluster.
 
 ## Security
 

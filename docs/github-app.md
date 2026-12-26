@@ -4,6 +4,18 @@ Midstep uses a GitHub App that you create and own. It registers one runner for e
 
 ## Create the App
 
+Decide first at which public address the controller will be. Then run this on a computer with a browser:
+
+```sh
+npm run github-app -- --origin https://YOUR-CONTROLLER
+```
+
+It prints a link to a page on your own computer. From there GitHub shows what the App may do, and makes it when you agree. The settings go into `.env` and the private key into `github-app.pem`, both of which Git ignores. Nothing is printed, and settings that are there already are not replaced. If the controller runs on another computer, copy the six settings and the key there.
+
+What is left to set is `MIDSTEP_RUNNER_IMAGE` and the controller's own address (see [Install](install.md)).
+
+### By hand
+
 On GitHub, open **Settings → Developer settings → GitHub Apps → New GitHub App**.
 
 | Field                     | Value                                          |

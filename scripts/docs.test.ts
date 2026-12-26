@@ -49,6 +49,23 @@ test('the evidence page claims exactly what the code and the recorded runs show'
   for (const { host } of reports) expect(page).toContain(`\`${host?.virtaxBuild}\``);
 });
 
+test('the timings in the README are the recorded ones', () => {
+  const [stock, broker] = ['results/summary.json', 'results/broker/summary.json'].map((path) =>
+    evidenceReport.parse(JSON.parse(read(path))),
+  );
+  const stat = (report: typeof stock, title: string) => report?.stats.find((s) => s.title === title);
+  const page = read('README.md');
+  const rows = [...page.matchAll(/^\| ([^|]+?) +\| (\d+) +\| (\d+) +\|$/gm)];
+  expect(rows.length).toBeGreaterThan(3);
+  for (const [, title = '', a, b] of rows) {
+    expect([title, Number(a), Number(b)]).toEqual([title, stat(stock, title)?.median, stat(broker, title)?.median]);
+  }
+  const [a, b] = [stat(stock, 'Capture ready'), stat(broker, 'Capture ready')];
+  expect([a?.n, a?.failures, b?.failures]).toEqual([b?.n, 0, 0]);
+  expect(page).toContain(`the p95 of ${a?.n} was ${a?.p95} ms and ${b?.p95} ms`);
+  for (const report of [stock, broker]) expect(report?.checks.map((c) => c.result)).toEqual(Array(17).fill('pass'));
+});
+
 test.each(pages)('every link in %s leads somewhere', (page) => {
   const broken: string[] = [];
   for (const [, href = ''] of outsideCode(read(page)).matchAll(/\]\(([^)\s]+)\)/g)) {

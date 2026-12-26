@@ -16,6 +16,8 @@ export interface DriveOptions {
   readonly pairs: number;
   /** The image is a runner's, and its step shell asks through the host broker. A server has to be listening for that. */
   readonly broker: boolean;
+  /** Called after the checks, with everything still there: the failed run, its points, and somebody who may use them. */
+  readonly hold?: (jobId: string) => Promise<void>;
   readonly commit: string | null;
   readonly log: (line: string) => void;
 }
@@ -49,6 +51,10 @@ export async function drive(runtime: Runtime, options: DriveOptions): Promise<Dr
   const driver = new Driver(runtime, options);
   try {
     await driver.run();
+    if (driver.jobId !== null && options.hold !== undefined && driver.checks.passed('replay.same')) {
+      driver.admitOperator();
+      await options.hold(driver.jobId);
+    }
   } finally {
     await driver.cleanUp();
   }
@@ -482,6 +488,11 @@ class Driver {
        VALUES (?, 0, 'midstep/driver', 'none', 'none', 'blocked', 'driver_only', 'rolling', 1, ?, ?) ON CONFLICT (github_repo_id) DO NOTHING`,
     ).run(newId('repo'), now, now);
     return db.prepare('SELECT * FROM repos WHERE github_repo_id = 0').get() as RepoRow;
+  }
+
+  /** Lets the person who signs in on this computer see the driver's run, as the owner of a repository sees theirs. */
+  admitOperator(): void {
+    this.#r.db.prepare('INSERT OR IGNORE INTO repo_members (repo_id, user_id) VALUES (?, ?)').run(this.#repo().id, this.#actor());
   }
 
   #actor(): string {
