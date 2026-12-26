@@ -5,7 +5,17 @@ on:
   push:
     branches: [main]
     paths:
-      [shim/**, fixtures/**, runner-image/**, services/host/**, bench/src/**, contract/**, scripts/program.ts, package-lock.json, .github/workflows/images.yml]
+      [
+        shim/**,
+        fixtures/**,
+        runner-image/**,
+        services/host/**,
+        bench/src/**,
+        contract/**,
+        scripts/program.ts,
+        package-lock.json,
+        .github/workflows/images.yml,
+      ]
   pull_request:
   workflow_dispatch:
 permissions:
