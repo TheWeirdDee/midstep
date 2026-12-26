@@ -1,0 +1,83 @@
+{
+  "schema": "midstep.evidence.v1",
+  "generatedAt": "2026-12-26T06:55:48.561Z",
+  "gitSha": "a6b74ef6c3933c4367fc674c92e203e74aed84cc",
+  "mode": "driver",
+  "channel": "management",
+  "host": {
+    "virtaxBuild": "8c7846ee18fee6db",
+    "sdkVersion": "0.1.21",
+    "architecture": "x86-64",
+    "workers": 1,
+    "virtualization": "nested"
+  },
+  "notMeasured": null,
+  "stats": [
+    {
+      "metric": "capture_accept_ms",
+      "title": "Capture accepted",
+      "unit": "ms",
+      "n": 38,
+      "failures": 0,
+      "median": 263,
+      "p95": 330,
+      "min": 176,
+      "max": 363,
+      "method": "From the capture request to its acceptance, on the controller’s monotonic clock.",
+      "notMeasured": null
+    },
+    {
+      "metric": "capture_ready_ms",
+      "title": "Capture ready",
+      "unit": "ms",
+      "n": 38,
+      "failures": 0,
+      "median": 865,
+      "p95": 955,
+      "min": 596,
+      "max": 976,
+      "method": "From the capture request until the point was ready, on the controller’s monotonic clock. The step waits for this.",
+      "notMeasured": null
+    },
+    {
+      "metric": "step_wall_ms:rolling",
+      "title": "Empty step, captured",
+      "unit": "ms",
+      "n": 5,
+      "failures": 0,
+      "median": 3580,
+      "p95": null,
+      "min": 3400,
+      "max": 4440,
+      "method": "A step that only prints a line, from before its shell starts until it has ended, on the guest’s uptime. Paired with the next row on one machine.",
+      "notMeasured": null
+    },
+    {
+      "metric": "step_wall_ms:disabled",
+      "title": "Empty step, not captured",
+      "unit": "ms",
+      "n": 5,
+      "failures": 0,
+      "median": 1660,
+      "p95": null,
+      "min": 1310,
+      "max": 1940,
+      "method": "The same step on the same machine with capture off.",
+      "notMeasured": null
+    }
+  ],
+  "checks": [
+    {
+      "id": "capture.points",
+      "title": "The failed step has a ready point from before it and one from after it",
+      "result": "pass",
+      "detail": "ready after 955 ms and 915 ms"
+    },
+    {
+      "id": "capture.once",
+      "title": "The step ran exactly once in the original and its exit code came through",
+      "result": "pass",
+      "detail": "one run, exit code 1"
+    }
+  ]
+}
