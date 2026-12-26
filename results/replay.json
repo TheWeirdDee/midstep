@@ -1,7 +1,7 @@
 {
   "schema": "midstep.evidence.v1",
-  "generatedAt": "2026-12-26T07:19:00.797Z",
-  "gitSha": "685068ad2e6c4db7d18a9ea78bd784e8f840cd3c",
+  "generatedAt": "2026-12-26T09:57:20.886Z",
+  "gitSha": "6ee66cb3b670537cea6fed70c51646138945aa09",
   "mode": "driver",
   "channel": "management",
   "host": {
@@ -10,8 +10,9 @@
     "architecture": "x86-64",
     "workers": 1,
     "virtualization": "nested",
-    "apiMs": 1.1
+    "apiMs": 1.5
   },
+  "job": null,
   "notMeasured": null,
   "stats": [
     {
@@ -20,10 +21,10 @@
       "unit": "ms",
       "n": 1,
       "failures": 0,
-      "median": 21680,
+      "median": 24248,
       "p95": null,
-      "min": 21680,
-      "max": 21680,
+      "min": 24248,
+      "max": 24248,
       "method": "From the request until the machine runs, including the image import if it was not there.",
       "notMeasured": null
     },
@@ -33,10 +34,10 @@
       "unit": "ms",
       "n": 1,
       "failures": 0,
-      "median": 392,
+      "median": 361,
       "p95": null,
-      "min": 392,
-      "max": 392,
+      "min": 361,
+      "max": 361,
       "method": "Network, disk copies, start and quarantine of the fork.",
       "notMeasured": null
     },
@@ -44,12 +45,12 @@
       "metric": "replay_launch_ms",
       "title": "Replay fork ready",
       "unit": "ms",
-      "n": 4,
+      "n": 21,
       "failures": 0,
-      "median": 376,
-      "p95": null,
-      "min": 327,
-      "max": 415,
+      "median": 411,
+      "p95": 533,
+      "min": 347,
+      "max": 564,
       "method": "Network, disk copies, start and quarantine of the fork, without the time in the queue.",
       "notMeasured": null
     },
@@ -57,12 +58,12 @@
       "metric": "replay_run_ms",
       "title": "Replayed step",
       "unit": "ms",
-      "n": 4,
+      "n": 21,
       "failures": 0,
       "median": 260,
-      "p95": null,
-      "min": 170,
-      "max": 280,
+      "p95": 300,
+      "min": 160,
+      "max": 320,
       "method": "The step itself, on the fork’s own uptime.",
       "notMeasured": null
     }
@@ -72,13 +73,13 @@
       "id": "replay.original_gone",
       "title": "After the original is gone, its failure point still opens for inspection",
       "result": "pass",
-      "detail": "point captured in 54 ms, opened with the same value in memory"
+      "detail": "point captured in 61 ms, opened with the same value in memory"
     },
     {
       "id": "replay.same",
       "title": "Every replay of the unchanged step gives the original exit code",
       "result": "pass",
-      "detail": "3 of 3 replays ended with exit code 1"
+      "detail": "20 of 20 replays ended with exit code 1"
     },
     {
       "id": "replay.patch",

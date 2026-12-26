@@ -20,14 +20,17 @@ Owners are listed by numeric GitHub user id in the controller's configuration. B
 - **A copy can hold a runner's credentials.** They belong to a registration that ends with the job. Copies have no network, so they cannot use them.
 - **Whoever runs the server can read everything on it.** Points are not encrypted by Midstep.
 - **virtax decides what isolation means.** Midstep asks for `egress: false` and checks from inside a copy that nothing answers. A fault in the hypervisor is outside what it can catch.
+- **A copy can still talk to the server it runs on, in two ways.** One is the host broker, which tells it to hold. The other is virtax's own name server: we saw a copy's questions arrive there, get the answer "no such name", and go no further.
 
 ## What stops a copy from getting out
 
 1. The deny rule is part of the request that creates the machine.
 2. The machine is read back and compared before use.
-3. The host broker, the one address a copy can still reach, answers `hold` to every machine that is not labelled as an original.
+3. The host broker, which a copy can still reach, answers `hold` to every machine that is not labelled as an original.
 4. The copied runner is ended before an owner gets access.
 5. Inspection and replay stay off until `make judge` has tried IPv4, IPv6, DNS, the metadata address, the gateway and the original from inside a copy on this cluster's build, and all of them failed. No setting turns this off.
+
+In the recorded runs the server's network devices were watched as well. Packets of the original left the server, and of all packets that copies sent, none did. See the [report of the real job](../results/github/README.md).
 
 ## Between the parts
 

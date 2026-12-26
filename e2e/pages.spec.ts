@@ -84,13 +84,20 @@ test('a copy of the repository with no configuration says what is missing', asyn
 
 test('a copy of the repository shows the run that is recorded in it, and nothing else', async ({ page }) => {
   const recorded = evidenceReport.parse(JSON.parse(readFileSync('results/summary.json', 'utf8')));
-  const passed = recorded.checks.filter((c) => c.result === 'pass').length;
+  const github = evidenceReport.parse(JSON.parse(readFileSync('results/github/summary.json', 'utf8')));
   await page.goto(`${BARE}/report`);
-  await expect(page.getByText(`${passed} of ${recorded.checks.length} passed.`)).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Checks', exact: true }).last().getByRole('row')).toHaveCount(recorded.checks.length + 1);
+  for (const [name, { checks }] of [
+    ['Checks', recorded],
+    ['A real GitHub job', github],
+  ] as const) {
+    const section = page.getByRole('region', { name, exact: true }).first();
+    await expect(section.getByText(`${checks.filter((c) => c.result === 'pass').length} of ${checks.length} passed.`)).toBeVisible();
+    for (const { title } of checks) await expect(section.getByRole('rowheader', { name: title, exact: true })).toBeVisible();
+  }
+  await expect(page.getByRole('link', { name: 'The job on GitHub' })).toHaveAttribute('href', github.job!.url);
   await holds(page);
   await page.goto(`${BARE}/runs`);
-  await expect(page.getByRole('region', { name: /^Run / })).toHaveCount(1);
+  await expect(page.getByRole('region', { name: /^Run / })).toHaveCount(2);
   await holds(page);
   await page.goto(BARE);
   await holds(page);

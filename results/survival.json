@@ -1,7 +1,7 @@
 {
   "schema": "midstep.evidence.v1",
-  "generatedAt": "2026-12-26T07:19:00.797Z",
-  "gitSha": "685068ad2e6c4db7d18a9ea78bd784e8f840cd3c",
+  "generatedAt": "2026-12-26T09:57:20.886Z",
+  "gitSha": "6ee66cb3b670537cea6fed70c51646138945aa09",
   "mode": "driver",
   "channel": "management",
   "host": {
@@ -10,8 +10,9 @@
     "architecture": "x86-64",
     "workers": 1,
     "virtualization": "nested",
-    "apiMs": 1.1
+    "apiMs": 1.5
   },
+  "job": null,
   "notMeasured": null,
   "stats": [],
   "checks": [
@@ -19,7 +20,7 @@
       "id": "survival.memory",
       "title": "A fork has the same process, with the same value in memory, still counting",
       "result": "pass",
-      "detail": "two forks: same value, same process, still counting (483 then 487)"
+      "detail": "two forks: same value, same process, still counting (439 then 443)"
     },
     {
       "id": "survival.postgres",

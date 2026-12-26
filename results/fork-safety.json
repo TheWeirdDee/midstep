@@ -1,7 +1,7 @@
 {
   "schema": "midstep.evidence.v1",
-  "generatedAt": "2026-12-26T07:19:00.797Z",
-  "gitSha": "685068ad2e6c4db7d18a9ea78bd784e8f840cd3c",
+  "generatedAt": "2026-12-26T09:57:20.886Z",
+  "gitSha": "6ee66cb3b670537cea6fed70c51646138945aa09",
   "mode": "driver",
   "channel": "management",
   "host": {
@@ -10,8 +10,9 @@
     "architecture": "x86-64",
     "workers": 1,
     "virtualization": "nested",
-    "apiMs": 1.1
+    "apiMs": 1.5
   },
+  "job": null,
   "notMeasured": null,
   "stats": [],
   "checks": [
@@ -19,13 +20,19 @@
       "id": "fork.isolation",
       "title": "A fork reaches nothing: IPv4, IPv6, DNS, metadata, its gateway or the original",
       "result": "pass",
-      "detail": "the original reached ipv4, dns; the forks reached nothing. Seen from inside, not from a packet capture"
+      "detail": "the original reached ipv4, dns; two forks tried 16 ways out and reached nothing"
+    },
+    {
+      "id": "fork.packets",
+      "title": "Seen from the server: packets of the original leave it, and no packet of a fork does",
+      "result": "pass",
+      "detail": "6 packets left on behalf of the original; of 40 that the forks sent, none got past the server"
     },
     {
       "id": "fork.role",
       "title": "A copied step shell asks for permission and is held; the step does not run in the copy",
       "result": "pass",
-      "detail": "the copy asked, was told to hold, and ran nothing"
+      "detail": "the copy asked, was told to hold, and ran nothing; its runner was ended"
     },
     {
       "id": "fork.divergence",

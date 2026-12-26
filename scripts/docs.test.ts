@@ -2,14 +2,16 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseEnv } from 'node:util';
 import { expect, test } from 'vitest';
-import { evidenceReport } from '@midstep/contract';
-import { SHOWN_BY } from '../bench/src/checks.ts';
+import { evidenceReport, type EvidenceReport } from '@midstep/contract';
+import { SHOWN_BY, SHOWN_BY_GITHUB } from '../bench/src/checks.ts';
 import { loadConfig, VARIABLES } from '../controller/src/config.ts';
 import { CAPABILITIES } from '../controller/src/domain/capabilities.ts';
 
 const root = join(import.meta.dirname, '..');
 const read = (path: string) => readFileSync(join(root, path), 'utf8');
 const pages = ['README.md', ...readdirSync(join(root, 'docs')).map((name) => `docs/${name}`)];
+const REPORTS = ['results/summary.json', 'results/broker/summary.json', 'results/github/summary.json'];
+const report = (path: string): EvidenceReport => evidenceReport.parse(JSON.parse(read(path)));
 const outsideCode = (text: string) => text.replace(/^```[\s\S]*?^```$/gm, '').replace(/`[^`\n]*`/g, '');
 const anchor = (title: string) =>
   title
@@ -36,34 +38,35 @@ test('the evidence page claims exactly what the code and the recorded runs show'
     not_tested: 'Not tried',
   } as const;
   const page = read('docs/capabilities.md');
-  const reports = ['results/summary.json', 'results/broker/summary.json'].map((path) => evidenceReport.parse(JSON.parse(read(path))));
-  const passed = (id: string) => reports.every((r) => r.checks.some((c) => c.id === id && c.result === 'pass'));
-  const shown = (key: string) => {
-    const checks: readonly string[] | undefined = (SHOWN_BY as Record<string, readonly string[]>)[key];
-    return checks?.every(passed) === true ? 'Yes' : 'No';
-  };
+  const [stock, broker, real] = REPORTS.map(report) as [EvidenceReport, EvidenceReport, EvidenceReport];
+  const passed = (key: string, by: Record<string, readonly string[]>, reports: EvidenceReport[]) =>
+    by[key]?.every((id) => reports.every((r) => r.checks.some((c) => c.id === id && c.result === 'pass'))) === true;
+  const shown = (key: string) => (passed(key, SHOWN_BY, [stock, broker]) || passed(key, SHOWN_BY_GITHUB, [real]) ? 'Yes' : 'No');
   const rows = [...page.matchAll(/^\| ([^|]+)\| ([^|]+)\| ([^|]+)\|[^|]+\|[^|]+\|$/gm)].slice(2);
   expect(rows.map((m) => m.slice(1, 4).map((cell) => cell.trim()))).toEqual(
     Object.entries(CAPABILITIES).map(([key, c]) => [c.title, level[c.baseline], shown(key)]),
   );
-  for (const { host } of reports) expect(page).toContain(`\`${host?.virtaxBuild}\``);
+  for (const { host } of [stock, broker, real]) expect(page).toContain(`\`${host?.virtaxBuild}\``);
 });
 
 test('the timings in the README are the recorded ones', () => {
-  const [stock, broker] = ['results/summary.json', 'results/broker/summary.json'].map((path) =>
-    evidenceReport.parse(JSON.parse(read(path))),
-  );
-  const stat = (report: typeof stock, title: string) => report?.stats.find((s) => s.title === title);
+  const [stock, broker, real] = REPORTS.map(report) as [EvidenceReport, EvidenceReport, EvidenceReport];
+  const stat = ({ stats }: EvidenceReport, title: string) => stats.find((s) => s.title === title);
   const page = read('README.md');
-  const rows = [...page.matchAll(/^\| ([^|]+?) +\| (\d+) +\| (\d+) +\|$/gm)];
+  const rows = [...page.matchAll(/^\| ([^|]+?) +\| (\d+) +\| (\d+) +\| (\d+|–) +\|$/gm)];
   expect(rows.length).toBeGreaterThan(3);
-  for (const [, title = '', a, b] of rows) {
-    expect([title, Number(a), Number(b)]).toEqual([title, stat(stock, title)?.median, stat(broker, title)?.median]);
+  for (const [, title = '', ...cells] of rows) {
+    expect([title, ...cells]).toEqual([title, ...[stock, broker, real].map((r) => String(stat(r, title)?.median ?? '–'))]);
   }
   const [a, b] = [stat(stock, 'Capture ready'), stat(broker, 'Capture ready')];
   expect([a?.n, a?.failures, b?.failures]).toEqual([b?.n, 0, 0]);
   expect(page).toContain(`the p95 of ${a?.n} was ${a?.p95} ms and ${b?.p95} ms`);
-  for (const report of [stock, broker]) expect(report?.checks.filter((c) => c.result !== 'pass')).toEqual([]);
+  for (const { checks } of [stock, broker, real]) expect(checks.filter((c) => c.result !== 'pass')).toEqual([]);
+  // What the page says in words about the runs.
+  for (const { checks } of [stock, broker]) expect(page).toContain(`${checks.length} of ${checks.length} checks, with a stock`);
+  expect(page).toContain(`[this job](${real.job?.url}): ${real.checks.length} of ${real.checks.length} checks`);
+  expect(page).toContain(`of ${/of (\d+) packets/.exec(real.checks.find((c) => c.id === 'copy.packets')?.detail ?? '')?.[1]} packets`);
+  expect(page).toContain(`The real job has only ${stat(real, 'Capture ready')?.n} captures`);
 });
 
 test.each(pages)('every link in %s leads somewhere', (page) => {

@@ -1,0 +1,130 @@
+{
+  "id": "job_9e73d52c230f9cf90a0332a5",
+  "mode": "github",
+  "publishedAt": "2026-12-26T10:33:54.712Z",
+  "startedAt": "2026-12-26T10:32:41.019Z",
+  "outcome": "failed",
+  "captureMode": "full-history",
+  "runUrl": "https://github.com/TheWeirdDee/midstep/actions/runs/51935168403/job/160572948287",
+  "headSha": "ac9fa86756671155b3ff69483626627b87d4fab3",
+  "steps": [
+    {
+      "ordinal": 1,
+      "coverage": "observed",
+      "state": "passed",
+      "exitCode": 0,
+      "durationMs": 2610,
+      "points": [
+        {
+          "role": "pre",
+          "state": "ready",
+          "acceptMs": 12,
+          "readyMs": 595
+        }
+      ]
+    },
+    {
+      "ordinal": 2,
+      "coverage": "observed",
+      "state": "failed",
+      "exitCode": 1,
+      "durationMs": 150,
+      "points": [
+        {
+          "role": "pre",
+          "state": "ready",
+          "acceptMs": 9,
+          "readyMs": 190
+        },
+        {
+          "role": "failure",
+          "state": "ready",
+          "acceptMs": 7,
+          "readyMs": 69
+        }
+      ]
+    },
+    {
+      "ordinal": 1,
+      "coverage": "unsupported",
+      "state": "passed",
+      "exitCode": null,
+      "durationMs": null,
+      "points": []
+    },
+    {
+      "ordinal": 2,
+      "coverage": "unsupported",
+      "state": "passed",
+      "exitCode": null,
+      "durationMs": null,
+      "points": []
+    },
+    {
+      "ordinal": 3,
+      "coverage": "unsupported",
+      "state": "passed",
+      "exitCode": null,
+      "durationMs": null,
+      "points": []
+    },
+    {
+      "ordinal": 9,
+      "coverage": "unsupported",
+      "state": "passed",
+      "exitCode": null,
+      "durationMs": null,
+      "points": []
+    },
+    {
+      "ordinal": 10,
+      "coverage": "unsupported",
+      "state": "passed",
+      "exitCode": null,
+      "durationMs": null,
+      "points": []
+    },
+    {
+      "ordinal": 11,
+      "coverage": "unsupported",
+      "state": "passed",
+      "exitCode": null,
+      "durationMs": null,
+      "points": []
+    }
+  ],
+  "replays": [
+    {
+      "stepOrdinal": 2,
+      "patched": false,
+      "counts": {
+        "requested": 20,
+        "launched": 20,
+        "completed": 20,
+        "passed": 0,
+        "commandFailed": 20,
+        "timedOut": 0,
+        "infraFailed": 0,
+        "canceled": 0,
+        "pending": 0
+      },
+      "summary": "The failure was reproduced in all 20 completed replays."
+    },
+    {
+      "stepOrdinal": 2,
+      "patched": true,
+      "counts": {
+        "requested": 1,
+        "launched": 1,
+        "completed": 1,
+        "passed": 1,
+        "commandFailed": 0,
+        "timedOut": 0,
+        "infraFailed": 0,
+        "canceled": 0,
+        "pending": 0
+      },
+      "summary": "The step passed in the only completed replay."
+    }
+  ]
+}

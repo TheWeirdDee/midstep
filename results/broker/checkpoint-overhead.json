@@ -1,7 +1,7 @@
 {
   "schema": "midstep.evidence.v1",
-  "generatedAt": "2026-12-26T07:16:43.963Z",
-  "gitSha": "685068ad2e6c4db7d18a9ea78bd784e8f840cd3c",
+  "generatedAt": "2026-12-26T09:54:05.933Z",
+  "gitSha": "6ee66cb3b670537cea6fed70c51646138945aa09",
   "mode": "driver",
   "channel": "broker",
   "host": {
@@ -10,8 +10,9 @@
     "architecture": "x86-64",
     "workers": 1,
     "virtualization": "nested",
-    "apiMs": 1.1
+    "apiMs": 1.2
   },
+  "job": null,
   "notMeasured": null,
   "stats": [
     {
@@ -20,10 +21,10 @@
       "unit": "ms",
       "n": 43,
       "failures": 0,
-      "median": 7,
-      "p95": 12,
-      "min": 4,
-      "max": 13,
+      "median": 8,
+      "p95": 11,
+      "min": 5,
+      "max": 16,
       "method": "From the capture request to its acceptance, on the controller’s monotonic clock.",
       "notMeasured": null
     },
@@ -33,10 +34,10 @@
       "unit": "ms",
       "n": 43,
       "failures": 0,
-      "median": 51,
-      "p95": 414,
-      "min": 39,
-      "max": 733,
+      "median": 56,
+      "p95": 354,
+      "min": 43,
+      "max": 491,
       "method": "From the capture request until the point was ready, on the controller’s monotonic clock. The step waits for this.",
       "notMeasured": null
     },
@@ -46,10 +47,10 @@
       "unit": "ms",
       "n": 10,
       "failures": 0,
-      "median": 520,
+      "median": 500,
       "p95": null,
-      "min": 400,
-      "max": 910,
+      "min": 410,
+      "max": 990,
       "method": "A step that only prints a line, from before its shell starts until it has ended, on the guest’s uptime. Paired with the next row on one machine.",
       "notMeasured": null
     },
@@ -61,8 +62,8 @@
       "failures": 0,
       "median": 170,
       "p95": null,
-      "min": 120,
-      "max": 250,
+      "min": 140,
+      "max": 230,
       "method": "The same step on the same machine with capture off.",
       "notMeasured": null
     }
@@ -72,7 +73,7 @@
       "id": "capture.points",
       "title": "The failed step has a ready point from before it and one from after it",
       "result": "pass",
-      "detail": "asked for through the host broker, ready after 44 ms and 59 ms"
+      "detail": "asked for through the host broker, ready after 63 ms and 43 ms"
     },
     {
       "id": "capture.once",

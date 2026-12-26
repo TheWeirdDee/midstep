@@ -8,12 +8,20 @@ Midstep runs a GitHub Actions job in a [virtax](https://docs.virtax.dev) microVM
 
 Built for the Virtax Holiday Hackathon, December 2026.
 
-| Part                                   | State                                                                                                                 |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| The mechanism on a real virtax cluster | **Shown** on 26 December 2026: 17 of 17 checks, with a stock Postgres image and with our runner image and host broker |
-| Timings                                | **Measured** on the same server. See [Results](#results)                                                              |
-| Web app on that cluster                | Tried by hand: open a failed run, look at its processes, use the terminal, replay the step                            |
-| A real GitHub job from start to end    | **Not run yet.** The code for it is tested against a stand-in for GitHub                                              |
+| Part                                        | State                                                                                                                                                                                |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A real GitHub Actions job from start to end | **Shown** on 26 December 2026 with [this job](https://github.com/TheWeirdDee/midstep/actions/runs/51935168403/job/160572948287): 16 of 16 checks. [Report](results/github/README.md) |
+| The mechanism on a real virtax cluster      | **Shown** on the same day: 29 of 29 checks, with a stock Postgres image and again with our runner image and host broker                                                              |
+| Timings                                     | **Measured** on the same server. See [Results](#results)                                                                                                                             |
+| Web app on that cluster                     | Tried by hand: open a failed run, look at its processes, use the terminal, replay the step                                                                                           |
+| Live site                                   | [midstep.midstep-host.boxd.sh](https://midstep.midstep-host.boxd.sh), on a server that is paid for until 29 December 2026                                                            |
+
+The real job is the [demo workflow](.github/workflows/midstep-demo.yml), which fails on purpose. GitHub gave it to a runner that Midstep had started in a virtax machine. Afterwards, with that machine gone:
+
+- a copy still had the same process with the same value in its memory, and the same Postgres server with the bad row in it;
+- 20 of 20 replays of the failed step ended with exit code 1, as on GitHub, and with the source fix applied the replay passed;
+- of 73 packets that copies sent, none left the server;
+- GitHub's record of the job was the same as before.
 
 [Evidence](docs/capabilities.md) lists each part and how we know that it works. The controller uses the same list: inspection and replay stay off until they have been shown on the cluster it is connected to.
 
@@ -77,21 +85,24 @@ To see it for yourself, run `make demo`. It does the same, and then keeps the fa
 make judge-full
 ```
 
+It compares copies of the job's machine with what the job printed into its log on GitHub, replays the failed step, and checks that GitHub's record has not changed.
+
 `make cleanup-plan` lists what is left on the cluster, and `make cleanup-owned CONFIRM=yes` deletes exactly that. No command here buys or sets up a server.
 
 ## Results
 
 One nested virtax server (a virtual machine with 8 CPUs), with the controller on the same server. Medians, in milliseconds:
 
-| Timing                   | [Stock Postgres image](results/README.md) | [Runner image and host broker](results/broker/README.md) |
-| ------------------------ | ----------------------------------------- | -------------------------------------------------------- |
-| Capture ready            | 67                                        | 51                                                       |
-| Empty step, captured     | 870                                       | 520                                                      |
-| Empty step, not captured | 360                                       | 170                                                      |
-| Inspection fork ready    | 392                                       | 327                                                      |
-| Replay fork ready        | 376                                       | 334                                                      |
+| Timing                   | [Stock Postgres image](results/README.md) | [Runner image and host broker](results/broker/README.md) | [Real GitHub job](results/github/README.md) |
+| ------------------------ | ----------------------------------------- | -------------------------------------------------------- | ------------------------------------------- |
+| Capture ready            | 55                                        | 56                                                       | 190                                         |
+| Empty step, captured     | 930                                       | 500                                                      | –                                           |
+| Empty step, not captured | 310                                       | 170                                                      | –                                           |
+| Inspection fork ready    | 361                                       | 337                                                      | 452                                         |
+| Replay fork ready        | 411                                       | 409                                                      | 988                                         |
+| Replayed step            | 260                                       | 250                                                      | 330                                         |
 
-A capture is slower now and then: the p95 of 43 was 557 ms and 414 ms. None failed. The rows about copies come from one to four samples each. The linked reports have every sample count, and [How results are measured](docs/benchmarks.md) says what each timing means.
+A capture is slower now and then: the p95 of 43 was 520 ms and 354 ms. None failed. The real job has only 3 captures, and its copies take longer to be ready. The linked reports have every sample count, and [How results are measured](docs/benchmarks.md) says what each timing means.
 
 `make test-live` takes them again on your own cluster.
 
@@ -127,7 +138,8 @@ Steps that use an action, container jobs, service containers and `run:` inside c
 | How are virtax calls made safe against a crash?   | [controller/src/domain/operations.ts](controller/src/domain/operations.ts), [resources.ts](controller/src/domain/resources.ts) |
 | Where is virtax used?                             | Only in [controller/src/virtax](controller/src/virtax) and the broker                                                          |
 | What does `make judge` check?                     | [bench/src/driver.ts](bench/src/driver.ts), [bench/src/checks.ts](bench/src/checks.ts)                                         |
-| Does the judge notice a broken cluster?           | [bench/test/driver.test.ts](bench/test/driver.test.ts)                                                                         |
+| What does `make judge-full` check?                | [bench/src/github.ts](bench/src/github.ts)                                                                                     |
+| Do the judges notice when something is wrong?     | [bench/test/driver.test.ts](bench/test/driver.test.ts), [bench/test/github.test.ts](bench/test/github.test.ts)                 |
 
 The [code map](docs/architecture.md) covers the rest, and [Operations](docs/operations.md) has settings, recovery and troubleshooting.
 

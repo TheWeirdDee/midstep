@@ -1,7 +1,7 @@
 {
   "schema": "midstep.evidence.v1",
-  "generatedAt": "2026-12-26T07:19:00.797Z",
-  "gitSha": "685068ad2e6c4db7d18a9ea78bd784e8f840cd3c",
+  "generatedAt": "2026-12-26T09:57:20.886Z",
+  "gitSha": "6ee66cb3b670537cea6fed70c51646138945aa09",
   "mode": "driver",
   "channel": "management",
   "host": {
@@ -10,8 +10,9 @@
     "architecture": "x86-64",
     "workers": 1,
     "virtualization": "nested",
-    "apiMs": 1.1
+    "apiMs": 1.5
   },
+  "job": null,
   "notMeasured": null,
   "stats": [
     {
@@ -20,10 +21,10 @@
       "unit": "ms",
       "n": 43,
       "failures": 0,
-      "median": 9,
-      "p95": 13,
+      "median": 7,
+      "p95": 11,
       "min": 5,
-      "max": 25,
+      "max": 11,
       "method": "From the capture request to its acceptance, on the controller’s monotonic clock.",
       "notMeasured": null
     },
@@ -33,10 +34,10 @@
       "unit": "ms",
       "n": 43,
       "failures": 0,
-      "median": 67,
-      "p95": 557,
-      "min": 52,
-      "max": 692,
+      "median": 55,
+      "p95": 520,
+      "min": 47,
+      "max": 586,
       "method": "From the capture request until the point was ready, on the controller’s monotonic clock. The step waits for this.",
       "notMeasured": null
     },
@@ -46,10 +47,10 @@
       "unit": "ms",
       "n": 10,
       "failures": 0,
-      "median": 870,
+      "median": 930,
       "p95": null,
-      "min": 820,
-      "max": 1320,
+      "min": 710,
+      "max": 1390,
       "method": "A step that only prints a line, from before its shell starts until it has ended, on the guest’s uptime. Paired with the next row on one machine.",
       "notMeasured": null
     },
@@ -59,10 +60,10 @@
       "unit": "ms",
       "n": 10,
       "failures": 0,
-      "median": 360,
+      "median": 310,
       "p95": null,
-      "min": 300,
-      "max": 480,
+      "min": 290,
+      "max": 420,
       "method": "The same step on the same machine with capture off.",
       "notMeasured": null
     }
@@ -72,7 +73,7 @@
       "id": "capture.points",
       "title": "The failed step has a ready point from before it and one from after it",
       "result": "pass",
-      "detail": "ready after 53 ms and 54 ms"
+      "detail": "ready after 55 ms and 61 ms"
     },
     {
       "id": "capture.once",

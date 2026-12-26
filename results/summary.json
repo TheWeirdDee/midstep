@@ -1,7 +1,7 @@
 {
   "schema": "midstep.evidence.v1",
-  "generatedAt": "2026-12-26T07:19:00.797Z",
-  "gitSha": "685068ad2e6c4db7d18a9ea78bd784e8f840cd3c",
+  "generatedAt": "2026-12-26T09:57:20.886Z",
+  "gitSha": "6ee66cb3b670537cea6fed70c51646138945aa09",
   "mode": "driver",
   "channel": "management",
   "host": {
@@ -10,8 +10,9 @@
     "architecture": "x86-64",
     "workers": 1,
     "virtualization": "nested",
-    "apiMs": 1.1
+    "apiMs": 1.5
   },
+  "job": null,
   "notMeasured": null,
   "stats": [
     {
@@ -20,10 +21,10 @@
       "unit": "ms",
       "n": 43,
       "failures": 0,
-      "median": 9,
-      "p95": 13,
+      "median": 7,
+      "p95": 11,
       "min": 5,
-      "max": 25,
+      "max": 11,
       "method": "From the capture request to its acceptance, on the controller’s monotonic clock.",
       "notMeasured": null
     },
@@ -33,10 +34,10 @@
       "unit": "ms",
       "n": 43,
       "failures": 0,
-      "median": 67,
-      "p95": 557,
-      "min": 52,
-      "max": 692,
+      "median": 55,
+      "p95": 520,
+      "min": 47,
+      "max": 586,
       "method": "From the capture request until the point was ready, on the controller’s monotonic clock. The step waits for this.",
       "notMeasured": null
     },
@@ -46,10 +47,10 @@
       "unit": "ms",
       "n": 10,
       "failures": 0,
-      "median": 870,
+      "median": 930,
       "p95": null,
-      "min": 820,
-      "max": 1320,
+      "min": 710,
+      "max": 1390,
       "method": "A step that only prints a line, from before its shell starts until it has ended, on the guest’s uptime. Paired with the next row on one machine.",
       "notMeasured": null
     },
@@ -59,10 +60,10 @@
       "unit": "ms",
       "n": 10,
       "failures": 0,
-      "median": 360,
+      "median": 310,
       "p95": null,
-      "min": 300,
-      "max": 480,
+      "min": 290,
+      "max": 420,
       "method": "The same step on the same machine with capture off.",
       "notMeasured": null
     },
@@ -72,10 +73,10 @@
       "unit": "ms",
       "n": 1,
       "failures": 0,
-      "median": 21680,
+      "median": 24248,
       "p95": null,
-      "min": 21680,
-      "max": 21680,
+      "min": 24248,
+      "max": 24248,
       "method": "From the request until the machine runs, including the image import if it was not there.",
       "notMeasured": null
     },
@@ -85,10 +86,10 @@
       "unit": "ms",
       "n": 1,
       "failures": 0,
-      "median": 392,
+      "median": 361,
       "p95": null,
-      "min": 392,
-      "max": 392,
+      "min": 361,
+      "max": 361,
       "method": "Network, disk copies, start and quarantine of the fork.",
       "notMeasured": null
     },
@@ -96,12 +97,12 @@
       "metric": "replay_launch_ms",
       "title": "Replay fork ready",
       "unit": "ms",
-      "n": 4,
+      "n": 21,
       "failures": 0,
-      "median": 376,
-      "p95": null,
-      "min": 327,
-      "max": 415,
+      "median": 411,
+      "p95": 533,
+      "min": 347,
+      "max": 564,
       "method": "Network, disk copies, start and quarantine of the fork, without the time in the queue.",
       "notMeasured": null
     },
@@ -109,12 +110,12 @@
       "metric": "replay_run_ms",
       "title": "Replayed step",
       "unit": "ms",
-      "n": 4,
+      "n": 21,
       "failures": 0,
       "median": 260,
-      "p95": null,
-      "min": 170,
-      "max": 280,
+      "p95": 300,
+      "min": 160,
+      "max": 320,
       "method": "The step itself, on the fork’s own uptime.",
       "notMeasured": null
     },
@@ -124,10 +125,10 @@
       "unit": "ms",
       "n": 1,
       "failures": 0,
-      "median": 312,
+      "median": 209,
       "p95": null,
-      "min": 312,
-      "max": 312,
+      "min": 209,
+      "max": 209,
       "method": "From the end of the run until the cluster listed nothing of ours.",
       "notMeasured": null
     }
@@ -149,7 +150,7 @@
       "id": "capture.points",
       "title": "The failed step has a ready point from before it and one from after it",
       "result": "pass",
-      "detail": "ready after 53 ms and 54 ms"
+      "detail": "ready after 55 ms and 61 ms"
     },
     {
       "id": "capture.once",
@@ -161,7 +162,7 @@
       "id": "survival.memory",
       "title": "A fork has the same process, with the same value in memory, still counting",
       "result": "pass",
-      "detail": "two forks: same value, same process, still counting (483 then 487)"
+      "detail": "two forks: same value, same process, still counting (439 then 443)"
     },
     {
       "id": "survival.postgres",
@@ -185,13 +186,19 @@
       "id": "fork.isolation",
       "title": "A fork reaches nothing: IPv4, IPv6, DNS, metadata, its gateway or the original",
       "result": "pass",
-      "detail": "the original reached ipv4, dns; the forks reached nothing. Seen from inside, not from a packet capture"
+      "detail": "the original reached ipv4, dns; two forks tried 16 ways out and reached nothing"
+    },
+    {
+      "id": "fork.packets",
+      "title": "Seen from the server: packets of the original leave it, and no packet of a fork does",
+      "result": "pass",
+      "detail": "6 packets left on behalf of the original; of 40 that the forks sent, none got past the server"
     },
     {
       "id": "fork.role",
       "title": "A copied step shell asks for permission and is held; the step does not run in the copy",
       "result": "pass",
-      "detail": "the copy asked, was told to hold, and ran nothing"
+      "detail": "the copy asked, was told to hold, and ran nothing; its runner was ended"
     },
     {
       "id": "fork.divergence",
@@ -215,13 +222,13 @@
       "id": "replay.original_gone",
       "title": "After the original is gone, its failure point still opens for inspection",
       "result": "pass",
-      "detail": "point captured in 54 ms, opened with the same value in memory"
+      "detail": "point captured in 61 ms, opened with the same value in memory"
     },
     {
       "id": "replay.same",
       "title": "Every replay of the unchanged step gives the original exit code",
       "result": "pass",
-      "detail": "3 of 3 replays ended with exit code 1"
+      "detail": "20 of 20 replays ended with exit code 1"
     },
     {
       "id": "replay.patch",
@@ -230,10 +237,76 @@
       "detail": "exit code 0 with the change, from the same before-point"
     },
     {
+      "id": "retention.failure_only",
+      "title": "In failure-only mode a failed step has a point after it and none before, so it cannot be replayed",
+      "result": "pass",
+      "detail": "a point after the failure only; a replay was refused because there is none from before"
+    },
+    {
+      "id": "retention.rolling",
+      "title": "In rolling mode a newer point replaces the last one, and a note says why it went",
+      "result": "pass",
+      "detail": "of three points two were replaced and are gone from the cluster; the newest and the failed step’s are there"
+    },
+    {
+      "id": "retention.full",
+      "title": "In full-history mode points are kept, but never more than the limit",
+      "result": "pass",
+      "detail": "4 of 5 steps kept their point, never more than 7 at once with a limit of 8; when it was full, a step ran without one and the oldest gave way"
+    },
+    {
+      "id": "limits.timeout",
+      "title": "A replay that does not end is stopped at the time limit",
+      "result": "pass",
+      "detail": "stopped after 20.0 s with a limit of 20 s, reported as out of time and not as failed"
+    },
+    {
+      "id": "limits.machines",
+      "title": "More replays than there is room for wait their turn, and the limit on machines holds",
+      "result": "pass",
+      "detail": "5 asked for: 3 ran, 2 waited, never more than 3 machines on the cluster"
+    },
+    {
+      "id": "limits.cancel",
+      "title": "Canceling ends the running copies and gives their room back",
+      "result": "pass",
+      "detail": "5 of 5 canceled; the copies were gone and their room free after 0.7 s"
+    },
+    {
+      "id": "limits.session",
+      "title": "An open copy whose time is up is closed and removed",
+      "result": "pass",
+      "detail": "closed as expired, its machine is gone, and it answers no more questions"
+    },
+    {
+      "id": "cleanup.lost",
+      "title": "A copy whose creation was never confirmed is found by its label and removed",
+      "result": "pass",
+      "detail": "found by its label and not made twice; with its record gone too, all 3 things of it were found and removed"
+    },
+    {
+      "id": "cleanup.foreign",
+      "title": "A thing that nobody recorded is set aside, not deleted",
+      "result": "pass",
+      "detail": "a network with our label that no record explains was set aside and still there after the next clean-ups"
+    },
+    {
+      "id": "refusal.no_room",
+      "title": "A machine that the server has no room for is refused, and nothing is left of it",
+      "result": "pass",
+      "detail": "refused as no room, and its network and disk were removed"
+    },
+    {
+      "id": "refusal.point_gone",
+      "title": "If a point is gone from the cluster, the replay says so instead of giving a result",
+      "result": "pass",
+      "detail": "reported as missing from the cluster, with no exit code, and nothing is left of the try"
+    },
+    {
       "id": "cleanup.all",
       "title": "At the end nothing that Midstep made is left on the cluster",
       "result": "pass",
-      "detail": "empty after 0.3 s"
+      "detail": "empty after 0.2 s"
     }
   ]
 }

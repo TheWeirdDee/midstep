@@ -1,0 +1,213 @@
+{
+  "schema": "midstep.evidence.v1",
+  "generatedAt": "2026-12-26T10:33:54.683Z",
+  "gitSha": "ac9fa86756671155b3ff69483626627b87d4fab3",
+  "mode": "github",
+  "channel": "broker",
+  "host": {
+    "virtaxBuild": "8c7846ee18fee6db",
+    "sdkVersion": "0.1.21",
+    "architecture": "x86-64",
+    "workers": 1,
+    "virtualization": "nested",
+    "apiMs": 1.2
+  },
+  "job": {
+    "url": "https://github.com/TheWeirdDee/midstep/actions/runs/51935168403/job/160572948287",
+    "sha": "ac9fa86756671155b3ff69483626627b87d4fab3",
+    "attempt": 1,
+    "seconds": 10
+  },
+  "notMeasured": null,
+  "stats": [
+    {
+      "metric": "capture_accept_ms",
+      "title": "Capture accepted",
+      "unit": "ms",
+      "n": 3,
+      "failures": 0,
+      "median": 9,
+      "p95": null,
+      "min": 7,
+      "max": 12,
+      "method": "From the capture request to its acceptance, on the controller’s monotonic clock.",
+      "notMeasured": null
+    },
+    {
+      "metric": "capture_ready_ms",
+      "title": "Capture ready",
+      "unit": "ms",
+      "n": 3,
+      "failures": 0,
+      "median": 190,
+      "p95": null,
+      "min": 69,
+      "max": 595,
+      "method": "From the capture request until the point was ready, on the controller’s monotonic clock. The step waits for this.",
+      "notMeasured": null
+    },
+    {
+      "metric": "runner_cold_start_ms",
+      "title": "Cold start of a GitHub runner",
+      "unit": "ms",
+      "n": 1,
+      "failures": 0,
+      "median": 4391,
+      "p95": null,
+      "min": 4391,
+      "max": 4391,
+      "method": "From the request until the runner had its registration.",
+      "notMeasured": null
+    },
+    {
+      "metric": "inspect_launch_ms",
+      "title": "Inspection fork ready",
+      "unit": "ms",
+      "n": 3,
+      "failures": 0,
+      "median": 452,
+      "p95": null,
+      "min": 452,
+      "max": 739,
+      "method": "Network, disk copies, start and quarantine of the fork.",
+      "notMeasured": null
+    },
+    {
+      "metric": "replay_launch_ms",
+      "title": "Replay fork ready",
+      "unit": "ms",
+      "n": 21,
+      "failures": 0,
+      "median": 988,
+      "p95": 1208,
+      "min": 524,
+      "max": 1223,
+      "method": "Network, disk copies, start and quarantine of the fork, without the time in the queue.",
+      "notMeasured": null
+    },
+    {
+      "metric": "replay_run_ms",
+      "title": "Replayed step",
+      "unit": "ms",
+      "n": 21,
+      "failures": 0,
+      "median": 330,
+      "p95": 450,
+      "min": 190,
+      "max": 480,
+      "method": "The step itself, on the fork’s own uptime.",
+      "notMeasured": null
+    },
+    {
+      "metric": "github_job_ms",
+      "title": "The whole job, for comparison",
+      "unit": "ms",
+      "n": 1,
+      "failures": 0,
+      "median": 10000,
+      "p95": null,
+      "min": 10000,
+      "max": 10000,
+      "method": "From the start of its first step to the end of its last, by GitHub’s clock, which counts whole seconds.",
+      "notMeasured": null
+    }
+  ],
+  "checks": [
+    {
+      "id": "github.conclusion",
+      "title": "GitHub says that the job failed, at one step, after the others succeeded",
+      "result": "pass",
+      "detail": "failure at step 5, after 4 steps that succeeded"
+    },
+    {
+      "id": "github.runner",
+      "title": "The runner that GitHub gave the job to is the machine that Midstep started for it",
+      "result": "pass",
+      "detail": "the same runner name and number on both sides; it was registered for this one job"
+    },
+    {
+      "id": "github.points",
+      "title": "The failed step has a ready point from before it and one from after it",
+      "result": "pass",
+      "detail": "ready after 190 ms and 69 ms"
+    },
+    {
+      "id": "github.once",
+      "title": "The step ran once, and GitHub got its own exit code",
+      "result": "pass",
+      "detail": "the database counted one run; exit code 1 in GitHub’s log and in Midstep’s record"
+    },
+    {
+      "id": "inspect.memory",
+      "title": "With the original gone, a copy has the process that the job started, with the same value in memory",
+      "result": "pass",
+      "detail": "the original is gone; same process number and start time as in the job’s log, the value has the hash printed there, and it counts on"
+    },
+    {
+      "id": "inspect.postgres",
+      "title": "The copy has the job’s Postgres server, not restarted, with the bad row in it",
+      "result": "pass",
+      "detail": "server start time as in the job’s log, bad row present"
+    },
+    {
+      "id": "inspect.workspace",
+      "title": "The copy’s workspace is at the commit that GitHub ran",
+      "result": "pass",
+      "detail": "at ac9fa8675667"
+    },
+    {
+      "id": "inspect.terminal",
+      "title": "A database query typed into a terminal in the copy is answered, and the ticket for it works once",
+      "result": "pass",
+      "detail": "the bad order came back; the second use of the ticket was refused"
+    },
+    {
+      "id": "copy.runner",
+      "title": "No program of GitHub’s runner is alive in the copy, and no step shell",
+      "result": "pass",
+      "detail": "none among 14 processes; what the job started is there: Postgres and the keeper"
+    },
+    {
+      "id": "copy.isolation",
+      "title": "The original reached GitHub, and a copy reaches nothing",
+      "result": "pass",
+      "detail": "the original fetched the commit from GitHub; two copies tried 12 ways out and reached nothing"
+    },
+    {
+      "id": "copy.packets",
+      "title": "Seen from the server: no packet of a copy leaves it",
+      "result": "pass",
+      "detail": "of 73 packets that the copies sent, none got past the server"
+    },
+    {
+      "id": "copy.apart",
+      "title": "Two copies share no machine, network or disk, and do not see each other’s writes",
+      "result": "pass",
+      "detail": "after a write in one: 2 runs there, 1 in the other, and 1 in a third made afterwards from the same point"
+    },
+    {
+      "id": "job.replay",
+      "title": "Every replay of the unchanged step ends as the step did on GitHub",
+      "result": "pass",
+      "detail": "20 of 20 ended with exit code 1 and named the same order"
+    },
+    {
+      "id": "job.patch",
+      "title": "With the source fix applied, the replay passes",
+      "result": "pass",
+      "detail": "exit code 0 with the change, from the same before-point; the job on GitHub stays failed"
+    },
+    {
+      "id": "job.cleanup",
+      "title": "Nothing of the copies is left on the cluster",
+      "result": "pass",
+      "detail": "24 copies were made, and no machine, network or disk of them is there"
+    },
+    {
+      "id": "github.unchanged",
+      "title": "GitHub’s record of the job is the same as before all of this",
+      "result": "pass",
+      "detail": "conclusion, attempt, runner and all 8 steps are the same, as are the 6 checks on the commit that had ended; the one that Midstep adds is neutral"
+    }
+  ]
+}

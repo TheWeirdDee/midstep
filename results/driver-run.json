@@ -1,8 +1,8 @@
 {
-  "id": "job_591602df5e204ffa7846b47b",
+  "id": "job_7b3406999f17fff9ce5a83e7",
   "mode": "driver",
-  "publishedAt": "2026-12-26T07:19:00.793Z",
-  "startedAt": "2026-12-26T07:17:08.051Z",
+  "publishedAt": "2026-12-26T09:57:20.881Z",
+  "startedAt": "2026-12-26T09:54:38.076Z",
   "outcome": "failed",
   "captureMode": "rolling",
   "runUrl": null,
@@ -13,13 +13,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 0,
+      "durationMs": 30,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 25,
-          "readyMs": 557
+          "acceptMs": 8,
+          "readyMs": 586
         }
       ]
     },
@@ -33,8 +33,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 11,
-          "readyMs": 67
+          "acceptMs": 8,
+          "readyMs": 55
         }
       ]
     },
@@ -48,13 +48,28 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 10,
-          "readyMs": 72
+          "acceptMs": 8,
+          "readyMs": 57
         }
       ]
     },
     {
       "ordinal": 4,
+      "coverage": "observed",
+      "state": "passed",
+      "exitCode": 0,
+      "durationMs": 10,
+      "points": [
+        {
+          "role": "pre",
+          "state": "deleted",
+          "acceptMs": 8,
+          "readyMs": 61
+        }
+      ]
+    },
+    {
+      "ordinal": 5,
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
@@ -64,22 +79,7 @@
           "role": "pre",
           "state": "deleted",
           "acceptMs": 9,
-          "readyMs": 63
-        }
-      ]
-    },
-    {
-      "ordinal": 5,
-      "coverage": "observed",
-      "state": "passed",
-      "exitCode": 0,
-      "durationMs": 10,
-      "points": [
-        {
-          "role": "pre",
-          "state": "deleted",
-          "acceptMs": 11,
-          "readyMs": 85
+          "readyMs": 51
         }
       ]
     },
@@ -93,8 +93,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 11,
-          "readyMs": 60
+          "acceptMs": 6,
+          "readyMs": 64
         }
       ]
     },
@@ -108,8 +108,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 12,
-          "readyMs": 68
+          "acceptMs": 7,
+          "readyMs": 67
         }
       ]
     },
@@ -123,8 +123,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 9,
-          "readyMs": 66
+          "acceptMs": 8,
+          "readyMs": 55
         }
       ]
     },
@@ -133,13 +133,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 10,
+      "durationMs": 0,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 10,
-          "readyMs": 65
+          "acceptMs": 7,
+          "readyMs": 47
         }
       ]
     },
@@ -148,13 +148,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 10,
+      "durationMs": 0,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 9,
-          "readyMs": 63
+          "acceptMs": 7,
+          "readyMs": 50
         }
       ]
     },
@@ -168,8 +168,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 7,
-          "readyMs": 59
+          "acceptMs": 8,
+          "readyMs": 50
         }
       ]
     },
@@ -183,8 +183,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 10,
-          "readyMs": 57
+          "acceptMs": 8,
+          "readyMs": 49
         }
       ]
     },
@@ -198,8 +198,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 9,
-          "readyMs": 72
+          "acceptMs": 6,
+          "readyMs": 48
         }
       ]
     },
@@ -208,13 +208,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 10,
+      "durationMs": 0,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
           "acceptMs": 8,
-          "readyMs": 56
+          "readyMs": 54
         }
       ]
     },
@@ -223,13 +223,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 10,
+      "durationMs": 0,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 9,
-          "readyMs": 629
+          "acceptMs": 10,
+          "readyMs": 48
         }
       ]
     },
@@ -243,28 +243,13 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 7,
-          "readyMs": 67
+          "acceptMs": 5,
+          "readyMs": 446
         }
       ]
     },
     {
       "ordinal": 17,
-      "coverage": "observed",
-      "state": "passed",
-      "exitCode": 0,
-      "durationMs": 10,
-      "points": [
-        {
-          "role": "pre",
-          "state": "deleted",
-          "acceptMs": 5,
-          "readyMs": 52
-        }
-      ]
-    },
-    {
-      "ordinal": 18,
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
@@ -274,7 +259,22 @@
           "role": "pre",
           "state": "deleted",
           "acceptMs": 7,
-          "readyMs": 56
+          "readyMs": 50
+        }
+      ]
+    },
+    {
+      "ordinal": 18,
+      "coverage": "observed",
+      "state": "passed",
+      "exitCode": 0,
+      "durationMs": 10,
+      "points": [
+        {
+          "role": "pre",
+          "state": "deleted",
+          "acceptMs": 6,
+          "readyMs": 48
         }
       ]
     },
@@ -288,8 +288,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 10,
-          "readyMs": 66
+          "acceptMs": 6,
+          "readyMs": 51
         }
       ]
     },
@@ -303,8 +303,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 13,
-          "readyMs": 75
+          "acceptMs": 6,
+          "readyMs": 51
         }
       ]
     },
@@ -318,8 +318,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 10,
-          "readyMs": 66
+          "acceptMs": 7,
+          "readyMs": 50
         }
       ]
     },
@@ -328,13 +328,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 10,
+      "durationMs": 0,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 10,
-          "readyMs": 66
+          "acceptMs": 6,
+          "readyMs": 54
         }
       ]
     },
@@ -348,8 +348,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 10,
-          "readyMs": 692
+          "acceptMs": 8,
+          "readyMs": 54
         }
       ]
     },
@@ -358,13 +358,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 10,
+      "durationMs": 0,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 5,
-          "readyMs": 70
+          "acceptMs": 6,
+          "readyMs": 475
         }
       ]
     },
@@ -373,13 +373,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 0,
+      "durationMs": 10,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 9,
-          "readyMs": 72
+          "acceptMs": 6,
+          "readyMs": 49
         }
       ]
     },
@@ -388,13 +388,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 0,
+      "durationMs": 10,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 8,
-          "readyMs": 65
+          "acceptMs": 6,
+          "readyMs": 54
         }
       ]
     },
@@ -403,13 +403,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 0,
+      "durationMs": 10,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 9,
-          "readyMs": 71
+          "acceptMs": 6,
+          "readyMs": 59
         }
       ]
     },
@@ -423,8 +423,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 8,
-          "readyMs": 75
+          "acceptMs": 7,
+          "readyMs": 50
         }
       ]
     },
@@ -438,8 +438,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 10,
-          "readyMs": 82
+          "acceptMs": 9,
+          "readyMs": 62
         }
       ]
     },
@@ -448,13 +448,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 10,
+      "durationMs": 0,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 8,
-          "readyMs": 72
+          "acceptMs": 11,
+          "readyMs": 73
         }
       ]
     },
@@ -463,7 +463,7 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 0,
+      "durationMs": 10,
       "points": []
     },
     {
@@ -476,8 +476,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 8,
-          "readyMs": 70
+          "acceptMs": 6,
+          "readyMs": 58
         }
       ]
     },
@@ -491,8 +491,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 9,
-          "readyMs": 72
+          "acceptMs": 7,
+          "readyMs": 531
         }
       ]
     },
@@ -522,8 +522,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 13,
-          "readyMs": 454
+          "acceptMs": 8,
+          "readyMs": 65
         }
       ]
     },
@@ -532,13 +532,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 10,
+      "durationMs": 0,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 8,
-          "readyMs": 54
+          "acceptMs": 5,
+          "readyMs": 58
         }
       ]
     },
@@ -547,7 +547,7 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 10,
+      "durationMs": 0,
       "points": []
     },
     {
@@ -555,7 +555,7 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 0,
+      "durationMs": 10,
       "points": []
     },
     {
@@ -563,13 +563,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 10,
+      "durationMs": 0,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
           "acceptMs": 8,
-          "readyMs": 80
+          "readyMs": 66
         }
       ]
     },
@@ -578,13 +578,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 0,
+      "durationMs": 10,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 6,
-          "readyMs": 54
+          "acceptMs": 9,
+          "readyMs": 59
         }
       ]
     },
@@ -601,7 +601,7 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 0,
+      "durationMs": 10,
       "points": []
     },
     {
@@ -614,8 +614,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 8,
-          "readyMs": 63
+          "acceptMs": 7,
+          "readyMs": 59
         }
       ]
     },
@@ -629,8 +629,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 6,
-          "readyMs": 56
+          "acceptMs": 5,
+          "readyMs": 80
         }
       ]
     },
@@ -655,13 +655,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 10,
+      "durationMs": 20,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 5,
-          "readyMs": 54
+          "acceptMs": 11,
+          "readyMs": 520
         }
       ]
     },
@@ -670,13 +670,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 0,
+      "durationMs": 10,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 10,
-          "readyMs": 77
+          "acceptMs": 11,
+          "readyMs": 75
         }
       ]
     },
@@ -698,8 +698,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 8,
-          "readyMs": 70
+          "acceptMs": 6,
+          "readyMs": 50
         }
       ]
     },
@@ -708,19 +708,19 @@
       "coverage": "observed",
       "state": "failed",
       "exitCode": 1,
-      "durationMs": 140,
+      "durationMs": 170,
       "points": [
         {
           "role": "pre",
           "state": "deleting",
           "acceptMs": 7,
-          "readyMs": 53
+          "readyMs": 55
         },
         {
           "role": "failure",
           "state": "deleting",
-          "acceptMs": 6,
-          "readyMs": 54
+          "acceptMs": 8,
+          "readyMs": 61
         }
       ]
     }
@@ -730,17 +730,17 @@
       "stepOrdinal": 52,
       "patched": false,
       "counts": {
-        "requested": 3,
-        "launched": 3,
-        "completed": 3,
+        "requested": 20,
+        "launched": 20,
+        "completed": 20,
         "passed": 0,
-        "commandFailed": 3,
+        "commandFailed": 20,
         "timedOut": 0,
         "infraFailed": 0,
         "canceled": 0,
         "pending": 0
       },
-      "summary": "The failure was reproduced in all 3 completed replays."
+      "summary": "The failure was reproduced in all 20 completed replays."
     },
     {
       "stepOrdinal": 52,
@@ -756,7 +756,7 @@
         "canceled": 0,
         "pending": 0
       },
-      "summary": "The step passed in all 1 completed replay."
+      "summary": "The step passed in the only completed replay."
     }
   ]
 }
