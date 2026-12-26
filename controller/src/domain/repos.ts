@@ -30,7 +30,10 @@ export class Repos {
     return this.#add(user.id, () => [user.id], input);
   }
 
-  /** By whoever runs the server, for the owners it is configured with. Each of them still has to sign in to see it. */
+  /**
+   * By whoever runs the server, for the owners it is configured with. Each of them still has to sign in to see it. For a
+   * repository that is enrolled already this changes its settings, which workflow and branch are trusted among them.
+   */
   enrollOnServer(ownerIds: readonly number[], input: Enroll): Promise<RepoRow> {
     const user = this.#db.prepare(
       `INSERT INTO users (id, kind, github_user_id, login, created_at) VALUES (?, 'github', ?, ?, ?)
@@ -46,8 +49,33 @@ export class Repos {
     return this.#db
       .transaction((): RepoRow => {
         const taken = this.#db
-          .prepare('SELECT id FROM repos WHERE github_repo_id = ? OR full_name = ?')
-          .get(input.githubRepoId, input.fullName);
+          .prepare('SELECT id, github_repo_id FROM repos WHERE github_repo_id = ? OR full_name = ?')
+          .get(input.githubRepoId, input.fullName) as { id: string; github_repo_id: number } | undefined;
+        if (actor === 'server' && taken?.github_repo_id === input.githubRepoId) {
+          this.#db
+            .prepare(
+              `UPDATE repos SET installation_id = ?, full_name = ?, trusted_ref = ?, trusted_workflow = ?, eligibility = ?, eligibility_reason = ?,
+                                capture_mode = ?, retention_hours = ?, policy_version = policy_version + 1, updated_at = ? WHERE id = ?`,
+            )
+            .run(
+              input.installationId,
+              input.fullName,
+              input.trustedRef,
+              input.trustedWorkflow,
+              eligibility,
+              reason,
+              input.captureMode,
+              input.retentionHours,
+              now,
+              taken.id,
+            );
+          for (const member of members()) {
+            this.#db.prepare('INSERT INTO repo_members (repo_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING').run(taken.id, member);
+          }
+          const detail = `${input.trustedWorkflow} ${input.trustedRef} ${input.captureMode} ${input.retentionHours}h`;
+          audit(this.#db, this.#clock, { actor, action: 'repo.update', target: taken.id, outcome: 'allowed', detail });
+          return this.#get(taken.id);
+        }
         if (taken !== undefined) throw new AppError(409, 'already_enrolled', 'This repository is already enrolled.');
         const id = newId('repo');
         this.#db

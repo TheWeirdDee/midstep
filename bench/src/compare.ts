@@ -39,6 +39,8 @@ export interface ComparedJob {
   /** How long each point took, by the controller's clock. */
   readonly captureMs: readonly number[];
   readonly uncaptured: number;
+  /** Which points the controller was set to take and keep. */
+  readonly mode: string | null;
   readonly used: Used | null;
 }
 export interface Comparison {
@@ -113,6 +115,7 @@ export function readJob(job: WorkflowJob, log: string, db: Db, samples: readonly
     work: times?.work ?? null,
     captureMs: captured,
     uncaptured: counted?.n ?? 0,
+    mode: of<{ mode: string }>('SELECT effective_mode AS mode FROM jobs WHERE github_job_id = ?')[0]?.mode ?? null,
     used: times === null ? null : usedBetween(samples, times.began, times.ended),
   };
 }
@@ -222,6 +225,7 @@ export function markdown(comparison: Comparison): string {
     `- Report made: ${comparison.generatedAt}, by Midstep commit ${comparison.gitSha ?? 'unknown'}`,
     `- virtax ${host.virtaxBuild}, SDK ${host.sdkVersion}, ${host.virtualization}, a server with ${host.processors} processors`,
     `- ${rounds} rounds. In each, one job had Midstep’s step shell and one had GitHub’s bash. Workflow, runner image and machine size were the same, who went first changed from round to round, and one job ran at a time`,
+    `- Capture mode: ${[...new Set(jobs.map((job) => job.mode ?? 'unknown'))].join(', ')}`,
     `- Failed: ${jobs.filter((j) => j.capture === 'on' && !good(j)).length} of ${jobs.filter((j) => j.capture === 'on').length} captured jobs, ${jobs.filter((j) => j.capture === 'off' && !good(j)).length} of ${jobs.filter((j) => j.capture === 'off').length} others`,
     '',
     '## Time',

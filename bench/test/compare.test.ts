@@ -92,7 +92,7 @@ test('the report counts failed jobs, compares inside a round, and says what each
     return readJob(row, log(wait), db, [])!;
   };
   const jobs = [job(1, 'on', 150), job(1, 'off', 0), job(2, 'off', 10), job(2, 'on', 130), job(3, 'on', 0, 'failure'), job(3, 'off', 20)];
-  expect(jobs[0]).toMatchObject({ round: 1, capture: 'on', githubMs: 38_000, uncaptured: 0, captureMs: [], used: null });
+  expect(jobs[0]).toMatchObject({ round: 1, capture: 'on', githubMs: 38_000, uncaptured: 0, captureMs: [], mode: null, used: null });
   const stats = compare(jobs);
   const stat = (title: string) => stats.find((s) => s.title === title);
   expect(stat('The whole job, captured')).toMatchObject({ n: 2, failures: 1, p95: null });

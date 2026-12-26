@@ -9,7 +9,7 @@ import { GitHubClient, GitHubError } from './client.ts';
 const USAGE = `usage: npm run enroll -- --repo OWNER/NAME --workflow FILE --no-secrets [--branch main] [--capture MODE] [--hours 24]
 
 Lets one workflow on one branch of a repository use Midstep. Run it where the controller runs, with its settings.
-The GitHub App has to be installed on the repository.
+The GitHub App has to be installed on the repository. For a repository that is enrolled already this changes the settings.
   --workflow     its path, such as .github/workflows/midstep-demo.yml
   --no-secrets   says that its jobs use no secrets. A point holds everything that a job holds
   --capture      ${enrollRequest.shape.captureMode.unwrap().options.join(', ')}`;
@@ -59,7 +59,9 @@ async function main(): Promise<number> {
   const repo = await new Repos(db, systemClock, github)
     .enrollOnServer(config.github.ownerIds, { ...input.data, fullName, githubRepoId, installationId })
     .finally(() => db.close());
-  console.log(`${repo.full_name}: ${repo.eligibility}${repo.eligibility_reason === null ? '' : ` (${repo.eligibility_reason})`}`);
+  console.log(
+    `${repo.full_name}, ${repo.trusted_workflow} on ${repo.trusted_ref}: ${repo.eligibility}${repo.eligibility_reason === null ? '' : ` (${repo.eligibility_reason})`}`,
+  );
   return repo.eligibility === 'eligible' ? 0 : 1;
 }
 

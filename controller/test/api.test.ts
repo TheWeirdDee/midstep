@@ -415,7 +415,15 @@ describe('repositories', () => {
     };
     const repos = new Repos(h.db, h.clock, h.github);
     expect(await repos.enrollOnServer([OWNER, OWNER + 1], input)).toMatchObject({ eligibility: 'eligible' });
-    await expect(repos.enrollOnServer([OWNER], input)).rejects.toMatchObject({ code: 'already_enrolled' });
+    // Once more changes what is trusted. Another repository cannot take the name.
+    const other = { ...input, trustedWorkflow: '.github/workflows/other.yml', retentionHours: 1 };
+    expect(await repos.enrollOnServer([OWNER], other)).toMatchObject({
+      trusted_workflow: '.github/workflows/other.yml',
+      retention_hours: 1,
+      policy_version: 2,
+    });
+    await expect(repos.enrollOnServer([OWNER], { ...input, githubRepoId: 5 })).rejects.toMatchObject({ code: 'already_enrolled' });
+    expect(h.count('SELECT COUNT(*) AS n FROM repos')).toBe(1);
     expect(h.db.prepare(`SELECT actor, outcome FROM audit_events WHERE action = 'repo.enroll'`).all()).toEqual([
       { actor: 'server', outcome: 'allowed' },
     ]);
