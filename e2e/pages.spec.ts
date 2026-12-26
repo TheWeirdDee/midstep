@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
+import { evidenceReport } from '@midstep/contract';
 import type { Page } from '@playwright/test';
-import { BARE } from '../playwright.config.ts';
+import { BARE, UNMEASURED } from '../playwright.config.ts';
 import { expect, NOBODY, openRun, signIn, test } from './fixtures.ts';
 
 const PUBLIC = [
@@ -75,13 +77,31 @@ test('a copy of the repository with no configuration says what is missing', asyn
   await page.goto(BARE);
   await expect(page.getByRole('contentinfo')).toContainText('Infrastructure not connected');
   await holds(page);
-  await page.goto(`${BARE}/report`);
-  await expect(page.getByText('No live run has been recorded yet').first()).toBeVisible();
-  await holds(page);
-  await page.goto(`${BARE}/runs`);
-  await expect(page.getByText('No run has been published yet.')).toBeVisible();
   await page.goto(`${BARE}/app`);
   await expect(page.getByText('Nobody can sign in yet.')).toBeVisible();
+  await holds(page);
+});
+
+test('a copy of the repository shows the run that is recorded in it, and nothing else', async ({ page }) => {
+  const recorded = evidenceReport.parse(JSON.parse(readFileSync('results/summary.json', 'utf8')));
+  const passed = recorded.checks.filter((c) => c.result === 'pass').length;
+  await page.goto(`${BARE}/report`);
+  await expect(page.getByText(`${passed} of ${recorded.checks.length} passed.`)).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Checks', exact: true }).last().getByRole('row')).toHaveCount(recorded.checks.length + 1);
+  await holds(page);
+  await page.goto(`${BARE}/runs`);
+  await expect(page.getByRole('region', { name: /^Run / })).toHaveCount(1);
+  await holds(page);
+  await page.goto(BARE);
+  await holds(page);
+});
+
+test('without a recorded run the pages say so', async ({ page }) => {
+  await page.goto(`${UNMEASURED}/report`);
+  await expect(page.getByText('No live run has been recorded yet').first()).toBeVisible();
+  await holds(page);
+  await page.goto(`${UNMEASURED}/runs`);
+  await expect(page.getByText('No run has been published yet.')).toBeVisible();
   await holds(page);
 });
 
