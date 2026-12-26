@@ -37,6 +37,7 @@ export interface Faults {
   sharedDatabase?: boolean;
   noGit?: boolean;
   runnerSurvives?: boolean;
+  keyStays?: boolean;
   patchRefused?: boolean;
   /** A replay goes on past its time limit and is then reported as an ordinary failure. */
   timeoutIgnored?: boolean;
@@ -156,6 +157,7 @@ export function simulateGuests(port: VirtaxPort, faults: Faults = {}, broker: Br
       return result(`memory_sha256=${hash}\nkeeper=${memory.keeper}\npostgres_started=${memory.postgres}\n`);
     }
     if (shell.includes('network-step.sh')) return result('', fork && faults.forkHasNetwork !== true ? 1 : 0);
+    if (shell.includes('.credentials*')) return result(faults.keyStays === true ? '.credentials\n.runner\n' : '');
     if (shell.includes('seq ')) {
       const times = Number(/seq (\d+)/.exec(shell)![1]);
       memory.runs += times;

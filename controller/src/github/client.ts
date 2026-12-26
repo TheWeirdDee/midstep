@@ -175,6 +175,17 @@ export class GitHubClient implements GitHubApi {
     return { runnerId: body.runner.id, encoded: body.encoded_jit_config };
   }
 
+  /** Whether GitHub still has this runner's registration. Without one, nobody can use the runner's key. */
+  async knowsRunner(repo: RepoRef, runnerId: number): Promise<boolean> {
+    try {
+      await this.#request(repo, { administration: 'read' }, 'GET', `actions/runners/${runnerId}`);
+      return true;
+    } catch (error) {
+      if (error instanceof GitHubError && error.status === 404) return false;
+      throw error;
+    }
+  }
+
   async removeRunner(repo: RepoRef, runnerId: number): Promise<void> {
     try {
       await this.#request(repo, { administration: 'write' }, 'DELETE', `actions/runners/${runnerId}`);

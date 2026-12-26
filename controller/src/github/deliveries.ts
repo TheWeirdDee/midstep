@@ -46,6 +46,14 @@ export class Deliveries {
       )
       .run(deliveryId, delivery.event, digest, JSON.stringify(delivery.payload), this.#clock.now());
     if (inserted.changes === 1) return 'accepted';
+    // GitHub sends the same id again when somebody presses Redeliver. An event that was given up on gets another chance.
+    const again = this.#db
+      .prepare(
+        `UPDATE webhook_deliveries SET state = 'received', attempts = 0, next_attempt_at = 0, outcome = NULL, processed_at = NULL
+         WHERE delivery_id = ? AND body_sha256 = ? AND state = 'failed'`,
+      )
+      .run(deliveryId, digest);
+    if (again.changes === 1) return 'accepted';
     const { body_sha256 } = this.#db.prepare('SELECT body_sha256 FROM webhook_deliveries WHERE delivery_id = ?').get(deliveryId) as {
       body_sha256: string;
     };

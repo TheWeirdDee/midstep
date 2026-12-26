@@ -23,6 +23,8 @@ interface Story {
   readonly log?: (log: string) => string;
   /** Whether GitHub's record is another one after the replays. */
   readonly changes?: boolean;
+  /** Whether GitHub still has the runner's registration. */
+  readonly registered?: boolean;
   /** What becomes of each check on the commit by the time of the second look. */
   readonly later?: (check: Awaited<ReturnType<GitHubRecords['checkRuns']>>[number]) => Awaited<ReturnType<GitHubRecords['checkRuns']>>;
   /** Faults that begin when the driver is done and the job is looked at. */
@@ -100,6 +102,7 @@ async function examined(story: Story = {}) {
       let looked = 0;
       const github: GitHubRecords = {
         job: async () => ({ status: 'completed', job: { ...job, run_attempt: (asked += 1) > 1 && story.changes === true ? 2 : 1 } }),
+        knowsRunner: async () => story.registered === true,
         jobLog: async () => (story.log ?? ((log) => log))(text),
         // Another workflow of the same commit ends in the meantime. That is not a change of ours.
         checkRuns: async () => {
@@ -167,6 +170,8 @@ test.each([
   ['the job reports twice', { later: (c) => (c.name === 'orders' ? [c, { ...c, id: 9 }] : [c]) }, ['github.unchanged']],
   ['a copy has a network', { faults: { forkHasNetwork: true } }, ['copy.isolation']],
   ['the runner lives on in a copy', { faults: { runnerSurvives: true } }, ['copy.runner']],
+  ['GitHub still knows the runner', { registered: true }, ['copy.registration']],
+  ['the key of the runner is in a copy', { faults: { keyStays: true } }, ['copy.registration']],
   ['the change does not apply', { faults: { patchRefused: true } }, ['job.patch']],
 ] as [string, Story, string[]][])('when %s, only the check for that fails', async (_, story, expected) => {
   expect((await examined(story)).failed).toEqual(expected);

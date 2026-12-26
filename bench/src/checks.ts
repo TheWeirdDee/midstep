@@ -47,6 +47,7 @@ export const GITHUB_CHECKS = {
   'inspect.workspace': 'The copy’s workspace is at the commit that GitHub ran',
   'inspect.terminal': 'A database query typed into a terminal in the copy is answered, and the ticket for it works once',
   'copy.runner': 'No program of GitHub’s runner is alive in the copy, and no step shell',
+  'copy.registration': 'GitHub does not know the job’s runner any more, and the files with its key are not in the copy',
   'copy.isolation': 'The original reached GitHub, and a copy reaches nothing',
   'copy.packets': 'Seen from the server: no packet of a copy leaves it',
   'copy.apart': 'Two copies share no machine, network or disk, and do not see each other’s writes',

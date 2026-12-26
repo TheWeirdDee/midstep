@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import type { BatchView, JobDetail, SessionView } from '@midstep/contract';
 import { Evidence } from '../src/evidence/evidence.ts';
 import { ProviderError, type VirtaxPort } from '../src/virtax/port.ts';
+import type { JobRow } from '../src/domain/rows.ts';
 import { Harness, OWNER } from './harness.ts';
 
 /**
@@ -327,6 +328,161 @@ describe('the barrier', () => {
     await h.rounds(1);
     expect(h.points()).toHaveLength(1);
     expect((await register(machine, { nonce: 'nonce-other-0000000001' })).verdict).toBe('uncaptured');
+  });
+});
+
+describe('a point whose time is up', () => {
+  test('starts nothing any more, also before it is swept away', async () => {
+    h = await Harness.start();
+    const { job, failed } = await h.failedJob();
+    h.clock.advance(24 * 3_600_000 + 1000);
+    await h.signIn();
+    for (const [path, body] of [
+      ['inspect', undefined],
+      ['replays', { count: 1 }],
+    ] as const) {
+      const answer = await h.write('POST', `/api/jobs/${job.id}/steps/${failed.id}/${path}`, body);
+      expect(answer.statusCode).toBe(409);
+      expect(answer.json()).toMatchObject({ error: { code: 'point_evicted', message: 'The retention period ended.' } });
+    }
+    expect(h.points().map(({ role, state }) => `${role} ${state}`)).toEqual(['pre deleted', 'pre ready', 'failure ready']);
+    await h.rounds();
+    expect(h.points().every((point) => point.state === 'deleted')).toBe(true);
+    expect(await owned()).toEqual([]);
+    expect(h.count('SELECT COUNT(*) AS n FROM reservations WHERE released_at IS NULL')).toBe(0);
+    // What was recorded about the job stays.
+    expect((await h.get(`/api/jobs/${job.id}`)).json<JobDetail>().steps.find((step) => step.id === failed.id)?.state).toBe('failed');
+  });
+
+  test('is not taken away from a replay that has already started', async () => {
+    let go: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (go = resolve));
+    h = await Harness.start({
+      wrapPort: (port) => ({ ...port, startFork: async (spec) => (await gate, port.startFork(spec)) }),
+    });
+    const { job, failed } = await h.failedJob();
+    // One minute before the end.
+    h.clock.advance(24 * 3_600_000 - 60_000);
+    await h.signIn();
+    expect((await h.write('POST', `/api/jobs/${job.id}/steps/${failed.id}/replays`, { count: 1 })).statusCode).toBe(202);
+    await h.runtime.tick();
+    h.clock.advance(61_000);
+    await h.runtime.tick();
+    const pre = () => h.points().findLast((point) => point.role === 'pre')!;
+    expect(pre().state).toBe('ready');
+    expect((await h.write('POST', `/api/jobs/${job.id}/steps/${failed.id}/replays`, { count: 1 })).statusCode).toBe(409);
+    go();
+    await h.runtime.idle();
+    expect(h.db.prepare('SELECT state, exit_code FROM replay_attempts').all()).toEqual([{ state: 'command_failed', exit_code: 1 }]);
+    await h.rounds();
+    expect(pre().state).toBe('deleted');
+    expect(await owned()).toEqual([]);
+  });
+});
+
+describe('two jobs at once', () => {
+  const nonce = (machine: string, ordinal: number) => `nonce-${machine}-${ordinal}`.padEnd(20, '0');
+
+  test('each has its own machine, steps and points, and cannot use what belongs to the other', async () => {
+    h = await Harness.start({ env: { MIDSTEP_MAX_ORIGINALS: '2', MIDSTEP_MAX_MACHINES: '4' } });
+    await h.enroll();
+    for (const id of [1, 2]) await h.webhook('workflow_job', { action: 'queued', workflow_job: h.workflowJob({ id }) });
+    await h.rounds(2);
+    const jobOf = (id: number) => h.db.prepare('SELECT * FROM jobs WHERE github_job_id = ?').get(id) as JobRow;
+    for (const id of [1, 2]) {
+      const { runner_name } = jobOf(id);
+      await h.webhook('workflow_job', { action: 'in_progress', workflow_job: h.workflowJob({ id, runner_name, runner_id: 500 + id }) });
+    }
+    await h.rounds(1);
+    const [one, two] = [jobOf(1).machine_id!, jobOf(2).machine_id!];
+    expect(new Set([one, two]).size).toBe(2);
+
+    const [first, second] = await Promise.all([one, two].map((machine) => h.barrier(machine, 'pre', 1, nonce(machine, 1))));
+    expect([first!.verdict, second!.verdict]).toEqual(['release', 'release']);
+    for (const op of ['arm', 'poll', 'abandon']) {
+      expect(await h.ask({ op, machine: two, barrier: first!.barrier, nonce: nonce(one, 1) })).toEqual({
+        verdict: 'hold',
+        reason: 'barrier_mismatch',
+      });
+    }
+    await h.ask({ op: 'finish', machine: one, ordinal: 1, nonce: nonce(one, 1), exitCode: 1, durationMs: 1 });
+    // The other machine says that the step of the first one passed. That changes nothing.
+    await h.ask({ op: 'finish', machine: two, ordinal: 1, nonce: nonce(one, 1), exitCode: 0, durationMs: 1 });
+    await h.ask({ op: 'finish', machine: two, ordinal: 1, nonce: nonce(two, 1), exitCode: 0, durationMs: 1 });
+    expect((await h.barrier(one, 'failure', 1, nonce(one, 1))).verdict).toBe('release');
+    for (const [id, conclusion] of [
+      [1, 'failure'],
+      [2, 'success'],
+    ] as const) {
+      const { runner_name } = jobOf(id);
+      await h.webhook('workflow_job', { action: 'completed', workflow_job: h.workflowJob({ id, runner_name, conclusion }) });
+    }
+    await h.rounds();
+    const left = h.db
+      .prepare(
+        `SELECT j.github_job_id AS id, p.role, p.source_machine AS machine FROM points p JOIN jobs j ON j.id = p.job_id WHERE p.state = 'ready' ORDER BY p.role`,
+      )
+      .all();
+    expect(left).toEqual([
+      { id: 1, role: 'failure', machine: one },
+      { id: 1, role: 'pre', machine: one },
+    ]);
+    expect([jobOf(1).state, jobOf(2).state]).toEqual(['failed', 'passed']);
+    expect(await machines()).toEqual([]);
+  });
+
+  test('the second waits when there is room for one', async () => {
+    h = await Harness.start();
+    await h.enroll();
+    for (const id of [1, 2]) await h.webhook('workflow_job', { action: 'queued', workflow_job: h.workflowJob({ id }) });
+    await h.rounds(2);
+    const states = () => (h.db.prepare('SELECT state FROM jobs ORDER BY github_job_id').all() as { state: string }[]).map((j) => j.state);
+    expect(states()).toEqual(['provisioning', 'queued']);
+    await h.webhook('workflow_job', { action: 'completed', workflow_job: h.workflowJob({ id: 1, conclusion: 'cancelled' }) });
+    await h.rounds(3);
+    expect(states()).toEqual(['canceled', 'provisioning']);
+  });
+});
+
+describe('when there is no space left', () => {
+  test('on the cluster, the step runs without a point and the job goes on', async () => {
+    h = await Harness.start({
+      wrapPort: (port) => ({ ...port, capture: () => Promise.reject(new ProviderError('exhausted', 'no-space', 'x')) }),
+    });
+    const { machine } = await h.running();
+    expect(await h.step(machine, 1, 0)).toEqual(['uncaptured', 'ok']);
+    expect(await h.step(machine, 2, 1)).toEqual(['uncaptured', 'ok', 'uncaptured']);
+    await h.completed('failure');
+    await h.rounds();
+    const { job, steps } = { job: h.job(), steps: h.steps() };
+    expect(job.state).toBe('failed');
+    expect(h.points().map(({ state, reason }) => `${state} ${reason}`)).toEqual(Array(3).fill('failed provider_exhausted'));
+    const refused = await h.write('POST', `/api/jobs/${job.id}/steps/${steps[1]!.id}/replays`, { count: 1 });
+    expect(refused.json()).toMatchObject({ error: { code: 'point_failed' } });
+    expect(await owned()).toEqual([]);
+  });
+
+  test('for the database, nothing is acknowledged that was not written down, and work goes on afterwards', async () => {
+    h = await Harness.start();
+    const { machine } = await h.running();
+    const pages = h.db.pragma('page_count', { simple: true }) as number;
+    h.db.pragma(`max_page_count = ${pages}`);
+    const refused = async () => {
+      const answers = [];
+      for (let i = 0; i < 40; i += 1) {
+        answers.push((await h.webhook('workflow_job', { action: 'queued', workflow_job: h.workflowJob({ id: 9100 + i }) })).statusCode);
+      }
+      return answers;
+    };
+    const codes = await refused();
+    // GitHub shows these as failed, so they can be sent again.
+    expect(codes).toContain(500);
+    expect(h.count('SELECT COUNT(*) AS n FROM webhook_deliveries')).toBe(2 + codes.filter((code) => code === 202).length);
+    h.db.pragma('max_page_count = 1073741823');
+    expect(await h.step(machine, 1, 0)).toEqual(['release', 'ok']);
+    await h.completed('success');
+    await h.rounds();
+    expect(h.db.prepare('SELECT state FROM jobs WHERE github_job_id = 9001').get()).toEqual({ state: 'passed' });
   });
 });
 

@@ -12,7 +12,7 @@ import { DriverGuest, readRepoFile } from './guest.ts';
 import { PacketWatch } from './packets.ts';
 import { sleep, until } from './wait.ts';
 
-export type GitHubRecords = Pick<GitHubClient, 'job' | 'jobLog' | 'checkRuns'>;
+export type GitHubRecords = Pick<GitHubClient, 'job' | 'jobLog' | 'checkRuns' | 'knowsRunner'>;
 export interface ExamineOptions {
   readonly replays: number;
   readonly packets: boolean;
@@ -30,6 +30,10 @@ interface Printed {
   readonly keeper: string;
   readonly postgresStarted: string;
 }
+
+/** Names the files that a runner is registered with, if there are any. The runner writes the first three itself. */
+const LEFT_OF_REGISTRATION =
+  'cd /opt/actions-runner && find . /run/midstep -maxdepth 1 \\( -name ".credentials*" -o -name .runner -o -name .jitconfig -o -name jit.b64 \\) -printf "%f\\n"';
 
 const steps = (n: number) => `${n} step${n === 1 ? '' : 's'}`;
 /** Everything GitHub says about a job that something else could have changed. */
@@ -186,6 +190,12 @@ export async function examine(runtime: Runtime, github: GitHubRecords, job: JobR
       const alive = names.filter((name) => /^(Runner\.|midstep-shell)/.test(name));
       expect(alive.length === 0, `${alive.length} of its programs are still alive`);
       return `none among ${names.length} processes; what the job started is there: Postgres and the keeper`;
+    });
+    await checks.run('copy.registration', async () => {
+      expect(!(await github.knowsRunner(ref, job.runner_id!)), 'GitHub still has the registration');
+      const kept = await a.guest.must(['/bin/bash', '-c', LEFT_OF_REGISTRATION]);
+      expect(kept.trim() === '', `in the copy: ${kept.trim().split('\n').join(', ')}`);
+      return 'GitHub answers that there is no such runner; none of the files that it kept its key in is in the copy';
     });
 
     const b = await open();

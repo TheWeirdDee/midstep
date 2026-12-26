@@ -229,6 +229,24 @@ describe('webhooks', () => {
     expect(h.count('SELECT COUNT(*) AS n FROM jobs')).toBe(1);
   });
 
+  test('that were given up on are worked on again when GitHub sends them again', async () => {
+    h = await Harness.start();
+    await h.enroll();
+    h.github.failure = new GitHubError(503, null);
+    await h.webhook('workflow_job', queued(), { delivery: 'delivery-again' });
+    for (let i = 0; i < 8; i += 1) {
+      await h.rounds(1);
+      h.clock.advance(60_000);
+    }
+    expect(h.db.prepare('SELECT state, outcome FROM webhook_deliveries').get()).toEqual({ state: 'failed', outcome: 'github_503' });
+    h.github.failure = null;
+    // The same id, as when somebody presses Redeliver on GitHub.
+    expect((await h.webhook('workflow_job', queued(), { delivery: 'delivery-again' })).json()).toEqual({ outcome: 'accepted' });
+    expect((await h.webhook('workflow_job', queued(), { delivery: 'delivery-again' })).json()).toEqual({ outcome: 'duplicate' });
+    await h.rounds(1);
+    expect(h.count('SELECT COUNT(*) AS n FROM jobs')).toBe(1);
+  });
+
   test('in the wrong order still end in the right place', async () => {
     h = await Harness.start();
     await h.enroll();
