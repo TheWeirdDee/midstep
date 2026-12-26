@@ -12,7 +12,7 @@ case ${1-} in
     now=$(cut -d. -f1 /proc/uptime) hz=$(getconf CLK_TCK)
     printf '%7s %-12s %9s  %s\n' PID USER 'UP (s)' COMMAND
     for dir in /proc/[0-9]*; do
-      stat=$(<"$dir/stat") 2>/dev/null || continue
+      { stat=$(<"$dir/stat"); } 2>/dev/null || continue
       name=${stat#*(} name=${name%)*} rest=${stat##*) }
       read -ra field <<<"$rest"
       [[ ${field[0]} == [ZX] ]] && continue # it has ended

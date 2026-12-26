@@ -196,6 +196,24 @@ if ((await ok(['image', 'inspect', '--format', '{{json .Config.Entrypoint}}', im
     );
     assert.ok(left.includes('midstep-entrypo'), 'the machine’s first program is gone');
     step('the machine stays when its runner is ended, and nothing of the runner is left in the list');
+
+    // A point is taken while the step shell asks a question. Here nobody answers it, so it is still waiting.
+    const asking = await run(`set -e
+      cp /bin/sleep /tmp/waiting
+      printf '#!/bin/bash\\nexec /tmp/waiting 60\\n' >/tmp/curl && chmod 0755 /tmp/curl
+      echo 'curl=/tmp/curl' >>/opt/midstep/etc/shim.conf
+      echo true >/tmp/step.sh
+      (cd /tmp && setsid runuser -u runner -- /opt/midstep/bin/midstep-shell /tmp/step.sh >/dev/null 2>&1) &
+      for ((i = 0; i < 200; i++)); do grep -qx waiting /proc/[0-9]*/comm 2>/dev/null && break; sleep 0.05; done
+      cat /proc/[0-9]*/comm 2>/dev/null || true
+      echo ==
+      /opt/midstep/bin/midstep-quarantine
+      for dir in /proc/[0-9]*; do { read -r _ name state _ <"$dir/stat" && [[ $state != Z ]] && echo "$name"; } 2>/dev/null || true; done`);
+    const [during = '', after = ''] = asking.split('==\n');
+    assert.ok(during.split('\n').filter((name) => name === 'midstep-shell').length >= 2 && /^waiting$/m.test(during), during);
+    assert.match(after, /midstep-entrypo/);
+    assert.doesNotMatch(after, /midstep-shell|waiting|runuser/);
+    step('a step shell in the middle of a question is ended with everything it waits for');
   } finally {
     await docker(['rm', '-f', whole]);
   }

@@ -7,31 +7,41 @@ PATH=/usr/sbin:/usr/bin:/sbin:/bin
 state=/run/midstep
 : >"$state/quarantined"
 
+# The runner, the step shell, and what the step shell waits for. A point is taken while that shell asks a question, so
+# there are often two of it, one with a `curl` below. The step's own programs are never below it: it has not started the
+# step yet, or the step has ended.
 # `runuser` is what the machine's own first program started the runner with. A job cannot start one: it is not root.
 # A program that has ended stays in the list until its parent asks how. The parent is gone too, so those do not count.
-runners() {
-  local dir stat name
+copied() {
+  local dir stat name rest pid shells=' '
+  local -A parent=()
   for dir in /proc/[0-9]*; do
-    stat=$(<"$dir/stat") 2>/dev/null || continue
-    [[ ${stat##*) } == [ZX]* ]] && continue
+    { stat=$(<"$dir/stat"); } 2>/dev/null || continue
+    rest=${stat##*) } pid=${dir#/proc/}
+    [[ $rest == [ZX]* ]] && continue
     name=${stat#*(} name=${name%)*}
-    case $name in Runner.Listener | Runner.Worker | run.sh | run-helper.sh | runuser) echo "${dir#/proc/}" ;; esac
+    case $name in
+      Runner.Listener | Runner.Worker | run.sh | run-helper.sh | runuser) echo "$pid" ;;
+      midstep-shell) shells+="$pid " && echo "$pid" ;;
+      *) rest=${rest#? } && parent[$pid]=${rest%% *} ;;
+    esac
   done
+  for pid in "${!parent[@]}"; do [[ $shells == *" ${parent[$pid]} "* ]] && echo "$pid"; done
 }
 
-# Stopped first, all of them, so that none sees another one die and reacts to it.
-mapfile -t found < <(runners)
-[[ -s $state/shim.pid ]] && found+=("$(<"$state/shim.pid")")
-if ((${#found[@]} > 0)); then
-  kill -STOP "${found[@]}" 2>/dev/null
-  kill -KILL "${found[@]}" 2>/dev/null
-fi
+# Stopped first, all of them, so that none sees another one die and reacts to it. What is stopped cannot start anything
+# new either, so the second look finds the last of it.
+for signal in STOP KILL; do
+  mapfile -t found < <(copied)
+  [[ -s $state/shim.pid ]] && found+=("$(<"$state/shim.pid")")
+  ((${#found[@]} > 0)) && kill "-$signal" "${found[@]}" 2>/dev/null
+done
 rm -f "$state/shim.pid" /opt/actions-runner/.credentials* /opt/actions-runner/.runner /opt/actions-runner/.jitconfig 2>/dev/null
 tr -d '-' </proc/sys/kernel/random/uuid >/etc/machine-id
 
 for ((i = 0; i < 20; i++)); do
-  [[ -z $(runners) ]] && exit 0
+  [[ -z $(copied) ]] && exit 0
   sleep 0.1
 done
-echo 'the copied runner is still there' >&2
+echo 'the copied runner or step shell is still there' >&2
 exit 1
