@@ -23,6 +23,8 @@ interface Story {
   readonly log?: (log: string) => string;
   /** Whether GitHub's record is another one after the replays. */
   readonly changes?: boolean;
+  /** What becomes of each check on the commit by the time of the second look. */
+  readonly later?: (check: Awaited<ReturnType<GitHubRecords['checkRuns']>>[number]) => Awaited<ReturnType<GitHubRecords['checkRuns']>>;
   /** Faults that begin when the driver is done and the job is looked at. */
   readonly faults?: Faults;
 }
@@ -95,13 +97,20 @@ async function examined(story: Story = {}) {
       };
       const text = printed.replace(/^/gm, '2026-12-26T09:00:03.0000000Z ') + '##[error]Process completed with exit code 1.\r\n';
       let asked = 0;
+      let looked = 0;
       const github: GitHubRecords = {
         job: async () => ({ status: 'completed', job: { ...job, run_attempt: (asked += 1) > 1 && story.changes === true ? 2 : 1 } }),
         jobLog: async () => (story.log ?? ((log) => log))(text),
-        checkRuns: async () => [
-          { name: 'orders', app: 'github-actions', conclusion: 'failure' },
-          { name: 'Midstep evidence', app: 'midstep-app', conclusion: 'neutral' },
-        ],
+        // Another workflow of the same commit ends in the meantime. That is not a change of ours.
+        checkRuns: async () => {
+          const first = (looked += 1) === 1;
+          return [
+            { id: 1, name: 'orders', app: 'github-actions', conclusion: 'failure' },
+            { id: 2, name: 'lint', app: 'github-actions', conclusion: 'success' },
+            { id: 3, name: 'check', app: 'github-actions', conclusion: first ? null : 'success' },
+            { id: 4, name: 'Midstep evidence', app: 'midstep-app', conclusion: 'neutral' },
+          ].flatMap((check) => (first ? [check] : (story.later ?? ((c) => [c]))(check)));
+        },
       };
       const row = db.prepare('SELECT * FROM jobs WHERE id = ?').get(id) as JobRow;
       found = await examine(runtime, github, row, { replays: 3, packets: false, patienceMs: 5000, log: () => undefined });
@@ -153,6 +162,9 @@ test.each([
   ['Postgres was started at another time', { log: (l) => l.replace('10:00:00', '09:00:00') }, ['inspect.postgres']],
   ['GitHub got another exit code', { log: (l) => l.replace('exit code 1', 'exit code 2') }, ['github.once']],
   ['GitHub’s record changes', { changes: true }, ['github.unchanged']],
+  ['a finished check turns green', { later: (c) => (c.name === 'orders' ? [{ ...c, conclusion: 'success' }] : [c]) }, ['github.unchanged']],
+  ['a finished check goes away', { later: (c) => (c.name === 'lint' ? [] : [c]) }, ['github.unchanged']],
+  ['the job reports twice', { later: (c) => (c.name === 'orders' ? [c, { ...c, id: 9 }] : [c]) }, ['github.unchanged']],
   ['a copy has a network', { faults: { forkHasNetwork: true } }, ['copy.isolation']],
   ['the runner lives on in a copy', { faults: { runnerSurvives: true } }, ['copy.runner']],
   ['the change does not apply', { faults: { patchRefused: true } }, ['job.patch']],

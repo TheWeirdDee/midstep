@@ -122,15 +122,21 @@ export async function examine(runtime: Runtime, github: GitHubRecords, job: JobR
   await checks.run('github.unchanged', async () => {
     const after = await github.job(ref, job.github_job_id!);
     expect(recordOf(after) === recordOf(before), 'GitHub’s record of the job is not the same any more');
-    const others = (list: typeof checksBefore) => JSON.stringify(list.filter((c) => c.name !== 'Midstep evidence').sort(byName));
+    // Other workflows can still be running for this commit. What had ended may not change, and the job may not come twice.
     const now = await github.checkRuns(ref, sha);
-    expect(others(now) === others(checksBefore), 'the checks on the commit are not the same any more');
+    const ended = checksBefore.filter((c) => c.conclusion !== null && c.name !== 'Midstep evidence');
+    expect(
+      ended.every((c) => now.some((n) => n.id === c.id && n.conclusion === c.conclusion)),
+      'a check that had ended is not the same any more',
+    );
+    const ofJob = (list: typeof checksBefore) => list.filter((c) => c.name === before.job.name).length;
+    expect(ofJob(now) === ofJob(checksBefore), 'there is another check with the name of the job');
     const own = now.filter((c) => c.name === 'Midstep evidence');
     expect(
       own.every((c) => c.conclusion === 'neutral'),
       'the check that Midstep adds is not neutral',
     );
-    return `conclusion, attempt, runner and all ${steps(after.job.steps.length)} are the same; the check that Midstep adds is neutral`;
+    return `conclusion, attempt, runner and all ${steps(after.job.steps.length)} are the same, as are the ${ended.length} checks on the commit that had ended; the one that Midstep adds is neutral`;
   });
 
   async function copies(): Promise<void> {
@@ -298,9 +304,6 @@ export async function examine(runtime: Runtime, github: GitHubRecords, job: JobR
     job: { url: before.job.html_url ?? '', sha, attempt: before.job.run_attempt, seconds: Math.round((last - first) / 1000) },
   };
 }
-
-const byName = (a: { name: string; app: string }, b: { name: string; app: string }) =>
-  `${a.app}/${a.name}`.localeCompare(`${b.app}/${b.name}`);
 
 function readPrinted(log: string): Printed | null {
   const value = (key: string) => new RegExp(`(?:^|\\s)${key}=(.+?)\\r?$`, 'm').exec(log)?.[1];

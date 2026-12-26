@@ -152,15 +152,15 @@ export class GitHubClient implements GitHubApi {
   }
 
   /** Every check on a commit, with the App that made it. */
-  async checkRuns(repo: RepoRef, sha: string): Promise<{ name: string; app: string; conclusion: string | null }[]> {
+  async checkRuns(repo: RepoRef, sha: string): Promise<{ id: number; name: string; app: string; conclusion: string | null }[]> {
     const body = z
       .object({
         check_runs: z.array(
-          z.object({ name: z.string(), conclusion: z.string().nullable(), app: z.object({ slug: z.string() }).nullable() }),
+          z.object({ id: z.number(), name: z.string(), conclusion: z.string().nullable(), app: z.object({ slug: z.string() }).nullable() }),
         ),
       })
       .parse(await this.#json(repo, { checks: 'read' }, 'GET', `commits/${sha}/check-runs?per_page=100`));
-    return body.check_runs.map(({ name, conclusion, app }) => ({ name, conclusion, app: app?.slug ?? '' }));
+    return body.check_runs.map(({ id, name, conclusion, app }) => ({ id, name, conclusion, app: app?.slug ?? '' }));
   }
 
   async jitConfig(repo: RepoRef, runner: { name: string; labels: readonly string[] }): Promise<{ runnerId: number; encoded: string }> {
