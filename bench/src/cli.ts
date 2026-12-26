@@ -245,16 +245,19 @@ async function judge(defaults: { captures: number; pairs: number }): Promise<num
     checks,
     run,
   };
-  if (!broker) {
+  // Somebody was using the cluster in between, so a demo is not a measurement and leaves the recorded one as it is.
+  if (!broker && !open) {
     mkdirSync(dirname(RECORDED), { recursive: true });
     writeFileSync(RECORDED, `${JSON.stringify(recorded, null, 2)}\n`);
   }
-  const files = write(out, build(recorded, db, new Date()), run);
+  const files = open ? [] : write(out, build(recorded, db, new Date()), run);
   const own = database(loadConfig(process.env).database);
   adoptEvidence(db, own);
   own.close();
   const bad = checks.filter((c) => c.result !== 'pass');
-  say(`\n${checks.length - bad.length} of ${checks.length} checks passed. Written: ${files.map((f) => join(out, f)).join(', ')}`);
+  say(
+    `\n${checks.length - bad.length} of ${checks.length} checks passed.${open ? '' : ` Written: ${files.map((f) => join(out, f)).join(', ')}`}`,
+  );
   db.close();
   await port.close();
   return bad.length === 0 ? 0 : 1;

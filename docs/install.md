@@ -59,7 +59,7 @@ make judge              # makes machines, checks everything, and removes them
 
 `make judge` prints its limits before it starts. It ends with an error if any check fails. Its results are written to `results/`, and the controller takes over what was shown about this cluster. Inspection and replay stay off without it.
 
-`make demo` does the same and then keeps the failed run open in the web app on your computer, so that you can try the copy, its terminal and a replay yourself.
+`make demo` does the same and then keeps the failed run open in the web app on your computer, so that you can try the copy, its terminal and a replay yourself. It leaves `results/` as it is.
 
 Through a tunnel the timings are mostly those of the tunnel. For real ones, run it on the server.
 
