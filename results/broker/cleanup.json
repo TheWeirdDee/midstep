@@ -1,0 +1,39 @@
+{
+  "schema": "midstep.evidence.v1",
+  "generatedAt": "2026-12-26T07:16:43.963Z",
+  "gitSha": "685068ad2e6c4db7d18a9ea78bd784e8f840cd3c",
+  "mode": "driver",
+  "channel": "broker",
+  "host": {
+    "virtaxBuild": "8c7846ee18fee6db",
+    "sdkVersion": "0.1.21",
+    "architecture": "x86-64",
+    "workers": 1,
+    "virtualization": "nested",
+    "apiMs": 1.1
+  },
+  "notMeasured": null,
+  "stats": [
+    {
+      "metric": "cleanup_ms",
+      "title": "Clean-up",
+      "unit": "ms",
+      "n": 1,
+      "failures": 0,
+      "median": 423,
+      "p95": null,
+      "min": 423,
+      "max": 423,
+      "method": "From the end of the run until the cluster listed nothing of ours.",
+      "notMeasured": null
+    }
+  ],
+  "checks": [
+    {
+      "id": "cleanup.all",
+      "title": "At the end nothing that Midstep made is left on the cluster",
+      "result": "pass",
+      "detail": "empty after 0.4 s"
+    }
+  ]
+}

@@ -2,6 +2,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseEnv } from 'node:util';
 import { expect, test } from 'vitest';
+import { evidenceReport } from '@midstep/contract';
+import { SHOWN_BY } from '../bench/src/checks.ts';
 import { loadConfig, VARIABLES } from '../controller/src/config.ts';
 import { CAPABILITIES } from '../controller/src/domain/capabilities.ts';
 
@@ -26,17 +28,25 @@ test('.env.example names every variable, and changes nothing until it is filled 
   expect(loadConfig(Object.fromEntries([...given, ...optional]))).toEqual(loadConfig({}));
 });
 
-test('the evidence page claims exactly what the code claims', () => {
+test('the evidence page claims exactly what the code and the recorded runs show', () => {
   const level = {
     documented: 'Documented',
     compile_verified: 'Compiles',
     contract_tested: 'Tested against a stand-in',
     not_tested: 'Not tried',
   } as const;
-  const rows = [...read('docs/capabilities.md').matchAll(/^\| ([^|]+)\| ([^|]+)\|[^|]+\|[^|]+\|$/gm)].slice(2);
-  expect(Object.fromEntries(rows.map((m) => [m[1]?.trim(), m[2]?.trim()]))).toEqual(
-    Object.fromEntries(Object.values(CAPABILITIES).map((c) => [c.title, level[c.baseline]])),
+  const page = read('docs/capabilities.md');
+  const reports = ['results/summary.json', 'results/broker/summary.json'].map((path) => evidenceReport.parse(JSON.parse(read(path))));
+  const passed = (id: string) => reports.every((r) => r.checks.some((c) => c.id === id && c.result === 'pass'));
+  const shown = (key: string) => {
+    const checks: readonly string[] | undefined = (SHOWN_BY as Record<string, readonly string[]>)[key];
+    return checks?.every(passed) === true ? 'Yes' : 'No';
+  };
+  const rows = [...page.matchAll(/^\| ([^|]+)\| ([^|]+)\| ([^|]+)\|[^|]+\|[^|]+\|$/gm)].slice(2);
+  expect(rows.map((m) => m.slice(1, 4).map((cell) => cell.trim()))).toEqual(
+    Object.entries(CAPABILITIES).map(([key, c]) => [c.title, level[c.baseline], shown(key)]),
   );
+  for (const { host } of reports) expect(page).toContain(`\`${host?.virtaxBuild}\``);
 });
 
 test.each(pages)('every link in %s leads somewhere', (page) => {

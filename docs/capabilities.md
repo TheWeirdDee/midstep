@@ -2,30 +2,33 @@
 
 Midstep separates what it is built to do from what has been seen to work on a real virtax cluster.
 
-**Nothing below has been shown on a real cluster yet.** This page is changed when that happens. The [report](../results/README.md) is made from recorded runs and never by hand.
-
-| Level                     | What it means                                                              |
-| ------------------------- | -------------------------------------------------------------------------- |
-| Documented                | virtax's documentation says so. We have not tried it                       |
-| Compiles                  | Our code compiles against the types of the real SDK                        |
-| Tested against a stand-in | Our tests cover it, with a fake cluster or with real processes outside one |
-| Shown live                | A run on a real cluster showed it, on the virtax build named with it       |
+The mechanism was shown live on one server on 26 December 2026, on virtax build `8c7846ee18fee6db`. The recorded runs are in [results/](../results/README.md): one with a stock Postgres image, and [one with the runner image and the host broker](../results/broker/README.md). **No real GitHub job has run on it yet.**
 
 ## What each part has now
 
-| Part                                                   | Level                     | How we know                                                                         | Needed for                   |
-| ------------------------------------------------------ | ------------------------- | ----------------------------------------------------------------------------------- | ---------------------------- |
-| Boot a runner machine from an OCI image                | Tested against a stand-in | The fake control plane of the virtax SDK                                            | Points, GitHub jobs          |
-| Capture a point and wait until it is durable           | Tested against a stand-in | The same. A step waits for _ready_, never for _accepted_                            | Points, GitHub jobs          |
-| Process memory and Postgres survive in a fork          | Documented                | Only a real cluster can show it                                                     | Inspection, replay           |
-| A fork can send nothing out from its first instruction | Tested against a stand-in | The create request itself turns the network off. Packets need a real cluster        | Inspection, replay, terminal |
-| A copied runner is held at the barrier                 | Tested against a stand-in | The real step shell, broker and controller, with a stand-in for the worker's answer | Inspection, replay, terminal |
-| Everything Midstep made can be found and removed       | Tested against a stand-in | Labels, order of removal, and recovery after a crash                                | Inspection, replay           |
-| Interactive terminal over the management channel       | Compiles                  | The tickets and the origin check are tested, the channel is not                     | Terminal                     |
-| The step shell keeps GitHub semantics                  | Tested against a stand-in | Real processes: exit codes, signals, environment, and one execution for each step   | –                            |
-| Just-in-time runner registration                       | Documented                | Needs a real GitHub App                                                             | –                            |
-| Pinned warm runner template                            | Compiles                  | Not used yet                                                                        | –                            |
-| Docker service containers inside a captured machine    | Not tried                 | –                                                                                   | –                            |
+| Part                                                   | Without a cluster         | Shown live | What was seen, or what is missing                                                                                      | Needed for                   |
+| ------------------------------------------------------ | ------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| Boot a runner machine from an OCI image                | Tested against a stand-in | Yes        | It booted from both images and took commands                                                                           | Points, GitHub jobs          |
+| Capture a point and wait until it is durable           | Tested against a stand-in | Yes        | A point before and after the failing step, and the step ran once                                                       | Points, GitHub jobs          |
+| Process memory and Postgres survive in a fork          | Documented                | Yes        | The same process with a value that is in no file, and the same Postgres server, in two forks                           | Inspection, replay           |
+| A fork can send nothing out from its first instruction | Tested against a stand-in | Yes        | Seen from inside: the original reached the internet, two forks reached nothing. No packets were captured outside       | Inspection, replay, terminal |
+| A copied runner is held at the barrier                 | Tested against a stand-in | Yes        | A copied step shell woke up, asked the host broker, was told to hold and ran nothing. The GitHub runner was not in it  | Inspection, replay, terminal |
+| Everything Midstep made can be found and removed       | Tested against a stand-in | Yes        | Closed forks left nothing, and the cluster was empty after each run                                                    | Inspection, replay           |
+| Interactive terminal over the management channel       | Compiles                  | Yes        | A command typed into a fork was run                                                                                    | Terminal                     |
+| The step shell keeps GitHub semantics                  | Tested against a stand-in | No         | Tested with real processes: exit codes, signals, environment, and one execution for each step. Needs a real GitHub job | –                            |
+| Just-in-time runner registration                       | Documented                | No         | Needs a real GitHub App                                                                                                | –                            |
+| Pinned warm runner template                            | Compiles                  | No         | Not used yet                                                                                                           | –                            |
+| Docker service containers inside a captured machine    | Not tried                 | No         | –                                                                                                                      | –                            |
+
+"Without a cluster" says what our own tests establish:
+
+| Level                     | What it means                                                              |
+| ------------------------- | -------------------------------------------------------------------------- |
+| Documented                | virtax's documentation says so                                             |
+| Compiles                  | Our code compiles against the types of the real SDK                        |
+| Tested against a stand-in | Our tests cover it, with a fake cluster or with real processes outside one |
+
+A test holds this page to the code and to the recorded results: a part says "Yes" only if every check for it passed in both runs.
 
 ## Evidence is a switch
 

@@ -1,6 +1,6 @@
 # How results are measured
 
-There is no result yet: no live run has been recorded. The [report](../results/README.md) says so until there is one.
+There are two recorded runs, both on one nested server with the controller on the same machine: [with a stock Postgres image](../results/README.md), which anybody with a cluster can repeat, and [with the runner image and the host broker](../results/broker/README.md), which is the way a GitHub job goes.
 
 ## Where numbers come from
 
@@ -8,7 +8,8 @@ There is no result yet: no live run has been recorded. The [report](../results/R
 
 - **Median and p95** are nearest-rank, so each is a value that was measured. p95 is left out below 20 samples.
 - **Failures** are counted next to the samples and are not part of the median.
-- Each report names the virtax build, the SDK, the number of nodes, the processor architecture and the commit of Midstep. It says whether the server is nested or bare metal only if the person who ran it said so in `MIDSTEP_HOST_VIRTUALIZATION`.
+- Each report names the virtax build, the SDK, the number of workers, the processor architecture and the commit of Midstep. It says whether the server is nested or bare metal only if the person who ran it said so in `MIDSTEP_HOST_VIRTUALIZATION`.
+- Each report says how long virtax's API took to answer from where the controller ran. Our first run came through a tunnel from another continent, and a point took 865 ms instead of about 50. That was the tunnel, not virtax.
 - A new run starts with an empty database, so timings of two servers are never mixed.
 
 ## What is timed

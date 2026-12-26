@@ -2,7 +2,7 @@
 
 Midstep needs a virtax cluster that you run. Your own computer only needs Node.js, and can run Windows, macOS or Linux.
 
-> These steps have not yet been carried out on a live server. The parts that are tested, and how, are listed in [Evidence](capabilities.md).
+> Steps 1 to 3 were carried out on 26 December 2026, on one nested server with Ubuntu 24.04 and kernel 6.18. Steps 4 and 5 have not been yet. [Evidence](capabilities.md) lists what was seen.
 
 ## Look at it without a cluster
 
@@ -31,7 +31,21 @@ virtax has a licence of its own. See [virtax's licence page](https://docs.virtax
 
 ## 1. Install virtax
 
-Follow [Try Virtax on one server](https://docs.virtax.dev/setup/install/one-server) and keep `.virtax-state/` private: it holds the operator key.
+Follow [Try Virtax on one server](https://docs.virtax.dev/setup/install/one-server) and keep `.virtax-state/` private: it holds the operator key. Three things are easy to miss:
+
+- **Kernel headers.** The installer builds a kernel module and stops if the headers of the running kernel are missing. On Ubuntu: `sudo apt-get update && sudo apt-get install linux-headers-$(uname -r)`.
+- **Docker on the same server.** Docker drops forwarded packets, and with them everything the machines send. Allow virtax's addresses, again after each restart of the server:
+
+  ```sh
+  sudo iptables -I DOCKER-USER -s 10.64.0.0/10 -j ACCEPT
+  sudo iptables -I DOCKER-USER -d 10.64.0.0/10 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+  ```
+
+- **An API on a private address.** From your own computer, open a tunnel and leave it running. `VIRTAX_API` and `LIVE_INFRA_TARGET` are then `127.0.0.1`. An address in these two never has a port.
+
+  ```sh
+  ssh -N -L 7400:ADDRESS-OF-THE-SERVER:7400 USER@SERVER
+  ```
 
 ## 2. Prove the mechanism
 
@@ -45,6 +59,8 @@ make judge              # makes machines, checks everything, and removes them
 
 `make judge` prints its limits before it starts. It ends with an error if any check fails. Its results are written to `results/`, and the controller takes over what was shown about this cluster. Inspection and replay stay off without it.
 
+Through a tunnel the timings are mostly those of the tunnel. For real ones, run it on the server.
+
 ## 3. Add the host broker
 
 1. Build and publish the two images. Run the workflow **Publish the images** by hand, or build them yourself:
@@ -56,8 +72,15 @@ make judge              # makes machines, checks everything, and removes them
 
 2. Make a secret of at least 32 characters. Store it in a virtax secret store, and set the same value as `MIDSTEP_BROKER_SECRET` for the controller.
 3. Copy the host service from [the example](../deploy/cluster.example.toml) into your `cluster.toml` and run `virtax-install up` again. This restarts the worker, so stop the machines first.
+4. Check it before GitHub is involved. This runs the same checks as `make judge`, but with the runner image, whose step shell asks through the broker. It takes the controller's place, so run it on the server, with the controller stopped and `MIDSTEP_HOST` set to the address that the broker knows:
+
+   ```sh
+   npm run judge -- --broker
+   ```
 
 The broker needs an address of the controller that the worker can reach. It must be `https`, or `http` on a private address.
+
+virtax takes images from a private address only if it has a sign-in saved for that registry, even one that the registry ignores. The registry needs a certificate that the server trusts.
 
 ## 4. Run the controller
 

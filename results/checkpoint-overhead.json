@@ -1,7 +1,7 @@
 {
   "schema": "midstep.evidence.v1",
-  "generatedAt": "2026-12-26T06:55:48.561Z",
-  "gitSha": "a6b74ef6c3933c4367fc674c92e203e74aed84cc",
+  "generatedAt": "2026-12-26T07:19:00.797Z",
+  "gitSha": "685068ad2e6c4db7d18a9ea78bd784e8f840cd3c",
   "mode": "driver",
   "channel": "management",
   "host": {
@@ -9,7 +9,8 @@
     "sdkVersion": "0.1.21",
     "architecture": "x86-64",
     "workers": 1,
-    "virtualization": "nested"
+    "virtualization": "nested",
+    "apiMs": 1.1
   },
   "notMeasured": null,
   "stats": [
@@ -17,12 +18,12 @@
       "metric": "capture_accept_ms",
       "title": "Capture accepted",
       "unit": "ms",
-      "n": 38,
+      "n": 43,
       "failures": 0,
-      "median": 263,
-      "p95": 330,
-      "min": 176,
-      "max": 363,
+      "median": 9,
+      "p95": 13,
+      "min": 5,
+      "max": 25,
       "method": "From the capture request to its acceptance, on the controller’s monotonic clock.",
       "notMeasured": null
     },
@@ -30,12 +31,12 @@
       "metric": "capture_ready_ms",
       "title": "Capture ready",
       "unit": "ms",
-      "n": 38,
+      "n": 43,
       "failures": 0,
-      "median": 865,
-      "p95": 955,
-      "min": 596,
-      "max": 976,
+      "median": 67,
+      "p95": 557,
+      "min": 52,
+      "max": 692,
       "method": "From the capture request until the point was ready, on the controller’s monotonic clock. The step waits for this.",
       "notMeasured": null
     },
@@ -43,12 +44,12 @@
       "metric": "step_wall_ms:rolling",
       "title": "Empty step, captured",
       "unit": "ms",
-      "n": 5,
+      "n": 10,
       "failures": 0,
-      "median": 3580,
+      "median": 870,
       "p95": null,
-      "min": 3400,
-      "max": 4440,
+      "min": 820,
+      "max": 1320,
       "method": "A step that only prints a line, from before its shell starts until it has ended, on the guest’s uptime. Paired with the next row on one machine.",
       "notMeasured": null
     },
@@ -56,12 +57,12 @@
       "metric": "step_wall_ms:disabled",
       "title": "Empty step, not captured",
       "unit": "ms",
-      "n": 5,
+      "n": 10,
       "failures": 0,
-      "median": 1660,
+      "median": 360,
       "p95": null,
-      "min": 1310,
-      "max": 1940,
+      "min": 300,
+      "max": 480,
       "method": "The same step on the same machine with capture off.",
       "notMeasured": null
     }
@@ -71,7 +72,7 @@
       "id": "capture.points",
       "title": "The failed step has a ready point from before it and one from after it",
       "result": "pass",
-      "detail": "ready after 955 ms and 915 ms"
+      "detail": "ready after 53 ms and 54 ms"
     },
     {
       "id": "capture.once",
