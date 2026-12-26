@@ -84,25 +84,33 @@ async function retention({ runtime, checks, jobId, step, actor, patienceMs }: Li
 
   await checks.run('retention.full', async () => {
     jobs.setMode(jobId, 'full-history', 'check');
-    let [most, without, ran] = [0, 0, 0];
-    // Until a step had to go without a point, and then one more, which has room again.
-    while (without === 0 || ran < without + 1) {
-      expect(ran <= cap + 4, `after ${ran} steps there was still room`);
+    const gaveWay = () =>
+      db.prepare(`SELECT count(*) AS n, max(requested_at) AS latest FROM points WHERE reason = 'made_room'`).get() as {
+        n: number;
+        latest: number;
+      };
+    let [most, ran] = [0, 0];
+    // One step after another, until two of them could only have a point because an older one went.
+    while (gaveWay().n < 2) {
+      expect(ran <= cap + 2, `after ${ran} steps there was still room`);
       ran += 1;
       expect((await run(`keep-${ran}`)) === 0, `step ${ran} failed`);
+      expect(point(`keep-${ran}`, 'pre')?.state === 'ready', `step ${ran} has no point`);
       most = Math.max(most, (await onCluster()).size, ledger.livePoints());
-      if (point(`keep-${ran}`, 'pre') === undefined) without = ran;
     }
-    const kept = Array.from({ length: ran }, (_, i) => point(`keep-${i + 1}`, 'pre')).filter((p) => p?.state === 'ready').length;
     expect(most <= cap, `there were ${most} points, and the limit is ${cap}`);
-    expect(point(`keep-${ran}`, 'pre')?.state === 'ready', 'no room was made for the next step');
-    const why = db
-      .prepare(`SELECT b.reason FROM barriers b JOIN steps s ON s.id = b.step_id WHERE s.job_id = ? AND s.ordinal = ? AND b.kind = 'pre'`)
-      .get(jobId, ordinals.get(`keep-${without}`)) as { reason: string } | undefined;
-    expect(why?.reason === 'point_cap', `the step without a point has the reason ${why?.reason}`);
-    const { n } = db.prepare(`SELECT count(*) AS n FROM points WHERE reason = 'made_room'`).get() as { n: number };
-    expect(n > 0, 'nothing gave way');
-    return `${kept} of ${ran} steps kept their point, never more than ${most} at once with a limit of ${cap}; when it was full, a step ran without one and the oldest gave way`;
+    const { n, latest } = gaveWay();
+    const { oldest } = db
+      .prepare(
+        `SELECT min(p.requested_at) AS oldest FROM points p JOIN steps s ON s.id = p.step_id
+         WHERE p.state = 'ready' AND p.role = 'pre' AND s.state = 'passed'`,
+      )
+      .get() as { oldest: number };
+    expect(latest < oldest, 'a newer point went before an older one');
+    const { waited } = db.prepare('SELECT max(armed_at - created_at) AS waited FROM barriers WHERE job_id = ?').get(jobId) as {
+      waited: number;
+    };
+    return `${ran} steps, each with its point, and never more than ${most} points at once with a limit of ${cap}; when it was full the ${n} oldest gave way, and a step waited at most ${waited} ms for the place`;
   });
   // Back in rolling mode, all but the newest make room for the two points that the next step needs.
   jobs.setMode(jobId, 'rolling', 'check over');

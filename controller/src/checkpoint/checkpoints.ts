@@ -1,4 +1,4 @@
-import type { CheckpointRequest, CheckpointResponse, PointRole } from '@midstep/contract';
+import type { CheckpointRequest, CheckpointResponse } from '@midstep/contract';
 import type { Limits } from '../config.ts';
 import type { Db } from '../db/open.ts';
 import { audit, measure, newId, transition, type Clock } from '../domain/core.ts';
@@ -11,6 +11,8 @@ import { ProviderError, providerCode, type VirtaxPort } from '../virtax/port.ts'
 
 const hold = (reason: string): CheckpointResponse => ({ verdict: 'hold', reason });
 const CAPTURE_TRIES = 3;
+/** How long a step waits for the place of a deleted point. With the wait for a point it stays below the shell's own limit of a minute. */
+const ROOM_MS = 10_000;
 
 /**
  * The barrier between a CI step and the machine it runs in.
@@ -80,7 +82,7 @@ export class Checkpoints {
           return hold('barrier_mismatch');
         }
         if (request.op === 'arm') return this.#arm(job, barrier);
-        if (request.op === 'poll') return this.#poll(barrier);
+        if (request.op === 'poll') return this.#poll(job, barrier);
         return this.#abandon(barrier);
       }
     }
@@ -156,9 +158,12 @@ export class Checkpoints {
 
   /** From here the shell will not go on without being told to, so the machine may be captured. */
   #arm(job: JobRow, barrier: BarrierRow): CheckpointResponse {
-    if (barrier.state !== 'registered') return this.#poll(barrier);
+    if (barrier.state !== 'registered') return this.#poll(job, barrier);
     const now = this.#clock.now();
-    if (!this.#hasRoom(barrier.kind)) {
+    // A before-point never takes the last place: the step it precedes may fail, and that is the point worth having.
+    const missing = this.#ledger.livePoints() + (barrier.kind === 'pre' ? 2 : 1) - this.#limits.points;
+    if (missing > 0) {
+      if (this.#retention.makeRoom(missing) && now - barrier.created_at <= ROOM_MS) return { verdict: 'wait' };
       this.#settleUncaptured(barrier, 'point_cap');
       return { verdict: 'uncaptured', reason: 'point_cap' };
     }
@@ -170,19 +175,12 @@ export class Checkpoints {
     return { verdict: 'wait' };
   }
 
-  /** A before-point never takes the last slot: the step it precedes may fail, and that is the point worth having. */
-  #hasRoom(kind: PointRole): boolean {
-    const reserve = kind === 'pre' ? 1 : 0;
-    if (this.#ledger.livePoints() + 1 + reserve <= this.#limits.points) return true;
-    this.#retention.makeRoom();
-    return false;
-  }
-
-  #poll(barrier: BarrierRow): CheckpointResponse {
+  #poll(job: JobRow, barrier: BarrierRow): CheckpointResponse {
     const now = this.#clock.now();
     switch (barrier.state) {
+      // The shell polls only after it has armed, so it is waiting: for room, or because its `arm` never got here.
       case 'registered':
-        return { verdict: 'wait' };
+        return this.#arm(job, barrier);
       case 'armed':
         if (now - (barrier.armed_at ?? now) > this.#limits.captureDeadlineMs) {
           this.#settleUncaptured(barrier, 'capture_deadline');

@@ -45,7 +45,7 @@ Midstep reports what it saw: how many attempts were asked for, how many ended, a
 | `failure-only`      | One after the failed step                                                                          | The failed step | No                 |
 | `disabled`          | None                                                                                               | No              | No                 |
 
-If the job does not fail, all its points are removed. If it does, they are deleted after the repository's retention time. When there is no room, the oldest point of a step that passed goes first.
+If the job does not fail, all its points are removed. If it does, they are deleted after the repository's retention time. When there is no room, the oldest point of a step that passed goes first, and the next step waits until its place is free, for at most ten seconds. The two points of a failed step are never given up for another one, and a point before a step never takes the last place, because the step may fail and need it. A step that gets no point runs without one.
 
 ## What does not survive
 

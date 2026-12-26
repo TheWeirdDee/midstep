@@ -8,6 +8,7 @@ import { transition } from '../src/domain/core.ts';
 import { describe as summary, nearestRank } from '../src/evidence/stats.ts';
 import { countAttempts, summarize } from '../src/replay/outcome.ts';
 import { checkPatch } from '../src/replay/patch.ts';
+import { roomMaker, type PolicyPoint } from '../src/retention/policy.ts';
 
 describe('configuration', () => {
   const approved = { LIVE_INFRA_APPROVED: 'true', LIVE_INFRA_TARGET: 'api.example', VIRTAX_API: 'api.example', VIRTAX_API_KEY: 'k' };
@@ -134,6 +135,32 @@ test('the outcome of a batch is said in words that fit its size', () => {
   expect(said('command_failed', 'command_failed')).toBe('The failure was reproduced in all 2 completed replays.');
   expect(said('command_failed', 'timed_out')).toBe('The failure was reproduced in the only completed replay. 2 requested: 1 timed out.');
   expect(said('timed_out')).toBe('No replay has completed. 1 requested: 1 timed out.');
+});
+
+test('the oldest before-point of a step that is over makes room, never one of a step that failed or still runs', () => {
+  const point = (id: string, rest: Partial<PolicyPoint> = {}): PolicyPoint => ({
+    id,
+    role: 'pre',
+    state: 'ready',
+    barrier_confirmed: 1,
+    expires_at: null,
+    requested_at: Number(id),
+    ordinal: 1,
+    stepState: 'passed',
+    barrierSettled: true,
+    leased: false,
+    ...rest,
+  });
+  const kept = [
+    point('1', { stepState: 'failed' }),
+    point('2', { stepState: 'failed', role: 'failure' }),
+    point('3', { stepState: 'running' }),
+    point('4', { stepState: 'blocked' }),
+    point('5', { leased: true }),
+    point('6', { state: 'deleting' }),
+  ];
+  expect(roomMaker(kept)).toBeNull();
+  expect(roomMaker([point('8'), ...kept, point('7')])).toBe('7');
 });
 
 describe('statistics', () => {

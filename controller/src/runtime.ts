@@ -110,6 +110,7 @@ export class Runtime {
     }
     await this.#part('retention', () => this.retention.apply());
     if (this.port.connected) await this.#part('sweep', () => this.resources.sweep());
+    await this.#part('retention', () => this.retention.close());
     await this.#part('settle', () => this.inspections.settle((holder) => this.resources.settled(holder)));
     await this.#part('reservations', () => this.#releaseReservations());
     await this.#part('checks', () => this.checks.publish());

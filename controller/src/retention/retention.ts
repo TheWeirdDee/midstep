@@ -1,10 +1,11 @@
+import type { StepState } from '@midstep/contract';
 import type { Db } from '../db/open.ts';
 import { AppError, newId, transition, type Clock } from '../domain/core.ts';
 import type { Resources } from '../domain/resources.ts';
 import type { JobRow, PointRow } from '../domain/rows.ts';
 import { evictions, roomMaker, type EvictionReason, type PolicyPoint } from './policy.ts';
 
-type Joined = PointRow & { ordinal: number; step_state: string; barrier_state: string | null; leases: number };
+type Joined = PointRow & { ordinal: number; step_state: StepState; barrier_state: string | null; leases: number };
 
 export class Retention {
   readonly #db: Db;
@@ -34,7 +35,7 @@ export class Retention {
       expires_at: row.expires_at,
       requested_at: row.requested_at,
       ordinal: row.ordinal,
-      stepFailed: row.step_state === 'failed',
+      stepState: row.step_state,
       barrierSettled: ['released', 'uncaptured', 'abandoned'].includes(row.barrier_state ?? 'abandoned'),
       leased: row.leases > 0,
     }));
@@ -63,14 +64,6 @@ export class Retention {
         })
         .immediate();
     }
-    // The point row outlives the point: it is the record of what was there and why it went.
-    for (const row of this.#db
-      .prepare(
-        `SELECT p.id FROM points p JOIN resources r ON r.provider_id = p.provider_id WHERE p.state = 'deleting' AND r.state = 'deleted'`,
-      )
-      .all() as { id: string }[]) {
-      transition(this.#db, 'point', row.id, 'deleted');
-    }
     this.#db
       .prepare(
         `UPDATE resources SET state = 'deleting', next_attempt_at = 0
@@ -79,12 +72,41 @@ export class Retention {
       .run();
   }
 
+  /** Notes which points the cluster no longer has. The row outlives the point: it is the record of what was there and why it went. */
+  close(): void {
+    for (const row of this.#db
+      .prepare(
+        `SELECT p.id FROM points p JOIN resources r ON r.provider_id = p.provider_id WHERE p.state = 'deleting' AND r.state = 'deleted'`,
+      )
+      .all() as { id: string }[]) {
+      transition(this.#db, 'point', row.id, 'deleted');
+    }
+  }
+
   evict(pointId: string, reason: EvictionReason): void {
     transition(this.#db, 'point', pointId, 'evicted', { reason });
   }
 
-  /** Frees one slot if the policy has something to give up. The slot counts as free once the cluster confirms. */
-  makeRoom(): boolean {
+  /** Places that are about to be free. One whose deletion was given up on is not. */
+  #leaving(): number {
+    return (
+      this.#db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM points p LEFT JOIN resources r ON r.provider_id = p.provider_id
+           WHERE p.state IN ('evicted', 'deleting') AND r.state IS NOT 'quarantined'`,
+        )
+        .get() as { n: number }
+    ).n;
+  }
+
+  /** Gives points up until so many places will be free. False when the policy has not enough to give. */
+  makeRoom(places: number): boolean {
+    while (this.#leaving() < places) if (!this.#giveUpOne()) return false;
+    return true;
+  }
+
+  /** The place counts as free once the cluster confirms. */
+  #giveUpOne(): boolean {
     for (const { job_id } of this.#db
       .prepare(`SELECT job_id FROM points WHERE state = 'ready' GROUP BY job_id ORDER BY MIN(requested_at)`)
       .all() as { job_id: string }[]) {

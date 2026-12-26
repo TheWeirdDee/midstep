@@ -129,6 +129,8 @@ export class Harness {
   app!: FastifyInstance;
   cookie = '';
   csrf = '';
+  /** The job that GitHub's events are about. */
+  githubJob = 9001;
   #delivery = 0;
   readonly #options: Options;
 
@@ -276,7 +278,7 @@ export class Harness {
 
   workflowJob(overrides: Partial<WorkflowJob> = {}): WorkflowJob {
     return {
-      id: 9001,
+      id: this.githubJob,
       run_id: 8001,
       run_attempt: 1,
       name: 'test',
@@ -354,6 +356,10 @@ export class Harness {
   /** From a queued event to a runner that GitHub says has the job. */
   async running(repo: Record<string, unknown> = {}): Promise<{ machine: string; job: JobRow }> {
     await this.enroll(repo);
+    return this.begin();
+  }
+
+  async begin(): Promise<{ machine: string; job: JobRow }> {
     await this.webhook('workflow_job', { action: 'queued', workflow_job: this.workflowJob() });
     await this.rounds(2);
     const { runner_name } = this.job();
@@ -376,10 +382,13 @@ export class Harness {
   ): Promise<{ verdict: string; barrier: string | undefined }> {
     const asked = await this.ask({ op: 'register', machine, kind, ordinal, nonce, scriptSha256: 'b'.repeat(64), shimVersion: '1' });
     if (asked.barrier === undefined) return { verdict: asked.verdict, barrier: undefined };
-    const armed = await this.ask({ op: 'arm', machine, barrier: asked.barrier, nonce });
-    if (armed.verdict !== 'wait') return { verdict: armed.verdict, barrier: asked.barrier };
-    await this.rounds(1);
-    return { verdict: (await this.ask({ op: 'poll', machine, barrier: asked.barrier, nonce })).verdict, barrier: asked.barrier };
+    let { verdict } = await this.ask({ op: 'arm', machine, barrier: asked.barrier, nonce });
+    // One round is enough for a point. Making room for it first takes another.
+    for (let polls = 0; verdict === 'wait' && polls < 3; polls += 1) {
+      await this.rounds(1);
+      ({ verdict } = await this.ask({ op: 'poll', machine, barrier: asked.barrier, nonce }));
+    }
+    return { verdict, barrier: asked.barrier };
   }
 
   async step(machine: string, ordinal: number, exitCode: number): Promise<string[]> {

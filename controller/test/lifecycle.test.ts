@@ -120,19 +120,83 @@ describe('capture modes', () => {
     expect(await owned()).toEqual([]);
   });
 
-  test('a before-point never takes the last place, which is kept for the failure', async () => {
-    h = await Harness.start({ env: { MIDSTEP_MAX_POINTS: '2' } });
-    const { machine } = await h.running({ captureMode: 'full-history' });
-    expect(await h.step(machine, 1, 0)).toEqual(['release', 'ok']);
-    // No room left for another before-point, but the older one is given up and the failure gets its point.
-    expect((await h.step(machine, 2, 1))[0]).toBe('uncaptured');
-    expect(
-      h
-        .points()
-        .filter((p) => p.role === 'failure')
-        .map((p) => p.state),
-    ).toEqual(['ready']);
-    expect(h.runtime.ledger.livePoints()).toBeLessThanOrEqual(2);
+  describe('when there is no more room', () => {
+    const kept = () => h.points().map((p) => [p.role, p.state, p.reason]);
+    const reasons = () => h.db.prepare('SELECT reason FROM barriers ORDER BY rowid').all() as { reason: string | null }[];
+    /** A job whose second step failed, and a second job that has just begun. */
+    const second = async (options: Parameters<typeof Harness.start>[0], mode = 'full-history') => {
+      h = await Harness.start(options);
+      await h.failedJob({ captureMode: mode });
+      h.githubJob += 1;
+      return (await h.begin()).machine;
+    };
+
+    test('a step waits for the place of the oldest point that is not needed, and the failed step gets both of its own', async () => {
+      h = await Harness.start({ env: { MIDSTEP_MAX_POINTS: '2' } });
+      const { machine } = await h.running({ captureMode: 'full-history' });
+      expect(await h.step(machine, 1, 0)).toEqual(['release', 'ok']);
+      expect(await h.step(machine, 2, 1)).toEqual(['release', 'ok', 'release']);
+      expect(kept()).toEqual([
+        ['pre', 'deleted', 'made_room'],
+        ['pre', 'ready', null],
+        ['failure', 'ready', null],
+      ]);
+    });
+
+    test('the points of earlier jobs make room too, but not those of a failed step', async () => {
+      const machine = await second({ env: { MIDSTEP_MAX_POINTS: '4' } });
+      expect(await h.step(machine, 1, 1)).toEqual(['release', 'ok', 'release']);
+      expect(kept()).toEqual([
+        ['pre', 'deleted', 'made_room'],
+        ['pre', 'ready', null],
+        ['failure', 'ready', null],
+        ['pre', 'ready', null],
+        ['failure', 'ready', null],
+      ]);
+    });
+
+    test('a before-point never takes the last place, which is kept for the failure', async () => {
+      const machine = await second({ env: { MIDSTEP_MAX_POINTS: '3' } }, 'rolling');
+      expect(await h.step(machine, 1, 1)).toEqual(['uncaptured', 'ok', 'release']);
+      expect(reasons().slice(-2)).toEqual([{ reason: 'point_cap' }, { reason: null }]);
+      expect(h.runtime.ledger.livePoints()).toBe(3);
+    });
+
+    test('a step does not wait when nothing can be given up', async () => {
+      const machine = await second({ env: { MIDSTEP_MAX_POINTS: '2' } }, 'rolling');
+      const nonce = 'nonce-0000000000000001';
+      const asked = await h.ask({
+        op: 'register',
+        machine,
+        kind: 'pre',
+        ordinal: 1,
+        nonce,
+        scriptSha256: 'b'.repeat(64),
+        shimVersion: '1',
+      });
+      expect(await h.ask({ op: 'arm', machine, barrier: asked.barrier, nonce })).toMatchObject({
+        verdict: 'uncaptured',
+        reason: 'point_cap',
+      });
+    });
+
+    test('a step does not wait for ever for a point that will not go', async () => {
+      const machine = await second({
+        env: { MIDSTEP_MAX_POINTS: '4' },
+        wrapPort: (port) => ({
+          ...port,
+          remove: (kind, id, signal) =>
+            kind === 'point' ? Promise.reject(new ProviderError('conflict', 'in-use', 'x')) : port.remove(kind, id, signal),
+        }),
+      });
+      const { verdict, barrier } = await h.barrier(machine, 'pre', 1, 'nonce-0000000000000001');
+      expect(verdict).toBe('wait');
+      expect(h.points().map((p) => p.state)).toEqual(['deleting', 'ready', 'ready']);
+      h.clock.advance(10_000);
+      const poll = { op: 'poll', machine, barrier, nonce: 'nonce-0000000000000001' };
+      expect(await h.ask(poll)).toMatchObject({ verdict: 'uncaptured', reason: 'point_cap' });
+      expect(h.db.prepare('SELECT state FROM steps ORDER BY rowid DESC LIMIT 1').get()).toEqual({ state: 'running' });
+    });
   });
 });
 
@@ -160,6 +224,16 @@ describe('the barrier', () => {
     expect(h.points()[0]).toMatchObject({ state: 'ready', barrier_confirmed: 0 });
     expect((await h.ask({ op: 'poll', machine, barrier, nonce })).verdict).toBe('release');
     expect(h.points()[0]!.barrier_confirmed).toBe(1);
+  });
+
+  test('a lost `arm` is made good by the next poll, which only a waiting shell sends', async () => {
+    h = await Harness.start();
+    const { machine } = await h.running();
+    const { barrier } = await register(machine);
+    expect((await h.ask({ op: 'poll', machine, barrier, nonce })).verdict).toBe('wait');
+    await h.rounds(1);
+    expect((await h.ask({ op: 'poll', machine, barrier, nonce })).verdict).toBe('release');
+    expect(h.points()).toMatchObject([{ state: 'ready', barrier_confirmed: 1 }]);
   });
 
   test('holds a fork that repeats the original’s own question', async () => {
