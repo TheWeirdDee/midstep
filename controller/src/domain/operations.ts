@@ -17,6 +17,8 @@ interface OperationRow {
 const DEFINITE = new Set(['invalid', 'missing', 'conflict', 'exhausted', 'forbidden', 'point_failed']);
 const LEASE_MS = 120_000;
 const MAX_ATTEMPTS = 3;
+/** Most things are asked for once. An image is asked for by every job, so an outage must not use up its tries for good. */
+const FORGIVE_MS = 600_000;
 
 export interface CreateSpec {
   /** Names the thing being made, not the call: asking twice with one key gives one resource. */
@@ -39,6 +41,7 @@ export class Operations {
   readonly #port: VirtaxPort;
   readonly #clock: Clock;
   readonly #owner: string;
+  readonly #pending = new Map<string, Promise<string>>();
 
   constructor(db: Db, port: VirtaxPort, clock: Clock, owner: string) {
     this.#db = db;
@@ -47,8 +50,35 @@ export class Operations {
     this.#owner = owner;
   }
 
-  async create(spec: CreateSpec, call: (tag: Tagged) => Promise<string>): Promise<string> {
-    const op = this.#claim(spec);
+  /** Whoever asks while the same thing is being made waits for it. Two first jobs share one image import. */
+  create(spec: CreateSpec, call: (tag: Tagged) => Promise<string>): Promise<string> {
+    const key = `${spec.role}:${spec.holder}:${spec.key}`;
+    const pending = this.#pending.get(key);
+    if (pending !== undefined) return pending;
+    const made = this.#create(spec, key, call).finally(() => this.#pending.delete(key));
+    this.#pending.set(key, made);
+    return made;
+  }
+
+  /** The cluster no longer has this. Its record is put aside, so the next one to ask gets a new one. */
+  forget(providerId: string): void {
+    const now = this.#clock.now();
+    this.#db
+      .transaction(() => {
+        this.#db
+          .prepare(`UPDATE operations SET key = key || ':gone:' || id, updated_at = ? WHERE provider_id = ? AND key NOT LIKE '%:gone:%'`)
+          .run(now, providerId);
+        this.#db
+          .prepare(
+            `UPDATE resources SET state = 'deleted', deleted_at = ?, error_code = 'vanished' WHERE provider_id = ? AND state != 'deleted'`,
+          )
+          .run(now, providerId);
+      })
+      .immediate();
+  }
+
+  async #create(spec: CreateSpec, key: string, call: (tag: Tagged) => Promise<string>): Promise<string> {
+    const op = this.#claim(spec, key);
     if (op.state === 'succeeded' && op.provider_id !== null) return op.provider_id;
     const tag: Tagged = { name: spec.name, operationId: op.id, role: spec.role, holder: spec.holder };
 
@@ -99,9 +129,8 @@ export class Operations {
     return [role as Tagged['role'], holder ?? 'unknown'];
   }
 
-  #claim(spec: CreateSpec): OperationRow {
+  #claim(spec: CreateSpec, key: string): OperationRow {
     const now = this.#clock.now();
-    const key = `${spec.role}:${spec.holder}:${spec.key}`;
     return this.#db
       .transaction((): OperationRow => {
         this.#db
@@ -110,6 +139,9 @@ export class Operations {
              ON CONFLICT (key) DO NOTHING`,
           )
           .run(newId('op'), key, spec.kind, now, now);
+        this.#db
+          .prepare(`UPDATE operations SET attempts = 0 WHERE key = ? AND state = 'failed' AND updated_at < ?`)
+          .run(key, now - FORGIVE_MS);
         const row = this.#db.prepare('SELECT * FROM operations WHERE key = ?').get(key) as OperationRow;
         if (row.state === 'succeeded') return row;
         if (row.state === 'in_flight' && (row.lease_expires_at ?? 0) > now) {

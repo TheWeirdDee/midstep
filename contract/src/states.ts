@@ -72,8 +72,9 @@ export const JOB_EDGES: Edges<JobState> = {
   passed: [],
   failed: [],
   canceled: [],
-  expired: [],
-  infra_error: [],
+  // Midstep gave up, but the job still waits at GitHub, which can give it a runner that was made for another job.
+  expired: ['running', 'finishing'],
+  infra_error: ['running', 'finishing'],
 };
 
 export const STEP_EDGES: Edges<StepState> = {

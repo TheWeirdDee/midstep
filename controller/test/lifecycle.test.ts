@@ -512,6 +512,133 @@ describe('when things go wrong', () => {
   });
 });
 
+describe('a job that did not get its machine', () => {
+  const queued = (id: number) => h.webhook('workflow_job', { action: 'queued', workflow_job: h.workflowJob({ id }) });
+  const states = () =>
+    h.db.prepare('SELECT github_job_id AS id, state, error_code AS code FROM jobs ORDER BY rowid').all() as {
+      id: number;
+      state: string;
+      code: string | null;
+    }[];
+  const templates = async () => (await h.port.inventory()).filter((thing) => thing.role === 'template').map((thing) => thing.id);
+
+  test('an image that somebody removed from the cluster is imported again', async () => {
+    h = await Harness.start();
+    await h.running();
+    await h.completed('success');
+    await h.rounds();
+    const [first] = await templates();
+    await h.port.remove('disk', first!, AbortSignal.timeout(5000));
+    await queued(2);
+    await h.rounds(2);
+    expect(states()).toMatchObject([{ state: 'passed' }, { state: 'provisioning', code: null }]);
+    expect(h.job().machine_id).not.toBeNull();
+    const again = await templates();
+    expect(again).toHaveLength(1);
+    expect(again).not.toEqual([first]);
+    // The record of the first one says what became of it, and the next job uses the second.
+    expect(h.db.prepare('SELECT state, error_code FROM resources WHERE provider_id = ?').get(first)).toEqual({
+      state: 'deleted',
+      error_code: 'vanished',
+    });
+    await queued(3);
+    await h.rounds(2);
+    expect(await templates()).toEqual(again);
+  });
+
+  test('two first jobs share one import', async () => {
+    h = await Harness.start({ env: { MIDSTEP_MAX_ORIGINALS: '2' } });
+    await h.enroll();
+    await queued(1);
+    await queued(2);
+    await h.rounds(2);
+    expect(states().map((job) => job.state)).toEqual(['provisioning', 'provisioning']);
+    expect(await templates()).toHaveLength(1);
+  });
+
+  test('a registry that was down for a while does not stop every later job', async () => {
+    let down = true;
+    h = await Harness.start({
+      wrapPort: (port) => ({
+        ...port,
+        importImage: (spec, signal) =>
+          down ? Promise.reject(new ProviderError('invalid', 'image-not-found', 'x')) : port.importImage(spec, signal),
+      }),
+    });
+    await h.enroll();
+    for (const id of [1, 2, 3, 4]) {
+      await queued(id);
+      await h.rounds(2);
+    }
+    expect(states().map((job) => job.state)).toEqual(Array(4).fill('infra_error'));
+    down = false;
+    h.clock.advance(11 * 60_000);
+    await queued(5);
+    await h.rounds(2);
+    expect(states().at(-1)).toMatchObject({ state: 'provisioning' });
+  });
+
+  describe('still waits at GitHub, and takes the next runner', () => {
+    /** Job 1 got no machine and was given up. Job 2 then gets one, with a runner. */
+    const start = async () => {
+      let broken = true;
+      h = await Harness.start({
+        wrapPort: (port) => ({
+          ...port,
+          createNetwork: (spec) => (broken ? Promise.reject(new ProviderError('exhausted', 'no-room', 'x')) : port.createNetwork(spec)),
+        }),
+      });
+      await h.enroll();
+      await queued(1);
+      await h.rounds(2);
+      expect(states()).toMatchObject([{ id: 1, state: 'infra_error', code: 'provider_exhausted' }]);
+      broken = false;
+      await queued(2);
+      await h.rounds(2);
+      const { machine_id: machine, runner_name } = h.job();
+      return { machine: machine!, runner_name };
+    };
+
+    test('it is followed again, and the other job gets a new runner', async () => {
+      const { machine, runner_name } = await start();
+      await h.webhook('workflow_job', { action: 'in_progress', workflow_job: h.workflowJob({ id: 1, runner_name, runner_id: 500 }) });
+      await h.rounds(1);
+      expect(states()).toMatchObject([{ state: 'running', code: null }, { state: 'queued' }]);
+      expect(await h.step(machine, 1, 1)).toEqual(['release', 'ok', 'release']);
+      await h.webhook('workflow_job', {
+        action: 'completed',
+        workflow_job: h.workflowJob({ id: 1, runner_name, runner_id: 500, conclusion: 'failure' }),
+      });
+      await h.rounds();
+      expect(states()).toMatchObject([{ state: 'failed', code: null }, { state: 'provisioning' }]);
+      expect(h.job().runner_name).not.toBe(runner_name);
+      expect(h.points().map((p) => p.state)).toEqual(['ready', 'ready']);
+    });
+
+    test('also when only the event of its end arrives', async () => {
+      const { machine, runner_name } = await start();
+      await h.webhook('workflow_job', {
+        action: 'completed',
+        workflow_job: h.workflowJob({ id: 1, runner_name, runner_id: 500, conclusion: 'success' }),
+      });
+      await h.rounds();
+      expect(states()).toMatchObject([{ state: 'passed', code: null }, { state: 'provisioning' }]);
+      expect((await machines()).map((thing) => thing.id)).not.toContain(machine);
+      // An event that comes after the end changes nothing any more.
+      await h.webhook('workflow_job', { action: 'in_progress', workflow_job: h.workflowJob({ id: 1, runner_name, runner_id: 500 }) });
+      await h.rounds(1);
+      expect(states()[0]).toMatchObject({ state: 'passed' });
+    });
+
+    test('if it is canceled there instead, nothing changes here', async () => {
+      await start();
+      await h.webhook('workflow_job', { action: 'completed', workflow_job: h.workflowJob({ id: 1, conclusion: 'cancelled' }) });
+      await h.rounds();
+      expect(states()).toMatchObject([{ state: 'infra_error', code: 'provider_exhausted' }, { state: 'provisioning' }]);
+    });
+  });
+});
+
 describe('switched off until proven', () => {
   test('without live evidence nothing is captured, inspected or replayed', async () => {
     h = await Harness.start({ proven: 'none' });

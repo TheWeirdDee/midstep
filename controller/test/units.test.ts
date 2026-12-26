@@ -71,9 +71,9 @@ describe('the database', () => {
              VALUES ('repo_a', 1, 'a/b', 'refs/heads/main', '.github/workflows/a.yml', 'eligible', 'rolling', 1, 0, 0);
              INSERT INTO jobs (id, repo_id, source, github_job_id, run_attempt, name, state, requested_mode, effective_mode, queued_at)
              VALUES ('job_a', 'repo_a', 'github', 1, 1, 'x', 'queued', 'rolling', 'rolling', 0)`);
-    transition(db, 'job', 'job_a', 'expired', { finished_at: 1 });
+    transition(db, 'job', 'job_a', 'canceled', { finished_at: 1 });
     expect(() => transition(db, 'job', 'job_a', 'running')).toThrow();
-    expect(db.prepare('SELECT state FROM jobs').get()).toEqual({ state: 'expired' });
+    expect(db.prepare('SELECT state FROM jobs').get()).toEqual({ state: 'canceled' });
     db.close();
   });
 });

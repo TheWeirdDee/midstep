@@ -10,13 +10,16 @@ import type { GitHubApi, RepoRef } from '../github/client.ts';
 import { GitHubError } from '../github/client.ts';
 import type { WorkflowJob } from '../github/webhook.ts';
 import type { Retention } from '../retention/retention.ts';
-import { providerCode, type BootSpec, type VirtaxPort } from '../virtax/port.ts';
+import { providerCode, ProviderError, type BootSpec, type VirtaxPort } from '../virtax/port.ts';
 import type { Ledger } from './ledger.ts';
 
 export const RUNNER_LABEL = 'midstep';
 export const JIT_PATH = '/run/midstep/jit.b64';
 const BOOT_MS = 180_000;
 const TERMINAL: readonly JobState[] = ['passed', 'failed', 'canceled', 'expired', 'infra_error'];
+
+/** We stopped trying, but the job never started. At GitHub it still waits, and takes the next runner that fits. */
+const givenUp = (job: JobRow): boolean => (job.state === 'expired' || job.state === 'infra_error') && job.started_at === null;
 
 interface Deps {
   db: Db;
@@ -72,24 +75,42 @@ export class Jobs {
     return db
       .transaction((): string => {
         const row = this.demand(repo, job);
-        if (row.state !== 'queued' && row.state !== 'provisioning') return 'already_past';
-        const host = db.prepare('SELECT * FROM jobs WHERE runner_name = ? AND repo_id = ?').get(job.runner_name ?? '', repo.id) as
-          JobRow | undefined;
+        const late = givenUp(row);
+        if (!late && row.state !== 'queued' && row.state !== 'provisioning') return 'already_past';
+        const host = this.#host(repo, job.runner_name);
+        if (late && !this.#borrowed(host, row)) return 'already_past';
         if (host === undefined) {
           transition(db, 'job', row.id, 'canceled', { error_code: 'ran_elsewhere', finished_at: clock.now() });
           this.#release(row);
           return 'ran_elsewhere';
         }
         if (host.id !== row.id) this.#swap(host, row);
-        transition(db, 'job', row.id, 'running', { started_at: clock.now(), runner_id: job.runner_id });
+        transition(db, 'job', row.id, 'running', {
+          started_at: clock.now(),
+          runner_id: job.runner_id,
+          finished_at: null,
+          error_code: null,
+        });
         if (row.source === 'github') capabilities.witness('github.jit', 'GitHub gave a job to a runner registered for it.');
         return host.id === row.id ? 'running' : 'running_reassigned';
       })
       .immediate();
   }
 
-  #swap(host: JobRow, row: JobRow): void {
+  #host(repo: RepoRow, runnerName: string | null): JobRow | undefined {
+    return this.#d.db.prepare('SELECT * FROM jobs WHERE runner_name = ? AND repo_id = ?').get(runnerName ?? '', repo.id) as
+      JobRow | undefined;
+  }
+
+  /** Whether the job is on a runner that was made for another job, which is still waiting for it. */
+  #borrowed(host: JobRow | undefined, row: JobRow): host is JobRow {
+    return host !== undefined && host.id !== row.id && host.state === 'provisioning';
+  }
+
+  #swap(host: JobRow, job: JobRow): void {
     const { db } = this.#d;
+    // What was made for a job that was given up is gone already, so there is nothing to give in return.
+    const row = givenUp(job) ? { ...job, slot: null, machine_id: null, runner_name: null, runner_id: null } : job;
     const give = db.prepare('UPDATE jobs SET slot = ?, machine_id = ?, runner_name = ?, runner_id = ? WHERE id = ?');
     give.run(null, null, null, null, host.id);
     give.run(host.slot, host.machine_id, host.runner_name, host.runner_id, row.id);
@@ -102,8 +123,14 @@ export class Jobs {
     const id = db
       .transaction((): string | null => {
         const row = this.demand(repo, job);
-        if (TERMINAL.includes(row.state) || row.state === 'finishing') return null;
-        transition(db, 'job', row.id, 'finishing', { conclusion: job.conclusion });
+        const late = givenUp(row);
+        if (!late && (TERMINAL.includes(row.state) || row.state === 'finishing')) return null;
+        // The event that said which runner took the job can be missing, or can still be on its way.
+        const host = this.#host(repo, job.runner_name);
+        const borrowed = row.started_at === null && this.#borrowed(host, row);
+        if (late && !borrowed) return null;
+        if (borrowed) this.#swap(host, row);
+        transition(db, 'job', row.id, 'finishing', { conclusion: job.conclusion, finished_at: null, error_code: null });
         this.#recordGitHubSteps(row.id, job);
         return row.id;
       })
@@ -161,8 +188,7 @@ export class Jobs {
    */
   evict(repo: RepoRow, runnerName: string | null): boolean {
     const { db } = this.#d;
-    const host = db.prepare('SELECT * FROM jobs WHERE runner_name = ? AND repo_id = ?').get(runnerName ?? '', repo.id) as
-      JobRow | undefined;
+    const host = this.#host(repo, runnerName);
     if (host === undefined || host.slot === null) return false;
     db.transaction(() => {
       this.#release(host);
@@ -405,12 +431,19 @@ export async function bootOriginal(
   const { image, ...rest } = spec;
   const made = (key: string, kind: 'network' | 'disk' | 'machine') =>
     ({ key, kind, role: 'original', holder: slot, name: `midstep-${slot}-${key}` }) as const;
-  const template = await ops.create(
-    { key: 'disk', kind: 'disk', role: 'template', holder: `img_${sha256(image).slice(0, 24)}`, name: 'midstep-image' },
-    (tag) => port.importImage({ ...tag, reference: image }, signal),
-  );
+  const imported = () =>
+    ops.create({ key: 'disk', kind: 'disk', role: 'template', holder: `img_${sha256(image).slice(0, 24)}`, name: 'midstep-image' }, (tag) =>
+      port.importImage({ ...tag, reference: image }, signal),
+    );
+  const copyOf = (template: string) => ops.create(made('disk', 'disk'), (tag) => port.copyDisk({ ...tag, disk: template }, signal));
+  const template = await imported();
   const network = await ops.create(made('network', 'network'), (tag) => port.createNetwork(tag));
-  const disk = await ops.create(made('disk', 'disk'), (tag) => port.copyDisk({ ...tag, disk: template }, signal));
+  const disk = await copyOf(template).catch(async (error: unknown) => {
+    if (!(error instanceof ProviderError) || error.kind !== 'missing') throw error;
+    // The imported image was removed from the cluster, as `cleanup-owned` does. It is imported once more.
+    ops.forget(template);
+    return copyOf(await imported());
+  });
   return ops.create(made('machine', 'machine'), (tag) =>
     port.bootMachine({ ...tag, ...rest, disk, network, ...config.limits.guest, egress: 'all' }),
   );
