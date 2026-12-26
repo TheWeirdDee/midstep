@@ -1,3 +1,4 @@
+import type { CapabilityKey } from '../../controller/src/domain/capabilities.ts';
 import type { EvidenceReport } from '@midstep/contract';
 
 export type Check = EvidenceReport['checks'][number];
@@ -23,6 +24,17 @@ export const CHECKS = {
   'cleanup.all': 'At the end nothing that Midstep made is left on the cluster',
 } as const;
 export type CheckId = keyof typeof CHECKS;
+
+/** The checks that have to pass before a part counts as shown on a cluster. */
+export const SHOWN_BY = {
+  'machine.boot': ['boot.machine'],
+  'point.ready': ['capture.points', 'capture.once'],
+  'state.survival': ['survival.memory', 'survival.postgres', 'survival.before', 'fork.divergence'],
+  'fork.isolation': ['fork.isolation'],
+  'fork.role': ['fork.role'],
+  'cleanup.owned': ['fork.cleanup'],
+  'terminal.channel': ['fork.terminal'],
+} as const satisfies Partial<Record<CapabilityKey, readonly CheckId[]>>;
 
 export class CheckFailed extends Error {}
 export const expect = (ok: boolean, message: string): void => {

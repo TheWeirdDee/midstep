@@ -4,7 +4,7 @@ import type { AttemptRow, PointRow, RepoRow, StepRow } from '../../controller/sr
 import type { Purpose } from '../../controller/src/queue/ledger.ts';
 import { Patches } from '../../controller/src/replay/patches.ts';
 import type { Runtime } from '../../controller/src/runtime.ts';
-import { CheckFailed, Checks, expect, type Check, type CheckId } from './checks.ts';
+import { CheckFailed, Checks, expect, SHOWN_BY, type Check } from './checks.ts';
 import { DriverGuest, readRepoFile, STATE, type Facts } from './guest.ts';
 
 export interface DriveOptions {
@@ -427,30 +427,24 @@ class Driver {
 
   /** Switches forks on for this build only if everything they rest on was just seen to hold. */
   #recordForks(): void {
-    const record = (key: Parameters<Runtime['capabilities']['record']>[0], detail: string, ...ids: CheckId[]) => {
-      const ok = ids.every((id) => this.checks.passed(id));
+    const record = (key: keyof typeof SHOWN_BY, detail: string) => {
+      const failed = SHOWN_BY[key].filter((id) => !this.checks.passed(id));
       this.#r.capabilities.record(
         key,
-        ok ? 'live_verified' : 'failed',
-        ok ? detail : `The driver's check failed: ${ids.filter((id) => !this.checks.passed(id)).join(', ')}.`,
+        failed.length === 0 ? 'live_verified' : 'failed',
+        failed.length === 0 ? detail : `The driver's check failed: ${failed.join(', ')}.`,
       );
     };
-    record(
-      'state.survival',
-      'Memory, processes and Postgres were the same in two forks.',
-      'survival.memory',
-      'survival.postgres',
-      'survival.before',
-      'fork.divergence',
-    );
-    record('fork.isolation', 'Two forks could reach nothing that the original could, seen from inside them.', 'fork.isolation');
+    record('state.survival', 'Memory, processes and Postgres were the same in two forks.');
+    record('fork.isolation', 'Two forks could reach nothing that the original could, seen from inside them.');
     record(
       'fork.role',
-      'A copied step shell asked for permission, was held and ran nothing. It asked through a file, not through the host broker.',
-      'fork.role',
+      `A copied step shell asked for permission${this.#o.broker ? ' through the host broker' : ''}, was held and ran nothing.${
+        this.#o.broker ? '' : ' It asked through a file, not through the host broker.'
+      }`,
     );
-    record('cleanup.owned', 'Closed forks left nothing behind.', 'fork.cleanup');
-    record('terminal.channel', 'A command typed into a terminal in a fork was run.', 'fork.terminal');
+    record('cleanup.owned', 'Closed forks left nothing behind.');
+    record('terminal.channel', 'A command typed into a terminal in a fork was run.');
   }
 
   async cleanUp(): Promise<void> {

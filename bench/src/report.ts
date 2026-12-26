@@ -123,7 +123,7 @@ export function write(dir: string, report: EvidenceReport, run: PublicRun | null
 const number = (value: number | null): string => (value === null ? 'n/a' : String(value));
 
 export function markdown(report: EvidenceReport): string {
-  const lines = ['# Measured results', '', 'Written by `make results` from a recorded run. Nothing in it is typed in by hand.', ''];
+  const lines = ['# Measured results', '', 'Written by the program that ran the checks. Nothing in it is typed in by hand.', ''];
   if (report.notMeasured !== null || report.host === null) {
     return [
       ...lines,
@@ -141,6 +141,7 @@ export function markdown(report: EvidenceReport): string {
     `- The step shell asked: ${report.channel === 'broker' ? 'the host broker, from the runner image' : 'over the management channel, from a stock image'}`,
     `- Midstep commit: ${report.gitSha ?? 'unknown'}`,
     `- virtax ${host.virtaxBuild}, SDK ${host.sdkVersion}, ${host.workers} worker${host.workers === 1 ? '' : 's'}, ${host.architecture}, ${host.virtualization}`,
+    `- From where this ran, virtax's API answers in ${host.apiMs} ms. Every timing on the controller’s clock has that in it, more than once`,
     '',
     `## Checks: ${passed} of ${report.checks.length} passed`,
     '',

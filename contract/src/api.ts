@@ -329,6 +329,8 @@ export const evidenceReport = z.strictObject({
       /** Servers that run machines. One server also runs the control plane and the ingress. */
       workers: z.number(),
       virtualization: z.enum(['bare-metal', 'nested', 'unknown']),
+      /** How far the controller was from the cluster: the median of a few empty questions. It is part of every timing. */
+      apiMs: z.number(),
     })
     .nullable(),
   notMeasured: z.string().nullable(),

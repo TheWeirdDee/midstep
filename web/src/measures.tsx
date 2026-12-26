@@ -59,6 +59,10 @@ export function Host({ report }: { report: EvidenceReport }) {
           {{ 'bare-metal': 'bare metal', nested: 'nested virtualization', unknown: 'virtualization not known' }[host.virtualization]}
         </dd>
       </div>
+      <div>
+        <dt>virtax’s API answers in</dt>
+        <dd>{host.apiMs} ms</dd>
+      </div>
       {report.gitSha !== null && (
         <div>
           <dt>Midstep commit</dt>

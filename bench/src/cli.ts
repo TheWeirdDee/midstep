@@ -103,6 +103,12 @@ const git = (...args: string[]): string | null => {
 
 async function host(port: VirtaxPort): Promise<Recorded['host']> {
   const info = await port.cluster();
+  const answers: number[] = [];
+  for (let i = 0; i < 9; i += 1) {
+    const asked = performance.now();
+    await port.cluster();
+    answers.push(performance.now() - asked);
+  }
   const said = process.env['MIDSTEP_HOST_VIRTUALIZATION'];
   return {
     virtaxBuild: info.build,
@@ -110,6 +116,7 @@ async function host(port: VirtaxPort): Promise<Recorded['host']> {
     architecture: [...new Set(info.nodes.flatMap((node) => node.architecture ?? []))].join(', ') || 'unknown',
     workers: info.nodes.filter((node) => node.worker).length,
     virtualization: said === 'nested' || said === 'bare-metal' ? said : 'unknown',
+    apiMs: Math.round(answers.sort((a, b) => a - b)[4]! * 10) / 10,
   };
 }
 
@@ -156,7 +163,7 @@ async function judge(defaults: { captures: number; pairs: number }): Promise<num
   const found = await host(port);
   const { limits } = config;
   say(`DRIVER MODE: the real mechanism on a real cluster, without GitHub.
-  cluster      virtax ${found.virtaxBuild}, ${found.workers} worker(s), ${found.architecture}
+  cluster      virtax ${found.virtaxBuild}, ${found.workers} worker(s), ${found.architecture}, answers in ${found.apiMs} ms
   image        ${options.image}
   at most      ${limits.machines} machines, ${limits.cpus} vCPU, ${limits.memoryMiB} MiB, ${limits.points} points
   namespace    ${config.infra.namespace} (everything made carries it, and all of it is removed at the end)

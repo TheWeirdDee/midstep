@@ -75,7 +75,14 @@ test('on a cluster that does what it says, every check passes and nothing is lef
   expect(adopted).toEqual(enabled);
 
   // And the report made of it is whole, and holds nothing that names the cluster's things.
-  const host = { virtaxBuild: '0.0.0-test', sdkVersion: 'x', architecture: 'x86-64', workers: 1, virtualization: 'unknown' } as const;
+  const host = {
+    virtaxBuild: '0.0.0-test',
+    sdkVersion: 'x',
+    architecture: 'x86-64',
+    workers: 1,
+    virtualization: 'unknown',
+    apiMs: 1,
+  } as const;
   const report = build(
     { startedAt: '', finishedAt: '2026-12-25T00:00:00.000Z', gitSha: null, image: 'x', channel: 'management', host, checks, run: null },
     db,
