@@ -2,7 +2,7 @@
 
 **Open the machine of a failed CI job as it was when the step failed, and run that step again without starting the job over.**
 
-[**Watch the video**](https://github.com/TheWeirdDee/midstep/releases/download/v0.1.0/midstep-demo.mp4) (2 minutes, with captions and no sound) · [See inside a failed job](https://midstep.midstep-host.boxd.sh/walkthrough) · [For judges](#for-judges)
+[**Watch the video**](https://github.com/TheWeirdDee/midstep/releases/download/v0.2.0/midstep-demo.mp4) (2 minutes 25 seconds, with captions and no sound) · [See inside a failed job](https://midstep.midstep-host.boxd.sh/walkthrough) · [For judges](#for-judges)
 
 Midstep runs a GitHub Actions job in a [virtax](https://docs.virtax.dev) microVM and captures the machine, with its memory, before each step and when a step fails. From a capture it starts a copy with no network. In the copy you can look at the processes, the database and the files, or run the step again up to 20 times. The original job is not touched, and GitHub gets the step's own result.
 
