@@ -1,6 +1,6 @@
 {
   "name": "midstep",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Step back into the failed job: checkpoint supported CI steps on virtax, inspect the live state, replay a step in an isolated fork.",
   "license": "Apache-2.0",

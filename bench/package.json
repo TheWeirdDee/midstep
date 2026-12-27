@@ -1,11 +1,11 @@
 {
   "name": "@midstep/bench",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
   "dependencies": {
-    "@midstep/contract": "0.1.0",
-    "@midstep/controller": "0.1.0"
+    "@midstep/contract": "0.2.0",
+    "@midstep/controller": "0.2.0"
   }
 }

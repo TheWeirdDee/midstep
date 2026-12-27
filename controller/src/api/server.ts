@@ -33,7 +33,7 @@ import { Console } from './console.ts';
 import { attachTerminal } from './terminal.ts';
 import { Views } from './views.ts';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 const CSRF_HEADER = 'x-midstep-csrf';
 const KEY = /^[A-Za-z0-9_-]{8,100}$/;
 
