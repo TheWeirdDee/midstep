@@ -2,11 +2,19 @@ import type { User } from '../auth/auth.ts';
 import type { Db } from '../db/open.ts';
 import { AppError, audit, newId, type Clock } from '../domain/core.ts';
 import type { JobRow, RepoRow } from '../domain/rows.ts';
-import { GitHubError, type GitHubApi } from '../github/client.ts';
+import { GitHubError, type GitHubApi, type Position } from '../github/client.ts';
 import { refOf } from '../queue/jobs.ts';
 import { checkPatch } from './patch.ts';
 
-/** Reads the change between the job's commit and one the owner names, and records whether it may be replayed. */
+/** GitHub shows no difference to a commit that is not later, which would read as if nothing had changed. */
+const NOT_LATER: Record<Position, string | null> = {
+  ahead: null,
+  identical: 'That is the commit of the job itself. Run the step unchanged, or name a later commit.',
+  behind: 'That commit is older than the commit of the job. Name a later one.',
+  diverged: 'The commit of the job is no longer part of the branch, so its changes since then cannot be told. Run the full workflow.',
+};
+
+/** Reads what a later commit of the owner's choice changes in the job's commit, and records whether it may be replayed. */
 export class Patches {
   readonly #db: Db;
   readonly #clock: Clock;
@@ -30,9 +38,13 @@ export class Patches {
     const ref = refOf(repo);
     let diff: string;
     try {
-      if (!(await this.#github.isOnBranch(ref, targetSha, repo.trusted_ref.replace(/^refs\/heads\//, '')))) {
+      // The branch has to contain the commit, so that a change can only come from where the owner trusts it.
+      const branch = await this.#github.position(ref, targetSha, repo.trusted_ref.replace(/^refs\/heads\//, ''));
+      if (branch !== 'ahead' && branch !== 'identical') {
         throw new AppError(409, 'untrusted_commit', 'That commit is not on the trusted branch.');
       }
+      const refusal = NOT_LATER[await this.#github.position(ref, job.head_sha, targetSha)];
+      if (refusal !== null) throw new AppError(409, 'commit_not_later', refusal);
       diff = await this.#github.diff(ref, job.head_sha, targetSha);
     } catch (error) {
       if (!(error instanceof GitHubError)) throw error;

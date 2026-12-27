@@ -37,10 +37,14 @@ export interface GitHubApi {
   jitConfig(repo: RepoRef, runner: { name: string; labels: readonly string[] }): Promise<{ runnerId: number; encoded: string }>;
   removeRunner(repo: RepoRef, runnerId: number): Promise<void>;
   putCheckRun(repo: RepoRef, checkRunId: number | null, check: CheckRunInput): Promise<number>;
+  /** What `head` has that `base` has not. Empty when `head` is the older one, which does not mean that they are the same. */
   diff(repo: RepoRef, base: string, head: string): Promise<string>;
-  /** Whether the commit is on the branch, so a patch can only come from the branch the owner trusts. */
-  isOnBranch(repo: RepoRef, sha: string, branch: string): Promise<boolean>;
+  /** Where `head` stands, seen from `base`. Either can be a commit or a branch. */
+  position(repo: RepoRef, base: string, head: string): Promise<Position>;
 }
+/** `ahead`: it contains the other one. `diverged`: each has commits that the other has not. */
+export type Position = (typeof POSITIONS)[number];
+const POSITIONS = ['ahead', 'behind', 'identical', 'diverged'] as const;
 
 export class GitHubError extends Error {
   readonly status: number;
@@ -235,10 +239,9 @@ export class GitHubClient implements GitHubApi {
     return text;
   }
 
-  async isOnBranch(repo: RepoRef, sha: string, branch: string): Promise<boolean> {
-    const body = await this.#json(repo, { contents: 'read' }, 'GET', `compare/${sha}...${encodeURIComponent(branch)}`);
-    // "ahead" or "identical" means the branch contains the commit.
-    return ['ahead', 'identical'].includes(z.object({ status: z.string() }).parse(body).status);
+  async position(repo: RepoRef, base: string, head: string): Promise<Position> {
+    const body = await this.#json(repo, { contents: 'read' }, 'GET', `compare/${base}...${encodeURIComponent(head)}`);
+    return z.object({ status: z.enum(POSITIONS) }).parse(body).status;
   }
 
   async #json(repo: RepoRef, permissions: Permissions, method: string, path: string, body?: unknown): Promise<unknown> {

@@ -236,7 +236,7 @@ describe('webhooks', () => {
     await h.webhook('workflow_job', queued(), { delivery: 'delivery-again' });
     for (let i = 0; i < 8; i += 1) {
       await h.rounds(1);
-      h.clock.advance(60_000);
+      h.clock.advance(10 * 60_000);
     }
     expect(h.db.prepare('SELECT state, outcome FROM webhook_deliveries').get()).toEqual({ state: 'failed', outcome: 'github_503' });
     h.github.failure = null;
@@ -471,8 +471,21 @@ describe('patches', () => {
     expect(h.db.prepare('SELECT diff FROM patches').get()).toEqual({ diff: null });
     const refused = await h.write('POST', `/api/jobs/${job.id}/steps/${failed.id}/replays`, { count: 1, patchId: patch.id });
     expect(refused.statusCode).toBeGreaterThanOrEqual(400);
-    h.github.onBranch = false;
+    h.github.position_ = () => 'behind';
     expect(code(await h.write('POST', `/api/jobs/${job.id}/patches`, { targetSha: target }))).toBe('untrusted_commit');
+  });
+
+  test.each([
+    ['identical', SHA, 'the commit of the job itself'],
+    ['behind', target, 'older than the commit of the job'],
+    ['diverged', target, 'no longer part of the branch'],
+  ] as const)('to a commit that is not later (%s) are refused with the reason, not called empty', async (position, sha, words) => {
+    h = await Harness.start();
+    const { job } = await h.failedJob();
+    h.github.position_ = (_, head) => (head === 'main' ? 'ahead' : position);
+    const answer = await h.write('POST', `/api/jobs/${job.id}/patches`, { targetSha: sha });
+    expect(answer.statusCode).toBe(409);
+    expect(answer.json<ErrorBody>().error).toMatchObject({ code: 'commit_not_later', message: expect.stringContaining(words) });
   });
 });
 

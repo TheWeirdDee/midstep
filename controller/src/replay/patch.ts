@@ -48,7 +48,8 @@ export function checkPatch(diff: string): PatchCheck {
   const files: string[] = [];
   const refuse = (code: string, path: string | null, message: string) => void reasons.push({ code, path, message });
 
-  if (diff.trim() === '') return { files, reasons: [{ code: 'empty', path: null, message: 'The two commits do not differ.' }] };
+  if (diff.trim() === '')
+    return { files, reasons: [{ code: 'empty', path: null, message: 'No file was changed since the commit of the job.' }] };
   if (Buffer.byteLength(diff) > MAX_BYTES) {
     return { files, reasons: [{ code: 'too_large', path: null, message: 'The change is too large to replay. Run the full workflow.' }] };
   }

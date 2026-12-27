@@ -234,7 +234,7 @@ export function markdown(comparison: Comparison): string {
     'Written by `npm run compare -- report`, from the logs that GitHub keeps, the controller’s database and samples of the server. Nothing in it is typed in by hand. This is GitHub Actions from start to end. The driver’s timings are in [another report](../README.md).',
     '',
     `- The run on GitHub: ${comparison.run.url} (commit ${comparison.run.sha})`,
-    `- Report made: ${comparison.generatedAt}, by Midstep commit ${comparison.gitSha ?? 'unknown'}`,
+    `- Report made: ${comparison.generatedAt}, written by the code of commit ${comparison.gitSha ?? 'unknown'}`,
     `- virtax ${host.virtaxBuild}, SDK ${host.sdkVersion}, ${host.virtualization}, a server with ${host.processors} processors`,
     `- ${rounds} rounds. In each, one job had Midstep’s step shell and one had GitHub’s bash. Workflow, runner image and machine size were the same, who went first changed from round to round, and one job ran at a time`,
     `- Capture mode: ${[...new Set(jobs.map((job) => job.mode ?? 'unknown'))].join(', ')}`,

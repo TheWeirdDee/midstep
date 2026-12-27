@@ -10,7 +10,7 @@ import { openDatabase, type Db } from '../src/db/open.ts';
 import { CAPABILITIES, type CapabilityKey } from '../src/domain/capabilities.ts';
 import { sha256, type Clock } from '../src/domain/core.ts';
 import type { JobRow, PointRow, StepRow } from '../src/domain/rows.ts';
-import { GitHubError, type CheckRunInput, type GitHubApi, type RepoRef, type WorkflowRun } from '../src/github/client.ts';
+import { GitHubError, type CheckRunInput, type GitHubApi, type Position, type RepoRef, type WorkflowRun } from '../src/github/client.ts';
 import type { WorkflowJob } from '../src/github/webhook.ts';
 import { Runtime } from '../src/runtime.ts';
 import type { VirtaxPort } from '../src/virtax/port.ts';
@@ -52,7 +52,8 @@ export class FakeGitHub implements GitHubApi {
   readonly checks: { id: number | null; check: CheckRunInput }[] = [];
   readonly jobs = new Map<number, { status: string; job: WorkflowJob }>();
   diffText = '';
-  onBranch = true;
+  /** Where one commit or branch stands, seen from another. By default everything is in its place. */
+  position_: (base: string, head: string) => Position = () => 'ahead';
   failure: GitHubError | null = null;
   #next = 500;
 
@@ -67,7 +68,7 @@ export class FakeGitHub implements GitHubApi {
   }
   job(_repo: RepoRef, id: number) {
     const found = this.jobs.get(id);
-    return found === undefined ? Promise.reject(new GitHubError(404, null)) : this.#ok(found);
+    return this.failure === null && found === undefined ? Promise.reject(new GitHubError(404, null)) : this.#ok(found!);
   }
   jitConfig(_repo: RepoRef, runner: { name: string }) {
     this.runners.push(runner.name);
@@ -83,8 +84,8 @@ export class FakeGitHub implements GitHubApi {
   diff() {
     return this.#ok(this.diffText);
   }
-  isOnBranch() {
-    return this.#ok(this.onBranch);
+  position(_repo: RepoRef, base: string, head: string) {
+    return this.#ok(this.position_(base, head));
   }
 }
 
