@@ -56,10 +56,16 @@ export class Ledger {
       .get() as { machines: number; originals: number; cpus: number; memoryMiB: number };
   }
 
-  expired(): { holder: string; purpose: Purpose }[] {
-    return this.#db
-      .prepare('SELECT holder, purpose FROM reservations WHERE released_at IS NULL AND expires_at <= ?')
-      .all(this.#clock.now()) as { holder: string; purpose: Purpose }[];
+  /**
+   * Since when no place has been given back. Whoever waits behind work that goes on is not waiting in vain, so a time
+   * limit counts from here. A place that is held for longer than its lease does not count as work.
+   */
+  standingSince(): number {
+    return (
+      this.#db
+        .prepare('SELECT COALESCE(MAX(COALESCE(released_at, MIN(expires_at, ?))), 0) AS at FROM reservations')
+        .get(this.#clock.now()) as { at: number }
+    ).at;
   }
 
   /** Points that take up room on the cluster, whether or not they are usable yet. */

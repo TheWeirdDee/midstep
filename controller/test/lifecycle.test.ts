@@ -116,8 +116,11 @@ describe('capture modes', () => {
     const { job, failed } = await h.failedJob();
     const [, pre, failure] = h.points();
     await h.port.remove('point', pre!.provider_id!, AbortSignal.timeout(5000));
-    h.clock.advance(120_000);
-    await h.rounds();
+    // One look at the cluster is not enough to give a point up.
+    for (let i = 0; i < 2; i += 1) {
+      h.clock.advance(120_000);
+      await h.rounds();
+    }
     expect(h.points().slice(1)).toMatchObject([
       { state: 'deleted', reason: 'vanished' },
       { id: failure!.id, state: 'ready' },

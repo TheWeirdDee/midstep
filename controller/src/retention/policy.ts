@@ -11,7 +11,7 @@ export interface PolicyPoint extends Pick<PointRow, 'id' | 'role' | 'state' | 'b
 export type EvictionReason =
   'rolled_forward' | 'job_did_not_fail' | 'step_did_not_fail' | 'expired' | 'barrier_not_confirmed' | 'made_room' | 'vanished';
 
-const FINISHED_WITHOUT_FAILURE: readonly JobState[] = ['passed', 'canceled', 'expired', 'infra_error'];
+const FINISHED_WITHOUT_FAILURE: readonly JobState[] = ['passed', 'canceled', 'expired'];
 const KEPT: readonly StepState[] = ['blocked', 'running', 'failed'];
 
 /**
@@ -28,6 +28,8 @@ export function evictions(
     if (point.barrierSettled && point.barrier_confirmed === 0) return 'barrier_not_confirmed';
     if (point.expires_at !== null && point.expires_at <= now) return 'expired';
     if (FINISHED_WITHOUT_FAILURE.includes(job.state)) return 'job_did_not_fail';
+    // We lost sight of the job, but not of a step that had failed before. That is still worth a look.
+    if (job.state === 'infra_error') return point.stepState === 'failed' ? null : 'job_did_not_fail';
     if (job.mode === 'full-history') return null;
     if (point.stepState === 'failed') return null;
     if (job.state === 'failed') return 'step_did_not_fail';

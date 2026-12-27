@@ -18,7 +18,26 @@ export const JIT_PATH = '/run/midstep/jit.b64';
 const BOOT_MS = 180_000;
 /** A machine also stops when its job has ended, a moment before GitHub says so. */
 const LOST_MS = 45_000;
-const TERMINAL: readonly JobState[] = ['passed', 'failed', 'canceled', 'expired', 'infra_error'];
+const TERMINAL = ['passed', 'failed', 'canceled', 'expired', 'infra_error'] as const satisfies readonly JobState[];
+type Ended = (typeof TERMINAL)[number];
+const isOver = (job: Pick<JobRow, 'state'>): boolean => (TERMINAL as readonly JobState[]).includes(job.state);
+
+/** What GitHub's word for the end of a job means here. */
+function endOf(conclusion: string | null): Ended {
+  switch (conclusion) {
+    case 'success':
+    case 'neutral':
+      return 'passed';
+    case 'failure':
+    case 'timed_out':
+      return 'failed';
+    case 'cancelled':
+    case 'skipped':
+      return 'canceled';
+    default:
+      return 'infra_error';
+  }
+}
 
 /** We stopped trying, but the job never started. At GitHub it still waits, and takes the next runner that fits. */
 const givenUp = (job: JobRow): boolean => (job.state === 'expired' || job.state === 'infra_error') && job.started_at === null;
@@ -122,47 +141,46 @@ export class Jobs {
     if (row.slot === null && host.state === 'provisioning') transition(db, 'job', host.id, 'queued');
   }
 
+  /** All of it is written down at once. An end that is only half there would cost the job its points after a crash. */
   completed(repo: RepoRow, job: WorkflowJob): string {
     const { db, clock } = this.#d;
-    const id = db
-      .transaction((): string | null => {
+    return db
+      .transaction((): string => {
         const row = this.demand(repo, job);
         const late = givenUp(row);
-        if (!late && (TERMINAL.includes(row.state) || row.state === 'finishing')) return null;
+        const state = endOf(job.conclusion);
+        if (!late && isOver(row) && !this.#corrects(state, row)) return 'already_past';
         // The event that said which runner took the job can be missing, or can still be on its way.
         const host = this.#host(repo, job.runner_name);
         const borrowed = row.started_at === null && this.#borrowed(host, row);
-        if (late && !borrowed) return null;
+        if (late && !borrowed) return 'already_past';
         if (borrowed) this.#swap(host, row);
         transition(db, 'job', row.id, 'finishing', { conclusion: job.conclusion, finished_at: null, error_code: null });
         this.#recordGitHubSteps(row.id, job);
-        return row.id;
+        this.finish(row.id, state, null, row.finished_at ?? clock.now());
+        return state;
       })
       .immediate();
-    if (id === null) return 'already_past';
-    const state: JobState =
-      job.conclusion === 'success' || job.conclusion === 'neutral'
-        ? 'passed'
-        : job.conclusion === 'failure' || job.conclusion === 'timed_out'
-          ? 'failed'
-          : job.conclusion === 'cancelled' || job.conclusion === 'skipped'
-            ? 'canceled'
-            : 'infra_error';
-    this.finish(id, state, null, clock.now());
-    return state;
+  }
+
+  /**
+   * Whether GitHub's word about a job that we had lost sight of says more than we know. That it failed does not: GitHub
+   * says so of every job whose runner went away. It does if we saw a step fail ourselves.
+   */
+  #corrects(state: Ended, job: JobRow): boolean {
+    if (job.state !== 'infra_error' || job.started_at === null) return false;
+    if (state !== 'failed') return state === 'passed';
+    return (
+      this.#d.db.prepare(`SELECT 1 FROM steps WHERE job_id = ? AND coverage = 'observed' AND state = 'failed'`).get(job.id) !== undefined
+    );
   }
 
   /** Ends a job once. Its machine goes, its failure points start to age, and the rest is left to retention. */
-  finish(
-    id: string,
-    state: Extract<JobState, 'passed' | 'failed' | 'canceled' | 'expired' | 'infra_error'>,
-    errorCode: string | null,
-    at: number,
-  ): void {
+  finish(id: string, state: Ended, errorCode: string | null, at: number): void {
     const { db, retention, clock } = this.#d;
     db.transaction(() => {
       const job = this.get(id);
-      if (TERMINAL.includes(job.state)) return;
+      if (isOver(job)) return;
       // Nothing will poll these again. What they captured was never confirmed, so it will not be offered.
       for (const barrier of db
         .prepare(`SELECT * FROM barriers WHERE job_id = ? AND state IN ('registered', 'armed', 'releasable')`)
@@ -175,11 +193,12 @@ export class Jobs {
       // A driver job has no completed event, so it has not been through `finishing`.
       if (job.state === 'running' && ['passed', 'failed'].includes(state)) transition(db, 'job', id, 'finishing');
       transition(db, 'job', id, state, { finished_at: at, error_code: errorCode });
-      if (state === 'failed') {
+      if (state === 'failed' || state === 'infra_error') {
         const repo = db.prepare('SELECT retention_hours FROM repos WHERE id = ?').get(job.repo_id) as { retention_hours: number };
         retention.expireAfterFailure(id, repo.retention_hours);
       }
-      if (job.started_at !== null) {
+      // Of a job that we lost sight of we do not know when it ended.
+      if (job.started_at !== null && state !== 'infra_error') {
         measure(db, clock, { metric: `job_wall_ms:${job.effective_mode}`, subject: id, value: at - job.started_at });
       }
       this.#release(job);
@@ -246,8 +265,9 @@ export class Jobs {
     const { db, ledger, capabilities, github, config, clock } = this.#d;
     const { infra, limits } = config;
     const now = clock.now();
+    const standing = ledger.standingSince();
     for (const job of db.prepare(`SELECT * FROM jobs WHERE state = 'queued' ORDER BY queued_at`).all() as JobRow[]) {
-      if (now - job.queued_at > limits.queueTtlMs) {
+      if (now - Math.max(job.queued_at, standing) > limits.queueTtlMs) {
         this.finish(job.id, 'expired', 'queue_timeout', now);
         continue;
       }
@@ -285,19 +305,22 @@ export class Jobs {
       const code = error instanceof GitHubError ? 'github_error' : providerCode(error);
       measure(db, clock, { metric: 'runner_cold_start_ms', subject: slot, failure: code });
       const row = db.prepare('SELECT * FROM jobs WHERE slot = ?').get(slot) as JobRow | undefined;
-      if (row !== undefined && !TERMINAL.includes(row.state)) this.finish(row.id, 'infra_error', code, clock.now());
+      if (row !== undefined && !isOver(row)) this.finish(row.id, 'infra_error', code, clock.now());
       this.#d.resources.releaseHolder(slot);
     }
   }
 
-  /** Jobs that outlived their welcome, and jobs whose provisioning died with the process that was doing it. */
+  /** Jobs that outlived their welcome, counted from their start, and machines that waited as long for a job to start. */
   expire(): void {
     const { db, clock, config } = this.#d;
     const now = clock.now();
-    for (const job of db.prepare(`SELECT * FROM jobs WHERE state IN ('provisioning', 'running', 'finishing')`).all() as JobRow[]) {
-      if (now - (job.started_at ?? job.queued_at) > config.limits.jobTtlMs + (job.started_at === null ? config.limits.queueTtlMs : 0)) {
-        this.finish(job.id, 'infra_error', 'job_ttl', now);
-      }
+    for (const job of db
+      .prepare(
+        `SELECT j.id, COALESCE(j.started_at, r.created_at + ?, j.queued_at) AS since
+         FROM jobs j LEFT JOIN reservations r ON r.holder = j.slot WHERE j.state IN ('provisioning', 'running')`,
+      )
+      .all(BOOT_MS) as { id: string; since: number }[]) {
+      if (now - job.since > config.limits.jobTtlMs) this.finish(job.id, 'infra_error', 'job_ttl', now);
     }
   }
 
@@ -331,7 +354,11 @@ export class Jobs {
     }
   }
 
+  /** Ends what the last process left in between: an end that it had begun to write down, and machines it was making. */
   recover(): void {
+    for (const job of this.#d.db.prepare(`SELECT * FROM jobs WHERE state = 'finishing'`).all() as JobRow[]) {
+      this.finish(job.id, endOf(job.conclusion), null, this.#d.clock.now());
+    }
     for (const job of this.#d.db.prepare(`SELECT * FROM jobs WHERE state = 'provisioning' AND runner_id IS NULL`).all() as JobRow[]) {
       this.finish(job.id, 'infra_error', 'controller_restarted', this.#d.clock.now());
     }
@@ -354,6 +381,7 @@ export class Jobs {
       } catch (error) {
         if (!(error instanceof GitHubError)) throw error;
         if (error.status === 404) this.finish(row.id, 'canceled', 'job_gone', clock.now());
+        if (error.status === 0) return;
       }
     }
   }
@@ -372,7 +400,7 @@ export class Jobs {
   isActive(slot: string): boolean {
     if (this.#running.has(slot)) return true;
     const row = this.#d.db.prepare('SELECT state FROM jobs WHERE slot = ?').get(slot) as { state: JobState } | undefined;
-    return row !== undefined && !TERMINAL.includes(row.state);
+    return row !== undefined && !isOver(row);
   }
 
   async idle(): Promise<void> {

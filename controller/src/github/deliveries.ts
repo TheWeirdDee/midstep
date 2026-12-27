@@ -6,7 +6,9 @@ import type { Replays } from '../replay/replays.ts';
 import { GitHubError, type GitHubApi } from './client.ts';
 import type { CheckRunEvent, Delivery, WorkflowJobEvent } from './webhook.ts';
 
-const MAX_ATTEMPTS = 6;
+/** While GitHub cannot be asked, an event waits. If it is given up on, its job never gets a machine. */
+const GIVE_UP_MS = 3_600_000;
+const RETRY_MAX_MS = 60_000;
 /** Events a person or the branch itself starts. Nothing here can be set off by a pull request from outside. */
 const TRUSTED_EVENTS = new Set(['workflow_dispatch', 'push', 'schedule']);
 export const CHECK_ACTIONS = { one: 'midstep.replay', batch: 'midstep.replay-5' } as const;
@@ -16,6 +18,7 @@ interface Row {
   event: Delivery['event'];
   payload_json: string;
   attempts: number;
+  received_at: number;
 }
 
 class Later extends Error {}
@@ -49,10 +52,11 @@ export class Deliveries {
     // GitHub sends the same id again when somebody presses Redeliver. An event that was given up on gets another chance.
     const again = this.#db
       .prepare(
-        `UPDATE webhook_deliveries SET state = 'received', attempts = 0, next_attempt_at = 0, outcome = NULL, processed_at = NULL
+        `UPDATE webhook_deliveries
+         SET state = 'received', attempts = 0, next_attempt_at = 0, outcome = NULL, processed_at = NULL, received_at = ?
          WHERE delivery_id = ? AND body_sha256 = ? AND state = 'failed'`,
       )
-      .run(deliveryId, digest);
+      .run(this.#clock.now(), deliveryId, digest);
     if (again.changes === 1) return 'accepted';
     const { body_sha256 } = this.#db.prepare('SELECT body_sha256 FROM webhook_deliveries WHERE delivery_id = ?').get(deliveryId) as {
       body_sha256: string;
@@ -76,11 +80,14 @@ export class Deliveries {
       } catch (error) {
         const retryable = error instanceof Later || (error instanceof GitHubError && error.retryable);
         const attempts = row.attempts + 1;
-        if (retryable && attempts < MAX_ATTEMPTS) {
-          const wait = error instanceof GitHubError && error.retryAfterMs !== null ? error.retryAfterMs : 2 ** attempts * 1000;
+        if (retryable && this.#clock.now() - row.received_at < GIVE_UP_MS) {
+          const asked = error instanceof GitHubError ? error.retryAfterMs : null;
+          const wait = asked ?? Math.min(2 ** attempts * 1000, RETRY_MAX_MS);
           this.#db
             .prepare('UPDATE webhook_deliveries SET attempts = ?, next_attempt_at = ? WHERE delivery_id = ?')
             .run(attempts, this.#clock.now() + wait, row.delivery_id);
+          // There was no answer at all. The next event would only wait as long for nothing.
+          if (error instanceof GitHubError && error.status === 0) return;
         } else {
           this.#settle(row.delivery_id, 'failed', error instanceof GitHubError ? `github_${error.status}` : 'processing_error');
         }

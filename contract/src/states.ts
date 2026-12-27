@@ -132,7 +132,8 @@ export const SESSION_EDGES: Edges<SessionState> = {
 export const RESOURCE_EDGES: Edges<ResourceState> = {
   live: ['deleting', 'quarantined'],
   deleting: ['deleted', 'quarantined'],
-  quarantined: ['deleting'],
+  // Deleting it did not work so far. It is still tried, now and then.
+  quarantined: ['deleted'],
   deleted: [],
 };
 

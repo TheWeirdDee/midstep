@@ -55,7 +55,7 @@ const REASONS: Record<string, string> = {
   quarantine_failed: 'The copied runner could not be ended, so the copy was removed.',
   provider_point_failed: 'the capture failed',
   controller_restarted: 'The controller restarted and does not know how this ended.',
-  queue_timeout: 'It waited too long for room.',
+  queue_timeout: 'It waited in the queue, and no machine could be started for it within the time limit.',
   job_ttl: 'The job ran past the time limit and was ended.',
   machine_lost: 'The machine of the job stopped before the job had ended, as when the server restarts.',
   repo_not_eligible: 'The repository is not set up for Midstep.',

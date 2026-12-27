@@ -28,6 +28,8 @@ export const silentLog: Log = { info: () => {}, warn: () => {}, error: () => {} 
 
 const LEADER_MS = 15_000;
 const RECONCILE_MS = 60_000;
+/** Work that can take long, and that a round starts but does not wait for. */
+type Lane = 'github' | 'checks' | 'sweep';
 
 /** Builds every part of the controller once and drives them. The cluster and GitHub come in from outside. */
 export class Runtime {
@@ -50,10 +52,11 @@ export class Runtime {
   readonly checks: Checks;
   readonly #log: Log;
   readonly #owner = randomUUID();
-  #timer: NodeJS.Timeout | null = null;
+  #timers: NodeJS.Timeout[] = [];
   #ticking: Promise<void> | null = null;
-  #sweeping: Promise<void> | null = null;
+  readonly #lanes = new Map<Lane, Promise<void>>();
   #lastReconcile = 0;
+  #lastAsked = 0;
   #recovered = false;
   #nudged = false;
   #stopping = false;
@@ -84,25 +87,21 @@ export class Runtime {
 
   /** One round of everything. Each part keeps its own state, so a part that throws does not stop the others. */
   async tick(): Promise<void> {
-    if (!this.#lead()) return;
+    if (!this.#lead()) {
+      this.#stepDown();
+      return;
+    }
     if (!this.#recovered) {
       await this.#part('recover', () => this.#recover());
       this.#recovered = true;
     }
-    await this.#part('deliveries', () => this.deliveries.process());
-    await this.#part('expire', () => this.jobs.expire());
+    this.#beside('github', () => this.#askGitHub());
     if (this.port.connected) {
       if (this.clock.now() - this.#lastReconcile >= RECONCILE_MS) {
         this.#lastReconcile = this.clock.now();
         await this.#part('capabilities', () => this.capabilities.refresh());
         await this.#part('operations', () => this.ops.recover());
         await this.#part('inventory', () => this.resources.reconcile());
-        await this.#part('github', () => this.jobs.reconcile());
-        await this.#part('lost', () => this.jobs.endLost());
-      }
-      if (this.#nudged) {
-        this.#nudged = false;
-        await this.#part('github', () => this.jobs.reconcile(0));
       }
       await this.#part('captures', () => this.checkpoints.startCaptures());
     }
@@ -112,12 +111,34 @@ export class Runtime {
       await this.#part('sessions', () => this.inspections.startQueued());
     }
     await this.#part('retention', () => this.retention.apply());
-    if (this.port.connected) this.#sweep();
+    // A machine takes seconds to stop, and nothing else in a round has to wait for that.
+    if (this.port.connected) this.#beside('sweep', () => this.#part('sweep', () => this.#sweep()));
     await this.#part('retention', () => this.retention.close());
     await this.#part('settle', () => this.inspections.settle((holder) => this.resources.settled(holder)));
     await this.#part('reservations', () => this.#releaseReservations());
-    await this.#part('checks', () => this.checks.publish());
+    this.#beside('checks', () => this.#part('checks', () => this.checks.publish()));
     await this.#part('housekeeping', () => this.#housekeeping());
+  }
+
+  /** GitHub can take many seconds to answer, or not answer at all. Captures, copies and the lock do not wait for it. */
+  async #askGitHub(): Promise<void> {
+    await this.#part('deliveries', () => this.deliveries.process());
+    // What GitHub said about a job while nobody listened here comes before our own time limits.
+    await this.#part('expire', () => this.jobs.expire());
+    if (this.#stopping) return;
+    // A job that has just come need not wait for the next round.
+    await this.#part('jobs', () => this.jobs.startQueued());
+    if (!this.port.connected) return;
+    if (this.clock.now() - this.#lastAsked >= RECONCILE_MS) {
+      this.#lastAsked = this.clock.now();
+      await this.#part('github', () => this.jobs.reconcile());
+      // What GitHub says about a job comes before what its stopped machine seems to say.
+      await this.#part('lost', () => this.jobs.endLost());
+    }
+    if (this.#nudged) {
+      this.#nudged = false;
+      await this.#part('github', () => this.jobs.reconcile(0));
+    }
   }
 
   /**
@@ -137,7 +158,8 @@ export class Runtime {
     this.#nudged = true;
   }
 
-  start(intervalMs = 500): void {
+  /** The lock is renewed on a timer of its own, so that a slow round does not lose it. */
+  start(intervalMs = 500, renewMs = LEADER_MS / 3): void {
     const round = () => {
       if (this.#ticking !== null || this.#stopping) return;
       this.#ticking = this.tick()
@@ -147,30 +169,40 @@ export class Runtime {
         });
     };
     round();
-    this.#timer = setInterval(round, intervalMs);
+    this.#timers = [setInterval(round, intervalMs), setInterval(() => this.#renew(), renewMs)];
   }
 
   /** Stops taking work, ends what this process was watching, and gives up the leader lock. Nothing is deleted here. */
   async stop(): Promise<void> {
     this.#stopping = true;
-    if (this.#timer !== null) clearInterval(this.#timer);
     await this.#ticking;
     this.replays.abortAll();
     this.inspections.abortAll();
     await this.idle();
+    for (const timer of this.#timers) clearInterval(timer);
     this.db.prepare('DELETE FROM leader WHERE owner = ?').run(this.#owner);
   }
 
   /** Waits for the work already started. */
   async idle(): Promise<void> {
-    await Promise.all([this.jobs.idle(), this.checkpoints.idle(), this.replays.idle(), this.inspections.idle(), this.#sweeping]);
+    // GitHub's lane goes first, because it can start a job.
+    await this.#lanes.get('github');
+    await Promise.all([this.jobs.idle(), this.checkpoints.idle(), this.replays.idle(), this.inspections.idle(), ...this.#lanes.values()]);
   }
 
-  /** A machine takes seconds to stop, and nothing else in a round has to wait for that. One clean-up at a time. */
-  #sweep(): void {
-    this.#sweeping ??= this.#part('sweep', () => this.resources.sweep()).finally(() => {
-      this.#sweeping = null;
-    });
+  /** Starts work next to the round, unless the last of its kind still goes on. */
+  #beside(lane: Lane, work: () => Promise<void>): void {
+    if (this.#lanes.has(lane)) return;
+    this.#lanes.set(
+      lane,
+      work().finally(() => this.#lanes.delete(lane)),
+    );
+  }
+
+  async #sweep(): Promise<void> {
+    for (const thing of await this.resources.sweep()) {
+      this.#log.warn(thing, 'something on the cluster cannot be deleted; it is tried again every few minutes');
+    }
   }
 
   /** Whether this process still holds the lock that it took in its last round. */
@@ -190,13 +222,28 @@ export class Runtime {
     return result.changes === 1;
   }
 
+  /** Keeps the lock while it is ours. One that somebody else has taken is not taken back here. */
+  #renew(): void {
+    this.db.prepare('UPDATE leader SET expires_at = ? WHERE owner = ?').run(this.clock.now() + LEADER_MS, this.#owner);
+  }
+
+  /** This process stood still for so long that another one took the lock. What it was doing is now for that one to settle. */
+  #stepDown(): void {
+    if (!this.#recovered) return;
+    this.#recovered = false;
+    this.#log.warn({}, 'another controller holds the lock, so this one has stopped working');
+    this.replays.abortAll();
+    this.inspections.abortAll();
+  }
+
   /** What the last process left half done. Runs once, before any new work, and only by the leader. */
   async #recover(): Promise<void> {
-    await this.capabilities.refresh();
     this.#lastReconcile = 0;
+    this.#lastAsked = 0;
     this.jobs.recover();
     this.replays.recover();
     this.inspections.recover();
+    await this.capabilities.refresh();
   }
 
   /** Room is given back when the work is over and its machine is really gone, not when we asked for it to go. */
@@ -247,8 +294,10 @@ export class Runtime {
     this.db.prepare('DELETE FROM web_sessions WHERE expires_at <= ?').run(now);
   }
 
+  /** One piece of work. It is left out if the lock was lost while the piece before it was waiting for something. */
   async #part(part: string, work: () => unknown): Promise<void> {
     try {
+      if (!this.#leads()) return;
       await work();
     } catch (error) {
       this.#log.error({ part, error: name(error) }, 'part of a scheduler round failed');

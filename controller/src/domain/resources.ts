@@ -6,8 +6,12 @@ import type { ResourceRow } from './rows.ts';
 
 /** A machine lets go of its disks and network first; a network goes only when nothing is on it. */
 const ORDER: Record<ResourceKind, number> = { machine: 0, point: 1, disk: 2, network: 3 };
-const MAX_ATTEMPTS = 8;
+/** After so many tries it is time that somebody looks. The tries go on. */
+const STUCK_AFTER = 8;
+const RETRY_MAX_MS = 300_000;
 const CALL_MS = 60_000;
+/** How long the cluster has to leave a thing out of its lists before we believe that it is gone. */
+const GONE_MS = 30_000;
 
 export interface ReconcileReport {
   /** Ours by label, but no ledger row. Adopted for deletion only when its operation is one we recorded. */
@@ -21,6 +25,8 @@ export class Resources {
   readonly #db: Db;
   readonly #port: VirtaxPort;
   readonly #clock: Clock;
+  /** Live things that the last list did not have, and since when. */
+  readonly #missing = new Map<string, number>();
 
   constructor(db: Db, port: VirtaxPort, clock: Clock) {
     this.#db = db;
@@ -60,34 +66,49 @@ export class Resources {
     return row.n === 0;
   }
 
-  /** Deletes what is due, in dependency order. Safe to repeat: a thing that is already gone counts as deleted. */
-  async sweep(): Promise<number> {
-    const due = (
-      this.#db.prepare(`SELECT * FROM resources WHERE state = 'deleting' AND next_attempt_at <= ?`).all(this.#clock.now()) as ResourceRow[]
-    ).sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
-    const blocked = new Set<string>();
-    let deleted = 0;
-    for (const row of due) {
-      // Once one thing of a holder will not go, what it depends on will not either. Leave it for the next round.
-      if (blocked.has(row.holder)) continue;
+  /** What should be gone and is not, or is not ours to delete. The oldest first. */
+  cleanup(): ResourceRow[] {
+    return this.#db
+      .prepare(`SELECT * FROM resources WHERE state IN ('deleting', 'quarantined') ORDER BY created_at, provider_id`)
+      .all() as ResourceRow[];
+  }
+
+  /**
+   * Deletes what is due, in dependency order. Safe to repeat: a thing that is already gone counts as deleted. What will
+   * not go is tried for as long as it takes, because its machine keeps a place until it is gone. Things that we did not
+   * make are never tried. Answers with what has just turned out to be stuck.
+   */
+  async sweep(): Promise<{ kind: ResourceKind; code: string }[]> {
+    const going = this.cleanup()
+      .filter((row) => row.operation_id !== null)
+      .sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
+    /** For each holder, the first kind of thing that is still there. What comes after it cannot go yet. */
+    const stopped = new Map<string, number>();
+    const stopAt = (row: ResourceRow) => stopped.set(row.holder, Math.min(ORDER[row.kind], stopped.get(row.holder) ?? Infinity));
+    const stuck: { kind: ResourceKind; code: string }[] = [];
+    for (const row of going) {
+      if ((stopped.get(row.holder) ?? Infinity) < ORDER[row.kind]) continue;
+      if (row.next_attempt_at > this.#clock.now()) {
+        stopAt(row);
+        continue;
+      }
       try {
         await this.#port.remove(row.kind, row.provider_id, AbortSignal.timeout(CALL_MS));
         transition(this.#db, 'resource', row.provider_id, 'deleted', { deleted_at: this.#clock.now(), error_code: null });
-        deleted += 1;
       } catch (error) {
-        blocked.add(row.holder);
+        stopAt(row);
         const attempts = row.attempts + 1;
         const code = providerCode(error);
-        if (attempts >= MAX_ATTEMPTS || code === 'provider_forbidden') {
-          transition(this.#db, 'resource', row.provider_id, 'quarantined', { attempts, error_code: code });
-        } else {
-          this.#db
-            .prepare('UPDATE resources SET attempts = ?, error_code = ?, next_attempt_at = ? WHERE provider_id = ?')
-            .run(attempts, code, this.#clock.now() + Math.min(2 ** attempts * 1000, 300_000), row.provider_id);
+        this.#db
+          .prepare('UPDATE resources SET attempts = ?, error_code = ?, next_attempt_at = ? WHERE provider_id = ?')
+          .run(attempts, code, this.#clock.now() + Math.min(2 ** attempts * 1000, RETRY_MAX_MS), row.provider_id);
+        if (row.state === 'deleting' && (attempts >= STUCK_AFTER || code === 'provider_forbidden')) {
+          transition(this.#db, 'resource', row.provider_id, 'quarantined');
+          stuck.push({ kind: row.kind, code });
         }
       }
     }
-    return deleted;
+    return stuck;
   }
 
   /**
@@ -141,9 +162,17 @@ export class Resources {
     }
     const present = new Set(seen.map((thing) => thing.id));
     for (const row of known.values()) {
-      if (row.state === 'deleted' || present.has(row.provider_id)) continue;
+      if (row.state === 'deleted' || present.has(row.provider_id)) {
+        this.#missing.delete(row.provider_id);
+        continue;
+      }
       // A resource made while the inventory was being read is not in it. Give new rows a minute.
       if (now - row.created_at < 60_000) continue;
+      // A point that is written off cannot be had back, so one list without it is not enough.
+      const since = this.#missing.get(row.provider_id) ?? now;
+      this.#missing.set(row.provider_id, since);
+      if (row.state === 'live' && now - since < GONE_MS) continue;
+      this.#missing.delete(row.provider_id);
       this.#db
         .prepare(`UPDATE resources SET state = 'deleted', deleted_at = ?, error_code = 'vanished' WHERE provider_id = ?`)
         .run(now, row.provider_id);

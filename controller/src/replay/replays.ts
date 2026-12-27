@@ -103,10 +103,11 @@ export class Replays {
   startQueued(): void {
     const { db, clock, ledger, limits } = this.#d;
     const now = clock.now();
+    const standing = ledger.standingSince();
     for (const attempt of db
       .prepare(`SELECT * FROM replay_attempts WHERE state = 'queued' ORDER BY queued_at, ordinal`)
       .all() as AttemptRow[]) {
-      if (now - attempt.queued_at > limits.queueTtlMs) {
+      if (now - Math.max(attempt.queued_at, standing) > limits.queueTtlMs) {
         this.#finish(attempt.id, 'infra_failed', { error_code: 'queue_timeout' });
         this.#settleBatch(attempt.batch_id);
         continue;
@@ -201,10 +202,10 @@ export class Replays {
     return this.#d.db.prepare('SELECT * FROM replay_attempts WHERE batch_id = ? ORDER BY ordinal').all(batchId) as AttemptRow[];
   }
 
-  /** False when the attempt was settled by somebody else meanwhile, which is what a cancel does. */
+  /** False when the attempt was settled meanwhile: canceled, or given up by another controller that took over. */
   #advance(id: string, to: AttemptState, set: Record<string, string | number | null>): boolean {
     const { state } = this.#d.db.prepare('SELECT state FROM replay_attempts WHERE id = ?').get(id) as { state: AttemptState };
-    if (state === 'canceled') return false;
+    if (state !== 'launching' && state !== 'running') return false;
     transition(this.#d.db, 'attempt', id, to, set);
     return true;
   }
