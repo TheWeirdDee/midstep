@@ -11,6 +11,7 @@
     "scripts/docs.test.ts",
     "scripts/program.ts",
     "scripts/program.test.ts",
+    "scripts/workflows.test.ts",
     "shim/test",
     "fixtures/test",
     "*.config.ts"

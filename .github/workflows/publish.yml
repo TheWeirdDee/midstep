@@ -21,9 +21,9 @@ jobs:
       - name: Build and test
         run: |
           docker build -f runner-image/Dockerfile -t midstep-runner .
-          node fixtures/test/container.ts midstep-runner
+          node fixtures/test/container.ts runner
           docker build -f services/host/Dockerfile -t midstep-broker .
-          node services/host/test/program.ts midstep-broker
+          node services/host/test/program.ts
       - name: Push
         env:
           TOKEN: ${{ github.token }}
