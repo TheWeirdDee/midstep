@@ -20,18 +20,17 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: process.env['CI'] !== undefined,
   reporter: [['list']],
-  use: { baseURL: CONNECTED, trace: 'retain-on-failure' },
+  // Contrast cannot be measured while something fades in. The one test about motion asks for it.
+  use: { baseURL: CONNECTED, contextOptions: { reducedMotion: 'reduce' }, trace: 'retain-on-failure' },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     {
       name: 'phone',
       use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 740 }, hasTouch: true },
-      testMatch: 'pages.spec.ts',
     },
     {
       name: 'tablet',
       use: { ...devices['Desktop Chrome'], viewport: { width: 820, height: 1180 }, hasTouch: true },
-      testMatch: 'pages.spec.ts',
     },
   ],
   webServer: [

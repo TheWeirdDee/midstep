@@ -73,7 +73,8 @@ test('the owner’s pages', async ({ page, quiet }) => {
   await holds(page);
   const run = await openRun(page);
   await holds(page);
-  for (const path of [`${run}/inspect`, `${run}/replays`, '/app/settings']) {
+  const pages = ['/app/runs', '/app/runs?open=7002-1&page=2', '/app/points', '/app/cluster', '/app/evidence', '/app/settings'];
+  for (const path of [`${run}/inspect`, `${run}/replays`, ...pages]) {
     await page.goto(path);
     await holds(page);
   }
@@ -98,7 +99,7 @@ test('a copy of the repository shows the run that is recorded in it, and nothing
   const github = evidenceReport.parse(JSON.parse(readFileSync('results/github/summary.json', 'utf8')));
   await page.goto(`${BARE}/report`);
   for (const [name, { checks }] of [
-    ['Checks', recorded],
+    ['The mechanism, without GitHub', recorded],
     ['A real GitHub job', github],
   ] as const) {
     const section = page.getByRole('region', { name, exact: true }).first();
@@ -112,7 +113,6 @@ test('a copy of the repository shows the run that is recorded in it, and nothing
   const real = page.getByRole('region', { name: 'A real GitHub job' });
   await expect(real.getByRole('link', { name: 'The job on GitHub' })).toHaveAttribute('href', github.job!.url);
   await expect(real.getByRole('link', { name: `${github.checks.length} of ${github.checks.length} checks` })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText('A real GitHub job');
   await holds(page);
 });
 
@@ -148,14 +148,14 @@ test('of a long run only what failed is open, and the runs can be told apart', a
   }
   await holds(page);
 
-  await page.getByRole('button', { name: 'GitHub jobs (1)' }).click();
+  await page.getByRole('button', { name: 'GitHub jobs 1' }).click();
   await expect(page).toHaveURL(/show=github$/);
   await expect(shown).toHaveCount(1);
   await expect(shown.getByRole('heading', { level: 2 })).toHaveText(/GitHub job$/);
   await page.reload();
-  await expect(page.getByRole('button', { name: 'GitHub jobs (1)' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'GitHub jobs 1' })).toHaveAttribute('aria-pressed', 'true');
   await expect(shown).toHaveCount(1);
-  await page.getByRole('button', { name: 'Without GitHub (1)' }).click();
+  await page.getByRole('button', { name: 'Without GitHub 1' }).click();
   await expect(shown.getByRole('heading', { level: 2 })).toHaveText(/without GitHub$/);
 });
 
@@ -169,8 +169,16 @@ test('anybody can walk through the recorded job, without signing in and without 
   await page.goto(BARE);
   await page.getByRole('link', { name: 'See inside a failed job' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Inside a failed job' })).toBeFocused();
-  await expect(page.getByText('This part was not recorded.')).toHaveCount(0);
-  await holds(page);
+  // One part at a time, with the arrow keys as in any row of tabs.
+  await page.getByRole('tab', { name: 'It fails' }).focus();
+  for (const name of ['Open it', 'Run it again', 'What stayed as it was']) {
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('tab', { name })).toBeFocused();
+    await expect(page.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByText('This part was not recorded.')).toHaveCount(0);
+    await holds(page);
+  }
+  await page.goto(`${BARE}/walkthrough?part=2`);
   const lines = (text: string) => text.trim().split('\n');
   for (const [name, scene] of [
     ['Rows in Postgres', 'copy.postgres'],
@@ -268,4 +276,39 @@ test('every link inside the site leads to a page', async ({ page, request }) => 
   expect(broken).toEqual([]);
   expect(seen.size).toBeGreaterThan(12);
   expect((await request.get('/assets/no-such-file.js')).status()).toBe(404);
+});
+
+test('the life of a job can be stepped through, and shows only what was recorded', async ({ page }) => {
+  const { scenes } = walkthrough.parse(JSON.parse(readFileSync('results/github/walkthrough.json', 'utf8')));
+  await page.goto(BARE);
+  const track = page.locator('.track');
+  const stages = track.getByRole('tab');
+  await expect(stages).toHaveCount(5);
+  await expect(track.getByText('Recording', { exact: true })).toBeVisible();
+  // Somebody who asked for less motion gets none that they did not start.
+  await expect(stages.first()).toHaveAttribute('aria-selected', 'true');
+  await expect(track.getByRole('button', { name: 'Play' })).toBeVisible();
+  await stages.first().focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(track.getByRole('heading', { name: 'Captured again as it failed' })).toBeVisible();
+  await expect(track.getByLabel('What the failed step printed on GitHub')).toHaveText(scenes['log.failed']!.trim());
+  await page.keyboard.press('End');
+  await expect(stages.last()).toBeFocused();
+  await holds(page);
+});
+
+test.describe('with motion', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' } });
+  test('the life of a job plays once, and stops for whoever wants to look', async ({ page }) => {
+    await page.goto(BARE);
+    const track = page.locator('.track');
+    await track.scrollIntoViewIfNeeded();
+    await expect(track.getByRole('tab', { name: 'Before' })).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
+    await track.getByRole('button', { name: 'Pause' }).click();
+    await expect(track.getByRole('button', { name: 'Play' })).toBeVisible();
+    await track.getByRole('tab', { name: 'Open it' }).click();
+    await page.waitForTimeout(4_000);
+    await expect(track.getByRole('tab', { name: 'Open it' })).toHaveAttribute('aria-selected', 'true');
+  });
 });

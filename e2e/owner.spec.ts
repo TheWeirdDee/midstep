@@ -1,4 +1,4 @@
-import { expect, NOBODY, openRun, signIn, test } from './fixtures.ts';
+import { expect, menu, NOBODY, openRun, signIn, test } from './fixtures.ts';
 
 test('somebody who is not signed in sees how to, and why it did not work', async ({ page, quiet }) => {
   quiet.allow.push(NOBODY);
@@ -17,8 +17,8 @@ test('somebody who is not signed in sees how to, and why it did not work', async
     await expect(page.getByRole('alert')).toContainText(words);
   }
   await page.getByRole('link', { name: 'Sign in with GitHub' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Runs' })).toBeVisible();
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
+  await (await menu(page)).getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
 });
 
@@ -87,7 +87,9 @@ test('a step can be run again, and each attempt is counted as it ended', async (
   await page.getByRole('link', { name: 'Run this step again' }).last().click();
   await page.getByRole('spinbutton', { name: 'Attempts' }).fill('2');
   await page.getByRole('button', { name: 'Run it unchanged' }).click();
-  await expect(page.getByText('Mixed outcomes: 1 of 2 completed replays failed.')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('status').filter({ hasText: 'Mixed outcomes: 1 of 2 completed replays failed.' })).toBeVisible({
+    timeout: 20_000,
+  });
   await page.getByText('Output of attempt 1').click();
   await expect(page.getByLabel('Output of attempt 1')).toHaveText(/order 7 has the kind refund|every order is accounted for/);
 });
@@ -111,6 +113,11 @@ test('a source change is checked before it can be used', async ({ page }) => {
   await page.getByRole('button', { name: 'Run it with bbbbbbb' }).click();
   await expect(page.getByRole('heading', { name: /Check the orders with bbbbbbb/ })).toBeVisible();
   await expect(page.getByText('Run the full workflow before you rely on the change.')).toBeVisible();
+  // What was tried is shown line by line, and next to what the step did on GitHub.
+  await expect(page.getByLabel('The source change').locator('ins')).toHaveText(/^\+new/);
+  const compared = page.getByRole('region', { name: 'Next to the original' });
+  await expect(compared.getByRole('row', { name: /^On GitHub/ })).toContainText('Failed');
+  await expect(compared.getByRole('row', { name: /^With bbbbbbb/ })).toBeVisible();
 });
 
 test('attempts that wait can be canceled', async ({ page }) => {
@@ -151,14 +158,15 @@ test('a run is public only after the owner says so, and without the names of its
 
 test('settings are saved, and a refused form keeps what was typed', async ({ page, quiet }) => {
   await signIn(page);
-  await page.getByRole('link', { name: 'Settings' }).click();
+  await (await menu(page)).getByRole('link', { name: 'Settings' }).click();
   const policy = page.getByRole('form', { name: 'owner/fixture' });
   await expect(policy.getByRole('button', { name: 'Save' })).toBeDisabled();
-  await policy.getByLabel('Keep points for').fill('48');
+  const hours = (await policy.getByLabel('Keep points for').inputValue()) === '48' ? '36' : '48';
+  await policy.getByLabel('Keep points for').fill(hours);
   await policy.getByRole('button', { name: 'Save' }).click();
   await expect(policy.getByRole('button', { name: 'Save' })).toBeDisabled();
   await page.reload();
-  await expect(policy.getByLabel('Keep points for')).toHaveValue('48');
+  await expect(policy.getByLabel('Keep points for')).toHaveValue(hours);
 
   quiet.allow.push(/status of 4\d\d/);
   const add = page.getByRole('region', { name: 'Add a repository' });
@@ -175,7 +183,7 @@ test('when the controller does not answer, the page says so and can try again', 
   quiet.allow.push(/ERR_FAILED/);
   await signIn(page);
   await page.route('**/api/jobs/*', (route) => route.abort());
-  await page.getByRole('link', { name: 'orders' }).click();
+  await page.getByRole('link', { name: 'Details' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
   await page.unroute('**/api/jobs/*');
   await page.getByRole('button', { name: 'Try again' }).click();
@@ -186,8 +194,105 @@ test('a session that has ended leads back to the page to sign in', async ({ page
   quiet.allow.push(NOBODY);
   await signIn(page);
   await context.clearCookies();
-  await page.getByRole('link', { name: 'orders' }).click();
+  await page.getByRole('link', { name: 'Details' }).click();
   await expect(page.getByRole('link', { name: 'Go to sign-in' })).toBeVisible();
   await page.getByRole('link', { name: 'Go to sign-in' }).click();
   await expect(page.getByRole('link', { name: 'Sign in with GitHub' })).toBeVisible();
+});
+
+test('the overview leads with the failure that can still be opened', async ({ page }) => {
+  await signIn(page);
+  const failure = page.getByRole('article', { name: 'orders' });
+  await expect(page.getByRole('heading', { name: 'Failed, and can still be opened' })).toBeVisible();
+  await expect(failure.getByRole('list', { name: 'How it failed' }).getByRole('listitem')).toHaveCount(3);
+  await expect(failure.getByText('Can be opened for')).toBeVisible();
+  await failure.getByRole('link', { name: 'Open the failed machine' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'The failed machine' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open the failed machine' })).toBeEnabled();
+});
+
+test('runs can be found, chosen, opened and turned over, and the address keeps all of it', async ({ page }) => {
+  await signIn(page);
+  await (await menu(page)).getByRole('link', { name: 'Runs' }).click();
+  const list = page.getByRole('list', { name: 'Runs' });
+  const rows = list.locator(':scope > li');
+  await expect(rows).toHaveCount(20);
+  await expect(page.getByRole('button', { name: 'Newer' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Older' }).click();
+  await expect(page.getByText('Page 2 of 2')).toBeVisible();
+  await expect(rows).toHaveCount(3);
+
+  // Several jobs of one run are one line until somebody opens it.
+  const many = page.getByRole('button', { name: '3 jobs in one run' });
+  await expect(many).toHaveAttribute('aria-expanded', 'false');
+  await many.focus();
+  await page.keyboard.press('Enter');
+  const jobs = page.getByRole('region', { name: 'Jobs of this run' });
+  await expect(jobs.getByRole('row')).toHaveCount(4);
+  await page.reload();
+  await expect(jobs.getByRole('link', { name: 'round 2' })).toBeVisible();
+  await many.click();
+  await expect(jobs).toHaveCount(0);
+
+  await page.getByRole('button', { name: /^Failed/ }).click();
+  await expect(rows).toHaveCount(2);
+  await expect(page).toHaveURL(/outcome=failed/);
+  await page.getByRole('button', { name: /^All/ }).click();
+  await page.getByRole('searchbox', { name: 'Search runs' }).fill('round');
+  await expect(rows).toHaveCount(1);
+  await expect(page).toHaveURL(/q=round/);
+  await page.getByRole('searchbox').fill('no such thing');
+  await expect(page.getByText('No run fits this.')).toBeVisible();
+});
+
+test('a run whose points have run out is history, and nothing offers to open it', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/app/runs?q=7001');
+  await page.getByRole('link', { name: 'orders' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'orders' })).toBeVisible();
+  await expect(page.getByText('This page updates by itself')).toHaveCount(0);
+  const run = page.url();
+  await expect(page.getByText('Run this step again')).not.toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Open the failed machine' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Run this step again' })).toHaveCount(0);
+  await page.goto(`${run}/inspect`);
+  await expect(page.getByRole('button', { name: 'Open the failed machine' })).toBeDisabled();
+  await page.goto(`${run}/replays`);
+  await expect(page.getByRole('button', { name: 'Run it unchanged' })).toBeDisabled();
+});
+
+test('points, cluster and evidence show what is there now', async ({ page }) => {
+  await signIn(page);
+  await (await menu(page)).getByRole('link', { name: 'Points' }).click();
+  const points = page.getByRole('region', { name: 'Points' });
+  // Only those of today. The ones of yesterday are gone.
+  await expect(points.getByRole('row')).toHaveCount(4);
+  await expect(points.getByRole('link', { name: 'Run the step again' })).toHaveCount(2);
+  await expect(points.getByRole('link', { name: 'Open the machine' })).toHaveCount(1);
+  await (await menu(page)).getByRole('link', { name: 'Cluster' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Cluster' })).toBeVisible();
+  await expect(page.getByText('Nothing is waiting to be deleted.')).toBeVisible();
+  await expect(page.getByText('An open copy', { exact: true })).toBeVisible();
+  await (await menu(page)).getByRole('link', { name: 'Evidence' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Evidence' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Evidence for each capability' }).getByRole('row')).not.toHaveCount(1);
+});
+
+test('each page of the console says so when its data does not come, and loads it on request', async ({ page, quiet }) => {
+  quiet.allow.push(/ERR_FAILED/);
+  await signIn(page);
+  for (const [path, api] of [
+    ['/app', '**/api/overview'],
+    ['/app/runs', '**/api/runs?*'],
+    ['/app/points', '**/api/points'],
+    ['/app/cluster', '**/api/cluster'],
+    ['/app/settings', '**/api/repos'],
+  ] as const) {
+    await page.route(api, (route) => route.abort());
+    await page.goto(path);
+    await expect(page.getByRole('alert').first()).toBeVisible();
+    await page.unroute(api);
+    await page.getByRole('button', { name: 'Try again' }).first().click();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  }
 });

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Locator, type Page } from '@playwright/test';
 
 /** Problems a page may not have, whatever else a test is about. */
 export const test = base.extend<{ quiet: { allow: RegExp[] } }>({
@@ -30,12 +30,19 @@ export const NOBODY = /status of 401/;
 
 export async function signIn(page: Page): Promise<void> {
   await page.goto('/auth/github/start');
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
 }
 
-/** The one job that e2e/server.ts holds. */
+/** On a narrow screen the console's menu is behind a button. */
+export async function menu(page: Page): Promise<Locator> {
+  const button = page.getByRole('button', { name: 'Menu', exact: true });
+  if ((await button.isVisible()) && (await button.getAttribute('aria-expanded')) === 'false') await button.click();
+  return page.getByRole('complementary', { name: 'Console' });
+}
+
+/** The job of e2e/server.ts that failed today, from the overview, which leads with it. */
 export async function openRun(page: Page): Promise<string> {
-  await page.getByRole('link', { name: 'orders' }).click();
+  await page.getByRole('article', { name: 'orders' }).getByRole('link', { name: 'orders' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'orders' })).toBeVisible();
   return new URL(page.url()).pathname;
 }
