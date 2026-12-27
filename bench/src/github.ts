@@ -74,6 +74,7 @@ export async function examine(runtime: Runtime, github: GitHubRecords, job: JobR
   const actor = (db.prepare('SELECT user_id AS id FROM repo_members WHERE repo_id = ? LIMIT 1').get(job.repo_id) as { id: string }).id;
   const ref = refOf(repo);
   const holders: string[] = [];
+  const opened = new Set<string>();
   const scenes: Walkthrough['scenes'] = {};
   let demo = false as boolean;
   const show = (scene: Scene, text: string | null | undefined) => {
@@ -123,6 +124,7 @@ export async function examine(runtime: Runtime, github: GitHubRecords, job: JobR
   const open = async (): Promise<{ id: string; guest: DriverGuest; close: () => Promise<void> }> => {
     const id = inspections.request({ jobId: job.id, stepId: failed!.id, actor, key: newId('op') });
     holders.push(id);
+    opened.add(id);
     const session = await until('the copy', patience + 60_000, () => {
       const row = db.prepare('SELECT * FROM inspection_sessions WHERE id = ?').get(id) as SessionRow;
       expect(!['failed', 'closing', 'closed', 'expired'].includes(row.state), `the copy did not open: ${row.error_code}`);
@@ -130,6 +132,7 @@ export async function examine(runtime: Runtime, github: GitHubRecords, job: JobR
     });
     const close = async () => {
       inspections.close(id, actor);
+      opened.delete(id);
       await until('the end of a copy', patience, async () => !(await port.inventory()).some((t) => t.holder === id));
     };
     return { id, guest: new DriverGuest(port, session.machine_id!), close };
@@ -137,7 +140,10 @@ export async function examine(runtime: Runtime, github: GitHubRecords, job: JobR
 
   if (ready) {
     try {
-      await copies();
+      // A check that failed can leave a copy open, and the replays need its place.
+      await copies().finally(() => {
+        for (const id of opened) inspections.close(id, actor);
+      });
       await again();
     } catch (error) {
       const why = error instanceof CheckFailed || error instanceof AppError ? error.message : providerCode(error);

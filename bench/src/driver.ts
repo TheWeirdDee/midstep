@@ -9,7 +9,7 @@ import { CheckFailed, CHECKS, Checks, expect, LIFECYCLE, ON_THE_SERVER, SHOWN_BY
 import { DriverGuest, readRepoFile, STATE, type Facts } from './guest.ts';
 import { lifecycle } from './lifecycle.ts';
 import { PacketWatch, type Traffic } from './packets.ts';
-import { sleep, until } from './wait.ts';
+import { pace, sleep, until } from './wait.ts';
 
 export interface DriveOptions {
   readonly image: string;
@@ -84,7 +84,7 @@ class Driver {
     await capabilities.refresh();
     // The first round tidies up after a run that died. It has to be over before there is anything new to mistake for that.
     await this.#r.tick();
-    this.#r.start(200);
+    this.#r.start(pace.roundMs);
 
     let original!: DriverGuest;
     let before!: Facts;
@@ -295,7 +295,7 @@ class Driver {
         // Nobody helps here. The copy asks the broker by itself, from a machine that has no other way out.
         log = await until('the copied shell’s answer', 60_000, async () => (await read(guest)).includes('hold: ') && read(guest));
         verdicts = [{ verdict: 'hold', reason: /hold: (\S+)/.exec(log)![1]! }];
-        await sleep(3000);
+        await sleep(pace.settleMs);
         runs = (await guest.facts()).checkRuns;
         return;
       }
@@ -303,7 +303,7 @@ class Driver {
       // Asked twice: with the role the cluster has on record, and as if somebody had managed to change that.
       for (const labelRole of ['original', 'fork']) verdicts.push(this.#decide(guest.machine, labelRole, question.fields));
       await guest.answer(question.id, answerLine(verdicts.at(-1)!));
-      await sleep(3000);
+      await sleep(pace.settleMs);
       log = await read(guest);
       runs = (await guest.facts()).checkRuns;
     }).catch((error: unknown) => {
@@ -447,7 +447,7 @@ class Driver {
         } catch {
           // The machine or the cluster did not answer. The shell asks again, and so do we.
         }
-        await sleep(100);
+        await sleep(pace.lookMs);
       }
     })();
     return {

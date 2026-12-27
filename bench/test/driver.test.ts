@@ -1,7 +1,7 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { connect } from 'virtax';
 import { control } from 'virtax/testing';
 import { expect, test } from 'vitest';
@@ -16,7 +16,10 @@ import { CHECKS } from '../src/checks.ts';
 import { drive } from '../src/driver.ts';
 import { readPacket, weigh } from '../src/packets.ts';
 import { build, markdown, write } from '../src/report.ts';
+import { pace } from '../src/wait.ts';
 import { simulateGuests, type Broker, type Faults } from './simulated-guest.ts';
+
+Object.assign(pace, { lookMs: 5, settleMs: 100, roundMs: 10 });
 
 /** The driver against a pretend cluster. What is tested is whether it can tell a good cluster from a bad one. */
 async function attempt(
@@ -224,21 +227,26 @@ test('with nothing recorded the report says that nothing was measured', () => {
   expect(markdown(report)).toMatch(/\*\*Not measured\.\*\*/);
 });
 
-test('without an approval no command contacts or makes anything, and each says what is missing', () => {
-  for (const command of ['capabilities', 'judge', 'test-live', 'judge-full', 'cleanup-plan', 'cleanup-owned']) {
-    const ran = spawnSync(process.execPath, ['bench/src/cli.ts', command], {
-      encoding: 'utf8',
+test('without an approval no command contacts or makes anything, and each says what is missing', async () => {
+  const run = (command: string) =>
+    new Promise<{ status: number | string | null | undefined; stdout: string; stderr: string }>((resolve) => {
       // Credentials alone are not an approval.
-      env: {
+      const env = {
         PATH: process.env['PATH'],
         SYSTEMROOT: process.env['SYSTEMROOT'],
         VIRTAX_API: '10.0.0.1',
         VIRTAX_API_KEY: 'secret-value',
-      },
+      };
+      execFile(process.execPath, ['bench/src/cli.ts', command], { env }, (error, stdout, stderr) =>
+        resolve({ status: error === null ? 0 : error.code, stdout, stderr }),
+      );
     });
-    expect([command, ran.status]).toEqual([command, 3]);
+  const commands = ['capabilities', 'judge', 'test-live', 'judge-full', 'cleanup-plan', 'cleanup-owned'];
+  const [unknown, ...known] = await Promise.all(['nonsense', ...commands].map(run));
+  expect(unknown!.status).toBe(2);
+  expect(known.map((ran) => ran.status)).toEqual(commands.map(() => 3));
+  for (const ran of known) {
     expect(ran.stderr).toContain('LIVE_INFRA_APPROVED=true');
     expect(ran.stdout + ran.stderr).not.toContain('secret-value');
   }
-  expect(spawnSync(process.execPath, ['bench/src/cli.ts', 'nonsense'], { encoding: 'utf8' }).status).toBe(2);
 });

@@ -14,7 +14,10 @@ import { GITHUB_CHECKS } from '../src/checks.ts';
 import { drive } from '../src/driver.ts';
 import { examine, type Examined, type GitHubRecords } from '../src/github.ts';
 import { buildGitHub, markdown } from '../src/report.ts';
+import { pace } from '../src/wait.ts';
 import { SHA, simulateGuests, type Faults } from './simulated-guest.ts';
+
+Object.assign(pace, { lookMs: 5, settleMs: 100, roundMs: 10 });
 
 const RUN = 'https://github.com/owner/fixture/actions/runs/7/job/8';
 interface Story {

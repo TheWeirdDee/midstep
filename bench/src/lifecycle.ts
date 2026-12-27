@@ -4,7 +4,7 @@ import { Forks } from '../../controller/src/replay/forks.ts';
 import type { Runtime } from '../../controller/src/runtime.ts';
 import { ProviderError } from '../../controller/src/virtax/port.ts';
 import { CheckFailed, expect, type Checks } from './checks.ts';
-import { sleep, until } from './wait.ts';
+import { pace, sleep, until } from './wait.ts';
 
 export interface LifecycleDeps {
   readonly runtime: Runtime;
@@ -228,7 +228,7 @@ async function lost({ runtime, checks, patienceMs }: LifecycleDeps, failed: Step
       const { quarantined } = await resources.reconcile();
       expect(quarantined === 1, `${quarantined} things were set aside`);
       // Several rounds of the clean-up go by.
-      await sleep(Math.min(3000, patienceMs));
+      await sleep(Math.min(pace.settleMs, patienceMs));
       expect(
         (await port.inventory()).some((t) => t.id === id),
         'it was deleted',
