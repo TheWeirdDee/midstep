@@ -26,7 +26,8 @@ GitHub ── webhook ──▶ controller ── SDK ──▶ virtax control A
 | `runner-image/`              | The machine image for GitHub jobs                                                                                 |
 | `fixtures/`                  | The demo job, and tests that try to get out of a copy                                                             |
 | `bench/`                     | The driver behind `make judge`, its checks and the report                                                         |
-| `web/`                       | The web app                                                                                                       |
+| `web/src/pages/`             | The public site. It shows recordings and never reaches a machine                                                  |
+| `web/src/console/`           | The owner's console. Everything in it is live                                                                     |
 
 ## Choices worth knowing
 

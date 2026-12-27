@@ -35,17 +35,21 @@ Public:
 
 For a signed-in owner:
 
-| Request                                                                          | Does                                                |
-| -------------------------------------------------------------------------------- | --------------------------------------------------- |
-| `GET /api/me`, `POST /api/logout`                                                | The session                                         |
-| `GET /api/jobs`, `GET /api/jobs/ID`                                              | Runs, and one run with its steps, points and copies |
-| `POST /api/jobs/ID/steps/STEP/inspect`                                           | Opens a copy of the failed machine                  |
-| `GET /api/sessions/ID`, `POST …/probe`, `POST …/terminal-ticket`, `POST …/close` | Uses and ends that copy                             |
-| `POST /api/jobs/ID/patches`                                                      | Checks a source change                              |
-| `POST /api/jobs/ID/steps/STEP/replays`                                           | Runs a step again, 1 to 20 times                    |
-| `GET /api/replays/ID`, `POST …/cancel`                                           | Follows and cancels the attempts                    |
-| `POST` or `DELETE /api/jobs/ID/publish`                                          | Puts a run on the public page, or takes it off      |
-| `GET` or `POST /api/repos`, `PATCH /api/repos/ID`                                | Repositories and their policy                       |
+| Request                                                                          | Does                                                                            |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `GET /api/me`, `POST /api/logout`                                                | The session                                                                     |
+| `GET /api/overview`                                                              | What is in use, the last failures that can still be opened, and the newest runs |
+| `GET /api/runs?q=…&outcome=…&page=…`, `GET /api/runs/KEY/jobs`                   | Workflow runs, 20 on a page, and the jobs of one                                |
+| `GET /api/jobs/ID`                                                               | One job with its steps, points and copies                                       |
+| `GET /api/points`                                                                | Every point that is kept                                                        |
+| `GET /api/cluster`                                                               | Machines, limits, and what could not be deleted yet                             |
+| `POST /api/jobs/ID/steps/STEP/inspect`                                           | Opens a copy of the failed machine                                              |
+| `GET /api/sessions/ID`, `POST …/probe`, `POST …/terminal-ticket`, `POST …/close` | Uses and ends that copy                                                         |
+| `POST /api/jobs/ID/patches`, `GET /api/jobs/ID/patches/PATCH`                    | Checks a source change, and shows it again                                      |
+| `POST /api/jobs/ID/steps/STEP/replays`                                           | Runs a step again, 1 to 20 times                                                |
+| `GET /api/replays/ID`, `POST …/cancel`                                           | Follows and cancels the attempts                                                |
+| `POST` or `DELETE /api/jobs/ID/publish`                                          | Puts a run on the public page, or takes it off                                  |
+| `GET` or `POST /api/repos`, `PATCH /api/repos/ID`                                | Repositories and their policy                                                   |
 
 Every change needs the session cookie, the header `X-Midstep-CSRF` with the token from `/api/me`, and an `Origin` that is the controller's own. Opening a copy and asking for replays also need an `Idempotency-Key`; repeating a request with the same key returns the first result.
 

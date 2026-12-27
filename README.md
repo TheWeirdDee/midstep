@@ -189,12 +189,12 @@ A capture holds everything the job's machine held, so treat it as a secret.
 
 ## What is supported
 
-| State                   | What                                                                                                                                                                                   |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Shown on a real cluster | `run:` steps on Linux x86-64, inspection, the terminal, replays, a source change from the same branch, several jobs at once, recovery after a crash or a restart of the server         |
-| Built, but tried less   | The buttons on GitHub's check, the image workflow, and capture modes other than `full-history` and `rolling`. They have tests, and no live run in the [evidence](docs/capabilities.md) |
-| Not supported           | Steps that use an action, container jobs, service containers, Windows, macOS and arm64 runners, more than one server                                                                   |
-| Refused on purpose      | Pull requests, forks, branches and workflows that were not enrolled, and jobs with secrets, as far as the owner says so: Midstep cannot see whether a workflow uses one                |
+| State                   | What                                                                                                                                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Shown on a real cluster | `run:` steps on Linux x86-64, inspection, the terminal, replays, a source change from the same branch, several jobs at once, recovery after a crash or a restart of the server |
+| Built, but tried less   | The buttons on GitHub's check, and capture modes other than `full-history` and `rolling`. They have tests, and no live run in the [evidence](docs/capabilities.md)             |
+| Not supported           | Steps that use an action, container jobs, service containers, Windows, macOS and arm64 runners, more than one server                                                           |
+| Refused on purpose      | Pull requests, forks, branches and workflows that were not enrolled, and jobs with secrets, as far as the owner says so: Midstep cannot see whether a workflow uses one        |
 
 One line opts a job in:
 
