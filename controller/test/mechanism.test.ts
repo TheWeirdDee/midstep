@@ -93,23 +93,34 @@ test('a failing step runs once, between two confirmed points, and is replayed fr
   expect(summary).not.toMatch(/deterministic/i);
 });
 
+/** Keeps every point from becoming ready until it is told to. */
+const holdPoints = (): (() => void) => {
+  let ready: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => (ready = resolve));
+  const port = { ...h.port };
+  h.port.untilPointReady = async (id, signal) => (await gate, port.untilPointReady(id, signal));
+  return ready;
+};
+
 test('the step does not start while its point is being made', async () => {
+  const ready = holdPoints();
   const running = step('echo ran >mark\n');
   await until(() => h.count(`SELECT COUNT(*) AS n FROM barriers WHERE state = 'armed'`) === 1);
   await new Promise((resolve) => setTimeout(resolve, 400));
   expect((await guest.run('cat mark 2>/dev/null', { cwd: work })).stdout).toBe('');
-  schedule();
+  ready();
   expect((await running.ended).code).toBe(0);
   expect((await guest.run('cat mark', { cwd: work })).stdout).toBe('ran\n');
 });
 
 test('a copy of the waiting shell is held by the broker, whatever it still believes', async () => {
+  const ready = holdPoints();
   const waiting = step('echo ran >mark\n');
   await until(() => h.count(`SELECT COUNT(*) AS n FROM barriers WHERE state = 'armed'`) === 1);
   // The same process with the same nonce and barrier, now asking from an address the worker knows as a fork.
   caller = { id: 'mch_fork', labels: { 'midstep.ns': 'midstep-test', 'midstep.role': 'fork' } };
   await until(() => guest.read('shim.log').includes('hold: not_original'));
-  schedule();
+  ready();
   await new Promise((resolve) => setTimeout(resolve, 500));
   expect((await guest.run('cat mark 2>/dev/null', { cwd: work })).stdout).toBe('');
   waiting.kill();

@@ -34,7 +34,13 @@ const METRICS: Record<string, { file: string; title: string; method: string }> =
   capture_ready_ms: {
     file: 'checkpoint-overhead',
     title: 'Capture ready',
-    method: 'From the capture request until the point was ready, on the controller’s monotonic clock. The step waits for this.',
+    method: 'From the capture request until the point was ready, on the controller’s monotonic clock.',
+  },
+  step_held_ms: {
+    file: 'checkpoint-overhead',
+    title: 'Step held',
+    method:
+      'From the first question of a step until it was told to go on, on the controller’s clock. This is what the job waits for a point.',
   },
   'step_wall_ms:rolling': {
     file: 'checkpoint-overhead',

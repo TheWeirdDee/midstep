@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { CheckpointRequest, CheckpointResponse } from '@midstep/contract';
 import type { Config } from './config.ts';
 import type { Db } from './db/open.ts';
 import { Capabilities } from './domain/capabilities.ts';
@@ -51,6 +52,7 @@ export class Runtime {
   readonly #owner = randomUUID();
   #timer: NodeJS.Timeout | null = null;
   #ticking: Promise<void> | null = null;
+  #sweeping: Promise<void> | null = null;
   #lastReconcile = 0;
   #recovered = false;
   #nudged = false;
@@ -110,12 +112,24 @@ export class Runtime {
       await this.#part('sessions', () => this.inspections.startQueued());
     }
     await this.#part('retention', () => this.retention.apply());
-    if (this.port.connected) await this.#part('sweep', () => this.resources.sweep());
+    if (this.port.connected) this.#sweep();
     await this.#part('retention', () => this.retention.close());
     await this.#part('settle', () => this.inspections.settle((holder) => this.resources.settled(holder)));
     await this.#part('reservations', () => this.#releaseReservations());
     await this.#part('checks', () => this.checks.publish());
     await this.#part('housekeeping', () => this.#housekeeping());
+  }
+
+  /**
+   * Answers the shell of a step. From the moment it has armed, the step stands still, so its capture starts here. The next
+   * round would do it too, but only after everything else that round is waiting for.
+   */
+  checkpoint(request: CheckpointRequest): CheckpointResponse {
+    const answer = this.checkpoints.handle(request);
+    if (answer.verdict === 'wait' && this.port.connected && this.#recovered && !this.#stopping && this.#leads()) {
+      this.checkpoints.startCaptures();
+    }
+    return answer;
   }
 
   /** A runner says its job began or ended. That is only a hint, so GitHub is asked; the runner is not believed. */
@@ -149,7 +163,19 @@ export class Runtime {
 
   /** Waits for the work already started. */
   async idle(): Promise<void> {
-    await Promise.all([this.jobs.idle(), this.checkpoints.idle(), this.replays.idle(), this.inspections.idle()]);
+    await Promise.all([this.jobs.idle(), this.checkpoints.idle(), this.replays.idle(), this.inspections.idle(), this.#sweeping]);
+  }
+
+  /** A machine takes seconds to stop, and nothing else in a round has to wait for that. One clean-up at a time. */
+  #sweep(): void {
+    this.#sweeping ??= this.#part('sweep', () => this.resources.sweep()).finally(() => {
+      this.#sweeping = null;
+    });
+  }
+
+  /** Whether this process still holds the lock that it took in its last round. */
+  #leads(): boolean {
+    return this.db.prepare('SELECT 1 FROM leader WHERE owner = ? AND expires_at > ?').get(this.#owner, this.clock.now()) !== undefined;
   }
 
   #lead(): boolean {

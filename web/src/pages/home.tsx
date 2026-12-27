@@ -151,7 +151,7 @@ export default function Home() {
 
 /** The checks that carry the claim at the top of the page. The report has the rest. */
 const SAID = ['inspect.memory', 'inspect.postgres', 'job.replay', 'job.patch', 'copy.isolation', 'github.unchanged'];
-const TIMES = ['capture_ready_ms', 'inspect_launch_ms', 'replay_launch_ms', 'replay_run_ms', 'github_job_ms'];
+const TIMES = ['capture_ready_ms', 'step_held_ms', 'inspect_launch_ms', 'replay_launch_ms', 'replay_run_ms', 'github_job_ms'];
 
 function RealJob({ report }: { report: EvidenceReport }) {
   const url = githubUrl(report.job?.url ?? null);

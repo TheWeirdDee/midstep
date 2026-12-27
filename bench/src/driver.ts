@@ -460,7 +460,7 @@ class Driver {
 
   #decide(machine: string, labelRole: string, fields: Map<string, string>): CheckpointResponse {
     const question = readQuestion(fields, { machine, labelRole });
-    return question === null ? { verdict: 'uncaptured', reason: 'not_understood' } : this.#r.checkpoints.handle(question);
+    return question === null ? { verdict: 'uncaptured', reason: 'not_understood' } : this.#r.checkpoint(question);
   }
 
   async #fork(

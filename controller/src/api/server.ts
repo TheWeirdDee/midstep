@@ -317,7 +317,7 @@ export async function buildServer({ runtime, identity, logger = false }: ServerD
     return raw;
   };
   app.post('/internal/checkpoint', internal, async (request) =>
-    runtime.checkpoints.handle(checkpointRequest.parse(parseJson(fromBroker(request)))),
+    runtime.checkpoint(checkpointRequest.parse(parseJson(fromBroker(request)))),
   );
   app.post('/internal/job-event', internal, async (request) => {
     const event = jobEventRequest.parse(parseJson(fromBroker(request)));

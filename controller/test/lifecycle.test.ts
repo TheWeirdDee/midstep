@@ -246,6 +246,58 @@ describe('the barrier', () => {
     expect(h.points()[0]!.barrier_confirmed).toBe(1);
   });
 
+  test('does not wait for the clean-up of other machines', async () => {
+    let gone: () => void = () => undefined;
+    const slow = new Promise<void>((resolve) => (gone = resolve));
+    let removing = 0;
+    h = await Harness.start({
+      env: { MIDSTEP_MAX_ORIGINALS: '2' },
+      wrapPort: (port) => ({
+        ...port,
+        remove: async (kind, id, signal) => {
+          removing += 1;
+          await slow;
+          return port.remove(kind, id, signal);
+        },
+      }),
+    });
+    await h.running();
+    await h.completed('success');
+    await h.runtime.tick();
+    expect(removing).toBe(1);
+
+    // The machine of the first job is still being stopped. A second job comes, and its first step asks.
+    h.githubJob += 1;
+    await h.webhook('workflow_job', { action: 'queued', workflow_job: h.workflowJob() });
+    const until = async (done: () => boolean) => {
+      for (let i = 0; i < 100 && !done(); i += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+    };
+    await h.runtime.tick();
+    await until(() => h.job().runner_name !== null && h.job().machine_id !== null);
+    const { runner_name, machine_id: machine } = h.job();
+    await h.webhook('workflow_job', { action: 'in_progress', workflow_job: h.workflowJob({ runner_name, runner_id: 501 }) });
+    await h.runtime.tick();
+    const { barrier } = await register(machine!);
+    await h.ask({ op: 'arm', machine, barrier, nonce });
+    // No further round: the question itself starts the capture.
+    await until(() => h.points()[0]?.state === 'ready');
+    expect((await h.ask({ op: 'poll', machine, barrier, nonce })).verdict).toBe('release');
+    expect(removing).toBe(1);
+    expect(h.count(`SELECT count(*) AS n FROM measurements WHERE metric = 'step_held_ms' AND value >= 0`)).toBe(1);
+    gone();
+    await h.rounds();
+  });
+
+  test('starts no capture for a controller that has lost its lock', async () => {
+    h = await Harness.start();
+    const { machine } = await h.running();
+    const { barrier } = await register(machine);
+    h.db.prepare(`UPDATE leader SET owner = 'another'`).run();
+    await h.ask({ op: 'arm', machine, barrier, nonce });
+    await h.runtime.idle();
+    expect(h.points()).toMatchObject([{ state: 'requested', provider_id: null }]);
+  });
+
   test('a lost `arm` is made good by the next poll, which only a waiting shell sends', async () => {
     h = await Harness.start();
     const { machine } = await h.running();

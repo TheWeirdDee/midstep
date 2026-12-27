@@ -38,6 +38,8 @@ export interface ComparedJob {
   readonly work: Timed['work'] | null;
   /** How long each point took, by the controller's clock. */
   readonly captureMs: readonly number[];
+  /** How long the steps stood still for them, by the same clock. */
+  readonly heldMs: readonly number[];
   readonly uncaptured: number;
   /** Which points the controller was set to take and keep. */
   readonly mode: string | null;
@@ -95,10 +97,11 @@ export function readJob(job: WorkflowJob, log: string, db: Db, samples: readonly
   if (arm === null) return null;
   const times = readTimes(log);
   const of = <T>(sql: string) => db.prepare(sql).all(job.id) as T[];
-  const captured = of<{ value: number | null }>(
-    `SELECT m.value FROM measurements m JOIN points p ON p.id = m.subject JOIN jobs j ON j.id = p.job_id
-     WHERE m.metric = 'capture_ready_ms' AND j.github_job_id = ?`,
-  ).flatMap(({ value }) => (value === null ? [] : [value]));
+  const measured = (metric: 'capture_ready_ms' | 'step_held_ms') =>
+    of<{ value: number | null }>(
+      `SELECT m.value FROM measurements m JOIN points p ON p.id = m.subject JOIN jobs j ON j.id = p.job_id
+       WHERE m.metric = '${metric}' AND j.github_job_id = ?`,
+    ).flatMap(({ value }) => (value === null ? [] : [value]));
   const [counted] = of<{ n: number }>(
     `SELECT count(*) AS n FROM barriers b JOIN jobs j ON j.id = b.job_id WHERE b.state != 'released' AND j.github_job_id = ?`,
   );
@@ -113,7 +116,8 @@ export function readJob(job: WorkflowJob, log: string, db: Db, samples: readonly
     wholeMs: times === null ? null : times.ended - times.began,
     steps: times?.steps ?? null,
     work: times?.work ?? null,
-    captureMs: captured,
+    captureMs: measured('capture_ready_ms'),
+    heldMs: measured('step_held_ms'),
     uncaptured: counted?.n ?? 0,
     mode: of<{ mode: string }>('SELECT effective_mode AS mode FROM jobs WHERE github_job_id = ?')[0]?.mode ?? null,
     used: times === null ? null : usedBetween(samples, times.began, times.ended),
@@ -191,6 +195,14 @@ export function compare(jobs: readonly ComparedJob[]): Stat[] {
       method: 'From the capture request until the point was ready, on the controller’s clock, for every point of these jobs.',
       values: jobs.flatMap((job) => job.captureMs),
       failures: jobs.reduce((sum, job) => sum + job.uncaptured, 0),
+    }),
+    describe({
+      metric: 'compare_step_held_ms',
+      title: 'Step held',
+      unit: 'ms',
+      method: 'From the first question of a step until it was told to go on, on the controller’s clock, for every step that was captured.',
+      values: jobs.flatMap((job) => job.heldMs),
+      failures: 0,
     }),
   );
   return stats;

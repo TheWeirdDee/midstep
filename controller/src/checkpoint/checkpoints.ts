@@ -190,6 +190,9 @@ export class Checkpoints {
       case 'releasable':
         transition(this.#db, 'barrier', barrier.id, 'released', { settled_at: now });
         this.#db.prepare('UPDATE points SET barrier_confirmed = 1 WHERE id = ?').run(barrier.point_id);
+        if (barrier.point_id !== null) {
+          measure(this.#db, this.#clock, { metric: 'step_held_ms', subject: barrier.point_id, value: now - barrier.created_at });
+        }
         if (barrier.kind === 'pre') this.#start(barrier.step_id, now);
         return { verdict: 'release' };
       case 'released':

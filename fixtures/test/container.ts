@@ -182,7 +182,8 @@ if ((await ok(['image', 'inspect', '--format', '{{json .Config.Entrypoint}}', im
       echo 'stand-in/Runner.Listener -c "stand-in/Runner.Worker infinity; exit 0"; exit 0' >>run-helper.sh
       chmod 0755 run.sh run-helper.sh
       echo registration >/run/midstep/jit.b64`);
-    const names = async () => (await run('cat /proc/[0-9]*/comm 2>/dev/null')).trim().split('\n');
+    // A program can end between being listed and being read, and `cat` then says that it failed.
+    const names = async () => (await run('cat /proc/[0-9]*/comm 2>/dev/null || true')).trim().split('\n');
     for (let i = 0; i < 100 && !(await names()).includes('Runner.Worker'); i += 1) await sleep(100);
     const started = await names();
     for (const name of ['runuser', 'run.sh', 'run-helper.sh', 'Runner.Listener', 'Runner.Worker']) assert.ok(started.includes(name), name);
