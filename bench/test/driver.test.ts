@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { execFile } from 'node:child_process';
 import { connect } from 'virtax';
 import { control } from 'virtax/testing';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { answerLine, evidenceReport, readQuestion } from '@midstep/contract';
 import { loadConfig } from '../../controller/src/config.ts';
 import { openDatabase, type Db } from '../../controller/src/db/open.ts';
@@ -19,6 +19,9 @@ import { build, markdown, write } from '../src/report.ts';
 import { pace } from '../src/wait.ts';
 import { simulateGuests, type Broker, type Faults } from './simulated-guest.ts';
 
+// Each test here goes through the whole mechanism, and takes seconds where others take milliseconds. On a computer that is
+// short of memory that was ten times as long, so this file alone has a longer limit.
+vi.setConfig({ testTimeout: 120_000 });
 Object.assign(pace, { lookMs: 5, settleMs: 100, roundMs: 10 });
 
 /** The driver against a pretend cluster. What is tested is whether it can tell a good cluster from a bad one. */

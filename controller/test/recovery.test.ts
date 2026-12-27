@@ -130,6 +130,7 @@ describe('while GitHub does not answer', () => {
     const state = () => (h.db.prepare('SELECT state FROM inspection_sessions WHERE id = ?').get(id) as { state: string }).state;
     h.runtime.start(5, 5);
     await until('the copy', () => state() === 'ready');
+    expect(state()).toBe('ready');
     stall.open();
     await h.runtime.stop();
   });

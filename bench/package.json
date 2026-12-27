@@ -6,7 +6,6 @@
   "type": "module",
   "dependencies": {
     "@midstep/contract": "0.1.0",
-    "@midstep/controller": "0.1.0",
-    "zod": "4.6.7"
+    "@midstep/controller": "0.1.0"
   }
 }
