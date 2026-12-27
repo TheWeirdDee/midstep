@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseEnv } from 'node:util';
 import { expect, test } from 'vitest';
-import { evidenceReport, type EvidenceReport } from '@midstep/contract';
+import { comparison, evidenceReport, SCENES, walkthrough, type EvidenceReport } from '@midstep/contract';
 import { SHOWN_BY, SHOWN_BY_GITHUB } from '../bench/src/checks.ts';
 import { loadConfig, VARIABLES } from '../controller/src/config.ts';
 import { CAPABILITIES } from '../controller/src/domain/capabilities.ts';
@@ -67,6 +67,34 @@ test('the timings in the README are the recorded ones', () => {
   expect(page).toContain(`[this job](${real.job?.url}): ${real.checks.length} of ${real.checks.length} checks`);
   expect(page).toContain(`of ${/of (\d+) packets/.exec(real.checks.find((c) => c.id === 'copy.packets')?.detail ?? '')?.[1]} packets`);
   expect(page).toContain(`The real job has only ${stat(real, 'Capture ready')?.n} captures`);
+});
+
+test('the cost of capture in the README is the recorded one', () => {
+  const recorded = comparison.parse(JSON.parse(read('results/workflow/summary.json')));
+  const of = (metric: string) => recorded.stats.find((s) => s.metric === metric)!;
+  const page = read('README.md');
+  const text = page.slice(page.indexOf('### What capture costs'), page.indexOf('## Security'));
+  const rows = [...text.matchAll(/^\| ([^|]+?) +\| ([\d,]+) +\| ([\d,]+) +\| (−?[\d,]+) +\|$/gm)].map((m) => m.slice(1));
+  const said = (value: number | null) =>
+    String(value)
+      .replace('-', '−')
+      .replace(/\B(?=(\d{3})+$)/g, ',');
+  expect(rows).toEqual(
+    ['job', 'setup', 'short', 'medium', 'long'].map((key) => {
+      const [on, off, extra] = [of(`compare_${key}_ms:on`), of(`compare_${key}_ms:off`), of(`compare_${key}_extra_ms`)];
+      return [on.title.replace(/, captured$/, ''), ...[on, off, extra].map((s) => said(s.median))];
+    }),
+  );
+  const [on, off] = [of('compare_job_ms:on'), of('compare_job_ms:off')];
+  expect(text).toContain(`${on.n + on.failures} times with points and ${off.n + off.failures} times without`);
+  expect(text).toContain(`${on.failures} and ${off.failures} of them failed`);
+  expect(text).toContain(recorded.run.url);
+});
+
+test('the walkthrough is of the job that the report is about, and is whole', () => {
+  const recorded = walkthrough.parse(JSON.parse(read('results/github/walkthrough.json')));
+  expect(recorded.job).toEqual({ url: report(REPORTS[2]!).job?.url, sha: report(REPORTS[2]!).job?.sha });
+  expect(Object.keys(recorded.scenes).sort()).toEqual([...SCENES].sort());
 });
 
 test.each(pages)('every link in %s leads somewhere', (page) => {

@@ -62,6 +62,8 @@ Events: **Workflow job** and **Check run**.
 
    `--no-secrets` is your word that the workflow's jobs use no secrets. An owner can also do this in the web app, under **Settings**. The form there asks for the installation id, which is the number at the end of the installation's address on GitHub.
 
+   Running it again for the same repository changes the settings of that repository.
+
 3. Change the workflow as shown in [What is covered](coverage.md).
 4. Start the workflow by hand.
 

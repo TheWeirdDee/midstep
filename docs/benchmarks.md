@@ -1,12 +1,13 @@
 # How results are measured
 
-There are three recorded runs, all on one nested server with the controller on the same machine:
+There are four recorded sets of numbers, all from one nested server with the controller on the same machine:
 
 - [with a stock Postgres image](../results/README.md), which anybody with a cluster can repeat;
 - [with the runner image and the host broker](../results/broker/README.md), which is the way a GitHub job goes;
-- [of a real GitHub job](../results/github/README.md), which GitHub started and Midstep ran.
+- [of a real GitHub job](../results/github/README.md), which GitHub started and Midstep ran;
+- [of whole GitHub jobs with and without points](../results/workflow/README.md).
 
-The first two are the driver's, and have no GitHub in them.
+The first two are the driver's, and have no GitHub in them. They are never mixed with the other two.
 
 ## Where numbers come from
 
@@ -25,13 +26,47 @@ The first two are the driver's, and have no GitHub in them.
 | ------------------------------- | ------------------------------ | ------------------------------- | -------------------- |
 | Capture accepted                | The capture request            | virtax's answer                 | Controller           |
 | Capture ready                   | The capture request            | The point is ready              | Controller           |
+| Step held                       | The step's first question      | It is told to go on             | Controller           |
 | Empty step, captured and not    | Before the step's shell starts | The shell has ended             | The machine's uptime |
 | Inspection or replay copy ready | The request for its network    | The copied runner is stopped    | Controller           |
 | Replayed step                   | The step starts                | The step ends                   | The copy's uptime    |
 | Cold start of a GitHub runner   | A runner is asked for          | The runner has its registration | Controller           |
 | Clean-up                        | The end of the run             | virtax lists nothing of ours    | Controller           |
 
+"Capture ready" is virtax's time and "Step held" is what the job waits. The second also has the way to the controller and back, any wait for room, and the time until the step asks again.
+
 The empty step is measured in pairs on one machine, with capture on and off, in alternating order. The difference is what a point adds to a step.
+
+## Whole jobs, with and without points
+
+[midstep-compare.yml](../.github/workflows/midstep-compare.yml) runs the same job many times on GitHub. In each round one job uses Midstep's step shell and one uses GitHub's own `bash`. Everything else is the same: the runner image, the size of the machine, the commands. Which of the two goes first changes from round to round, and one job runs at a time.
+
+The job starts Postgres and the keeper and then does the same small piece of work 1, 8 and 30 times, in three steps. The work is a mix of what a build does: processor time, many small files, and rows written to Postgres.
+
+- **The whole job** is measured from the first to the last line of its log on GitHub, which has finer times than GitHub's own summary.
+- **A step** is measured from its start to the start of the next, so the wait for a point is in it. The work also times itself, without the wait. If a point made the machine slower afterwards, that would show there.
+- **The difference** is taken inside each round and then the median of those differences, because the server is not equally fast all the time.
+- **What the server used** is sampled once a second while the jobs run.
+
+```sh
+npm run compare -- sample             # on the server, while the jobs run
+npm run compare -- report --run ID    # afterwards; writes results/workflow
+```
+
+The time in which GitHub finds a runner for a job is not in these numbers. A machine that Midstep starts for a job needs a few seconds for that, with points or without. The report of the real job has it as "Cold start of a GitHub runner".
+
+## The same code on a busy server
+
+We ran the driver twice on 27 December with the same commit. The first time, others kept the computer below our server busy. We publish the second time, and these are the medians of both, in milliseconds:
+
+| Timing            | Stock image, busy | Stock image, quiet | Runner image and broker, busy | Runner image and broker, quiet |
+| ----------------- | ----------------- | ------------------ | ----------------------------- | ------------------------------ |
+| Capture ready     | 282               | 63                 | 270                           | 58                             |
+| Step held         | 864               | 421                | 518                           | 194                            |
+| Replay fork ready | 1122              | 486                | 1146                          | 447                            |
+| Replayed step     | 540               | 270                | 530                           | 210                            |
+
+All 29 checks passed all four times.
 
 ## What the checks look at
 
@@ -45,7 +80,8 @@ For a real job there is a third witness: GitHub. The job's first step prints a h
 
 ## What these results do not show
 
-- Behaviour of larger jobs. The demo job is small: it takes about 10 seconds.
+- Behaviour of larger jobs. The demo job takes about 10 seconds and the jobs of the comparison less than a minute, in machines with 4 GB of memory. A job that changes much more memory between two steps has larger points.
 - Why copies of the real job take longer to be ready than the driver's. They also hold GitHub's runner, which has to be ended first, but that part was not timed on its own.
-- Many jobs at once. One job ran at a time.
+- Timings with many jobs at once. One job ran at a time while these were taken. That two jobs at once do not disturb each other is a [separate test](reliability.md).
 - Other servers. A nested machine is slower than bare metal.
+- A quiet server. Ours is a virtual machine on a computer that others use too. Linux counts the processor time that they take from it ("steal"). On the morning of 27 December that was over 1,100 processor seconds within 23 minutes, and then almost none. The comparison of whole jobs ended just before we began to count. Most of its later rounds took almost twice as long as the first ones, captured or not, which looks like the same thing. That is why each captured job is compared with the other one of its round. The real job ran at the end of the busy time.

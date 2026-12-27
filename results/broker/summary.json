@@ -1,7 +1,7 @@
 {
   "schema": "midstep.evidence.v1",
-  "generatedAt": "2026-12-26T11:35:27.703Z",
-  "gitSha": "4b5450032370a8ca78ee99f080c5513d6e4f03f6",
+  "generatedAt": "2026-12-27T08:48:02.364Z",
+  "gitSha": "4a0e682e77e4926a9307ed237d58fe3c9f4c4d3f",
   "mode": "driver",
   "channel": "broker",
   "host": {
@@ -10,7 +10,7 @@
     "architecture": "x86-64",
     "workers": 1,
     "virtualization": "nested",
-    "apiMs": 1.1
+    "apiMs": 1.2
   },
   "job": null,
   "notMeasured": null,
@@ -21,10 +21,10 @@
       "unit": "ms",
       "n": 43,
       "failures": 0,
-      "median": 7,
-      "p95": 13,
-      "min": 5,
-      "max": 16,
+      "median": 5,
+      "p95": 8,
+      "min": 3,
+      "max": 9,
       "method": "From the capture request to its acceptance, on the controller’s monotonic clock.",
       "notMeasured": null
     },
@@ -34,11 +34,24 @@
       "unit": "ms",
       "n": 43,
       "failures": 0,
-      "median": 56,
-      "p95": 389,
-      "min": 44,
-      "max": 462,
-      "method": "From the capture request until the point was ready, on the controller’s monotonic clock. The step waits for this.",
+      "median": 58,
+      "p95": 83,
+      "min": 37,
+      "max": 565,
+      "method": "From the capture request until the point was ready, on the controller’s monotonic clock.",
+      "notMeasured": null
+    },
+    {
+      "metric": "step_held_ms",
+      "title": "Step held",
+      "unit": "ms",
+      "n": 43,
+      "failures": 0,
+      "median": 194,
+      "p95": 301,
+      "min": 155,
+      "max": 691,
+      "method": "From the first question of a step until it was told to go on, on the controller’s clock. This is what the job waits for a point.",
       "notMeasured": null
     },
     {
@@ -47,10 +60,10 @@
       "unit": "ms",
       "n": 10,
       "failures": 0,
-      "median": 510,
+      "median": 370,
       "p95": null,
-      "min": 350,
-      "max": 620,
+      "min": 330,
+      "max": 450,
       "method": "A step that only prints a line, from before its shell starts until it has ended, on the guest’s uptime. Paired with the next row on one machine.",
       "notMeasured": null
     },
@@ -60,10 +73,10 @@
       "unit": "ms",
       "n": 10,
       "failures": 0,
-      "median": 180,
+      "median": 150,
       "p95": null,
-      "min": 150,
-      "max": 270,
+      "min": 100,
+      "max": 290,
       "method": "The same step on the same machine with capture off.",
       "notMeasured": null
     },
@@ -73,10 +86,10 @@
       "unit": "ms",
       "n": 1,
       "failures": 0,
-      "median": 26316,
+      "median": 26868,
       "p95": null,
-      "min": 26316,
-      "max": 26316,
+      "min": 26868,
+      "max": 26868,
       "method": "From the request until the machine runs, including the image import if it was not there.",
       "notMeasured": null
     },
@@ -86,10 +99,10 @@
       "unit": "ms",
       "n": 1,
       "failures": 0,
-      "median": 421,
+      "median": 372,
       "p95": null,
-      "min": 421,
-      "max": 421,
+      "min": 372,
+      "max": 372,
       "method": "Network, disk copies, start and quarantine of the fork.",
       "notMeasured": null
     },
@@ -99,10 +112,10 @@
       "unit": "ms",
       "n": 21,
       "failures": 0,
-      "median": 457,
-      "p95": 531,
-      "min": 319,
-      "max": 542,
+      "median": 447,
+      "p95": 582,
+      "min": 328,
+      "max": 606,
       "method": "Network, disk copies, start and quarantine of the fork, without the time in the queue.",
       "notMeasured": null
     },
@@ -112,9 +125,9 @@
       "unit": "ms",
       "n": 21,
       "failures": 0,
-      "median": 240,
-      "p95": 280,
-      "min": 140,
+      "median": 210,
+      "p95": 290,
+      "min": 150,
       "max": 310,
       "method": "The step itself, on the fork’s own uptime.",
       "notMeasured": null
@@ -125,10 +138,10 @@
       "unit": "ms",
       "n": 1,
       "failures": 0,
-      "median": 209,
+      "median": 207,
       "p95": null,
-      "min": 209,
-      "max": 209,
+      "min": 207,
+      "max": 207,
       "method": "From the end of the run until the cluster listed nothing of ours.",
       "notMeasured": null
     }
@@ -150,7 +163,7 @@
       "id": "capture.points",
       "title": "The failed step has a ready point from before it and one from after it",
       "result": "pass",
-      "detail": "asked for through the host broker, ready after 75 ms and 59 ms"
+      "detail": "asked for through the host broker, ready after 65 ms and 52 ms"
     },
     {
       "id": "capture.once",
@@ -162,7 +175,7 @@
       "id": "survival.memory",
       "title": "A fork has the same process, with the same value in memory, still counting",
       "result": "pass",
-      "detail": "two forks: same value, same process, still counting (292 then 296)"
+      "detail": "two forks: same value, same process, still counting (235 then 238)"
     },
     {
       "id": "survival.postgres",
@@ -222,7 +235,7 @@
       "id": "replay.original_gone",
       "title": "After the original is gone, its failure point still opens for inspection",
       "result": "pass",
-      "detail": "point captured in 59 ms, opened with the same value in memory"
+      "detail": "point captured in 52 ms, opened with the same value in memory"
     },
     {
       "id": "replay.same",
@@ -252,7 +265,7 @@
       "id": "retention.full",
       "title": "In full-history mode points are kept, but never more than the limit",
       "result": "pass",
-      "detail": "5 steps, each with its point, and never more than 7 points at once with a limit of 8; when it was full the 2 oldest gave way, and a step waited at most 260 ms for the place"
+      "detail": "5 steps, each with its point, and never more than 7 points at once with a limit of 8; when it was full the 2 oldest gave way, and a step waited at most 384 ms for the place"
     },
     {
       "id": "limits.timeout",
@@ -270,7 +283,7 @@
       "id": "limits.cancel",
       "title": "Canceling ends the running copies and gives their room back",
       "result": "pass",
-      "detail": "5 of 5 canceled; the copies were gone and their room free after 0.8 s"
+      "detail": "5 of 5 canceled; the copies were gone and their room free after 0.9 s"
     },
     {
       "id": "limits.session",

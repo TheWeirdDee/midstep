@@ -2,7 +2,7 @@
 
 Midstep needs a virtax cluster that you run. Your own computer only needs Node.js, and can run Windows, macOS or Linux.
 
-> Steps 1 to 3 were carried out on 26 December 2026, on one nested server with Ubuntu 24.04 and kernel 6.18. Steps 4 and 5 have not been yet. [Evidence](capabilities.md) lists what was seen.
+> All five steps were carried out on 26 December 2026, on one nested server with Ubuntu 24.04 and kernel 6.18. [Evidence](capabilities.md) lists what was seen.
 
 ## Look at it without a cluster
 

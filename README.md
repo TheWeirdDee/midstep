@@ -8,13 +8,25 @@ Midstep runs a GitHub Actions job in a [virtax](https://docs.virtax.dev) microVM
 
 _A copy of the machine in which the demo's step failed, opened from `make demo` on the virtax server. Its Postgres is the one that the job started._
 
-## State of this project
-
 Built for the Virtax Holiday Hackathon, December 2026.
+
+## For judges
+
+| Time   | What to do                                                                                                                                                                                                                                                                                |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2 min  | **Look inside a failed job.** The [walkthrough](https://midstep.midstep-host.boxd.sh/walkthrough) shows what was in the machine of a real GitHub job after it had failed, and what the failed step did when it ran again. No sign-in. It is a recording                                   |
+| 1 min  | **Compare it with GitHub.** [This job](https://github.com/TheWeirdDee/midstep/actions/runs/52083014639/job/161043956438) failed on purpose. The hash, the process and the start time in its log are the ones in the walkthrough. GitHub shows logs only to people who are signed in there |
+| 3 min  | **Read what was checked.** The [report of that job](results/github/README.md), and [Reliability](docs/reliability.md) for crashes, reboots and repeated events                                                                                                                            |
+| 5 min  | **Run the same pages yourself**, from the evidence in this repository and [without a cluster](#look-at-it-without-a-cluster). This also works when the live site is gone                                                                                                                  |
+| 10 min | **Repeat it on your own virtax server** with [`make judge`](#run-it-on-a-cluster)                                                                                                                                                                                                         |
+
+The live site has no guest account and no public terminal, because a copy holds everything that the job's machine held.
+
+## State of this project
 
 | Part                                        | State                                                                                                                                                                                |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A real GitHub Actions job from start to end | **Shown** on 26 December 2026 with [this job](https://github.com/TheWeirdDee/midstep/actions/runs/51941316669/job/160592335554): 16 of 16 checks. [Report](results/github/README.md) |
+| A real GitHub Actions job from start to end | **Shown** on 27 December 2026 with [this job](https://github.com/TheWeirdDee/midstep/actions/runs/52083014639/job/161043956438): 17 of 17 checks. [Report](results/github/README.md) |
 | The mechanism on a real virtax cluster      | **Shown** on the same day: 29 of 29 checks, with a stock Postgres image and again with our runner image and host broker                                                              |
 | Timings                                     | **Measured** on the same server. See [Results](#results)                                                                                                                             |
 | Web app on that cluster                     | Tried by hand: open a failed run, look at its processes, use the terminal, replay the step                                                                                           |
@@ -24,12 +36,28 @@ The real job is the [demo workflow](.github/workflows/midstep-demo.yml), which f
 
 - a copy still had the same process with the same value in its memory, and the same Postgres server with the bad row in it;
 - 20 of 20 replays of the failed step ended with exit code 1, as on GitHub, and with the source fix applied the replay passed;
-- of 68 packets that copies sent, none left the server;
+- of 62 packets that copies sent, none left the server;
 - GitHub's record of the job was the same as before.
 
 [Evidence](docs/capabilities.md) lists each part and how we know that it works. The controller uses the same list: inspection and replay stay off until they have been shown on the cluster it is connected to.
 
 ## How it works
+
+```mermaid
+flowchart LR
+    GH[GitHub Actions] -- signed events --> C[Controller<br/>one process, SQLite]
+    O[Owner's browser] -- GitHub sign-in --> C
+    C -- one machine per job, points, copies --> V[virtax]
+    subgraph server [Server with virtax]
+        V --> M[Runner machine<br/>step shell in it]
+        V --> K[Copies<br/>no network]
+        M -- waits before each step --> B[Host broker]
+        K -. told to hold .-> B
+    end
+    B -- signed questions --> C
+```
+
+What happens around one step:
 
 ```mermaid
 sequenceDiagram
@@ -87,7 +115,9 @@ This contacts nothing outside your computer. `npm run check` runs every check th
 
 ## Run it on a cluster
 
-You need a server with virtax: x86-64 Linux with `/dev/kvm` and a kernel of 6.17 or later. The commands themselves also run on Windows, in WSL or not, because they only talk to virtax's API. Keys stay in your own `.env`. [Install](docs/install.md) has every step.
+You need a server with virtax: x86-64 Linux with `/dev/kvm` and a kernel of 6.17 or later. Everything here was run with virtax 0.1.21 (build `8c7846ee18fee6db`) on Ubuntu 24.04, and the SDK is pinned to `0.1.21`. Keys stay in your own `.env`. [Install](docs/install.md) has every step.
+
+Your own computer only needs Node.js 24. On Windows the commands run in PowerShell or in WSL, because they only talk to virtax's API: use `npm run judge` where this page says `make judge`. virtax itself does not run on Windows, and we have not tried it inside WSL.
 
 **Without GitHub.** This is the quickest way to judge the mechanism. It needs four values in `.env` and no image of ours.
 
@@ -116,16 +146,33 @@ One nested virtax server (a virtual machine with 8 CPUs), with the controller on
 
 | Timing                   | [Stock Postgres image](results/README.md) | [Runner image and host broker](results/broker/README.md) | [Real GitHub job](results/github/README.md) |
 | ------------------------ | ----------------------------------------- | -------------------------------------------------------- | ------------------------------------------- |
-| Capture ready            | 59                                        | 56                                                       | 121                                         |
-| Empty step, captured     | 910                                       | 510                                                      | –                                           |
-| Empty step, not captured | 380                                       | 180                                                      | –                                           |
-| Inspection fork ready    | 400                                       | 421                                                      | 429                                         |
-| Replay fork ready        | 411                                       | 457                                                      | 790                                         |
-| Replayed step            | 220                                       | 240                                                      | 260                                         |
+| Capture ready            | 63                                        | 58                                                       | 195                                         |
+| Step held                | 421                                       | 194                                                      | 284                                         |
+| Empty step, captured     | 810                                       | 370                                                      | –                                           |
+| Empty step, not captured | 340                                       | 150                                                      | –                                           |
+| Inspection fork ready    | 390                                       | 372                                                      | 641                                         |
+| Replay fork ready        | 486                                       | 447                                                      | 855                                         |
+| Replayed step            | 270                                       | 210                                                      | 270                                         |
 
-A capture is slower now and then: the p95 of 43 was 495 ms and 389 ms. None failed. The real job has only 3 captures, and its copies take longer to be ready. The linked reports have every sample count, and [How results are measured](docs/benchmarks.md) says what each timing means.
+"Capture ready" is virtax's time and "Step held" is how long the job stands still for it. For "Capture ready", the p95 of 43 was 88 ms and 83 ms, and none failed. The real job has only 3 captures and ran while others kept the computer below our server busy, which makes everything slower. [How results are measured](docs/benchmarks.md) has the driver's numbers from such a time too, and says what each timing means.
 
 `make test-live` takes them again on your own cluster.
+
+### What capture costs a whole job
+
+GitHub ran [the same job](.github/workflows/midstep-compare.yml) 20 times with points and 20 times without, in turns and one at a time ([the run](https://github.com/TheWeirdDee/midstep/actions/runs/52074465809)). 0 and 0 of them failed. Medians, in milliseconds:
+
+| Part                          | With points | Without | Difference in each round |
+| ----------------------------- | ----------- | ------- | ------------------------ |
+| The whole job                 | 78,348      | 66,644  | 7,766                    |
+| Start Postgres and the keeper | 5,434       | 2,547   | 2,743                    |
+| Short work                    | 3,843       | 1,762   | 1,962                    |
+| Medium work                   | 15,448      | 13,330  | 1,697                    |
+| Long work                     | 46,744      | 43,099  | 2,083                    |
+
+So four points made a job of about a minute about 8 seconds longer. Some of that is the step standing still for its point, 692 ms in the median and 1,644 ms at most. In the rest, the machine is slower for a while after a capture, and the step shell does its own work. A captured job also wrote about 1.3 GB to the server's disk instead of 0.2 GB.
+
+Our server is a virtual machine on a computer that it shares with others. Most of the later rounds were slower for both kinds of job, and single rounds differ by −16,402 to 22,920 ms. The [report](results/workflow/README.md) has all 40 jobs, so you can judge that for yourself.
 
 ## Security
 
@@ -138,9 +185,16 @@ A capture holds everything the job's machine held, so treat it as a secret.
 
 [Security](docs/security.md) has the limits and the reasons.
 
-## What is covered
+## What is supported
 
-`run:` steps that use the Midstep shell, in jobs on Linux x86-64. One line opts a job in:
+| State                   | What                                                                                                                                                                                   |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shown on a real cluster | `run:` steps on Linux x86-64, inspection, the terminal, replays, a source change from the same branch, several jobs at once, recovery after a crash or a restart of the server         |
+| Built, but tried less   | The buttons on GitHub's check, the image workflow, and capture modes other than `full-history` and `rolling`. They have tests, and no live run in the [evidence](docs/capabilities.md) |
+| Not supported           | Steps that use an action, container jobs, service containers, Windows, macOS and arm64 runners, more than one server                                                                   |
+| Refused on purpose      | Pull requests, forks, branches and workflows that were not enrolled, and jobs with secrets, as far as the owner says so: Midstep cannot see whether a workflow uses one                |
+
+One line opts a job in:
 
 ```yaml
 defaults:

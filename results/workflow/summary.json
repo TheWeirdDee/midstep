@@ -1,0 +1,1757 @@
+{
+  "schema": "midstep.comparison.v1",
+  "generatedAt": "2026-12-27T08:21:40.748Z",
+  "run": {
+    "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809",
+    "sha": "4a0e682e77e4926a9307ed237d58fe3c9f4c4d3f"
+  },
+  "gitSha": "4a0e682e77e4926a9307ed237d58fe3c9f4c4d3f",
+  "host": {
+    "virtaxBuild": "8c7846ee18fee6db",
+    "sdkVersion": "0.1.21",
+    "virtualization": "nested",
+    "processors": 8
+  },
+  "stats": [
+    {
+      "metric": "compare_job_ms:on",
+      "title": "The whole job, captured",
+      "unit": "ms",
+      "n": 20,
+      "failures": 0,
+      "median": 78348,
+      "p95": 86935,
+      "min": 45382,
+      "max": 91932,
+      "method": "From the first to the last line of its log on GitHub.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_job_ms:off",
+      "title": "The whole job, not captured",
+      "unit": "ms",
+      "n": 20,
+      "failures": 0,
+      "median": 66644,
+      "p95": 78212,
+      "min": 37781,
+      "max": 78823,
+      "method": "From the first to the last line of its log on GitHub.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_job_extra_ms",
+      "title": "The whole job, difference",
+      "unit": "ms",
+      "n": 20,
+      "failures": 0,
+      "median": 7766,
+      "p95": 16642,
+      "min": -16402,
+      "max": 22920,
+      "method": "The captured job of a round less the other one of the same round. Below zero means that the captured one was faster.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_setup_ms:on",
+      "title": "Start Postgres and the keeper, captured",
+      "unit": "ms",
+      "n": 20,
+      "failures": 0,
+      "median": 5434,
+      "p95": 5984,
+      "min": 3006,
+      "max": 6222,
+      "method": "From the start of the step to the start of the next, with any wait.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_setup_ms:off",
+      "title": "Start Postgres and the keeper, not captured",
+      "unit": "ms",
+      "n": 20,
+      "failures": 0,
+      "median": 2547,
+      "p95": 2818,
+      "min": 1630,
+      "max": 2911,
+      "method": "From the start of the step to the start of the next, with any wait.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_setup_extra_ms",
+      "title": "Start Postgres and the keeper, difference",
+      "unit": "ms",
+      "n": 20,
+      "failures": 0,
+      "median": 2743,
+      "p95": 3642,
+      "min": 467,
+      "max": 3648,
+      "method": "The captured job of a round less the other one of the same round. Below zero means that the captured one was faster.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_short_ms:on",
+      "title": "Short work, captured",
+      "unit": "ms",
+      "n": 20,
+      "failures": 0,
+      "median": 3843,
+      "p95": 4225,
+      "min": 2042,
+      "max": 4290,
+      "method": "From the start of the step to the start of the next, with any wait.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_short_ms:off",
+      "title": "Short work, not captured",
+      "unit": "ms",
+      "n": 20,
+      "failures": 0,
+      "median": 1762,
+      "p95": 2077,
+      "min": 905,
+      "max": 2115,
+      "method": "From the start of the step to the start of the next, with any wait.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_short_extra_ms",
+      "title": "Short work, difference",
+      "unit": "ms",
+      "n": 20,
+      "failures": 0,
+      "median": 1962,
+      "p95": 2444,
+      "min": 455,
+      "max": 3204,
+      "method": "The captured job of a round less the other one of the same round. Below zero means that the captured one was faster.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_medium_ms:on",
+      "title": "Medium work, captured",
+      "unit": "ms",
+      "n": 20,
+      "failures": 0,
+      "median": 15448,
+      "p95": 17657,
+      "min": 8724,
+      "max": 17918,
+      "method": "From the start of the step to the start of the next, with any wait.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_medium_ms:off",
+      "title": "Medium work, not captured",
+      "unit": "ms",
+      "n": 20,
+      "failures": 0,
+      "median": 13330,
+      "p95": 15970,
+      "min": 7105,
+      "max": 16772,
+      "method": "From the start of the step to the start of the next, with any wait.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_medium_extra_ms",
+      "title": "Medium work, difference",
+      "unit": "ms",
+      "n": 20,
+      "failures": 0,
+      "median": 1697,
+      "p95": 4232,
+      "min": -4606,
+      "max": 4675,
+      "method": "The captured job of a round less the other one of the same round. Below zero means that the captured one was faster.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_long_ms:on",
+      "title": "Long work, captured",
+      "unit": "ms",
+      "n": 20,
+      "failures": 0,
+      "median": 46744,
+      "p95": 52702,
+      "min": 26595,
+      "max": 57084,
+      "method": "From the start of the step to the start of the next, with any wait.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_long_ms:off",
+      "title": "Long work, not captured",
+      "unit": "ms",
+      "n": 20,
+      "failures": 0,
+      "median": 43099,
+      "p95": 51020,
+      "min": 23826,
+      "max": 51538,
+      "method": "From the start of the step to the start of the next, with any wait.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_long_extra_ms",
+      "title": "Long work, difference",
+      "unit": "ms",
+      "n": 20,
+      "failures": 0,
+      "median": 2083,
+      "p95": 6521,
+      "min": -10848,
+      "max": 11189,
+      "method": "The captured job of a round less the other one of the same round. Below zero means that the captured one was faster.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_short_work_ms:on",
+      "title": "Short work, only the work, captured",
+      "unit": "ms",
+      "n": 20,
+      "failures": 0,
+      "median": 2476,
+      "p95": 2788,
+      "min": 1371,
+      "max": 2804,
+      "method": "The work as the script timed it. It does not see the wait before the step.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_short_work_ms:off",
+      "title": "Short work, only the work, not captured",
+      "unit": "ms",
+      "n": 20,
+      "failures": 0,
+      "median": 1695,
+      "p95": 1997,
+      "min": 865,
+      "max": 2028,
+      "method": "The work as the script timed it. It does not see the wait before the step.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_short_work_extra_ms",
+      "title": "Short work, only the work, difference",
+      "unit": "ms",
+      "n": 20,
+      "failures": 0,
+      "median": 688,
+      "p95": 1029,
+      "min": -172,
+      "max": 1879,
+      "method": "The captured job of a round less the other one of the same round. Below zero means that the captured one was faster.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_medium_work_ms:on",
+      "title": "Medium work, only the work, captured",
+      "unit": "ms",
+      "n": 20,
+      "failures": 0,
+      "median": 14131,
+      "p95": 16513,
+      "min": 8187,
+      "max": 16578,
+      "method": "The work as the script timed it. It does not see the wait before the step.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_medium_work_ms:off",
+      "title": "Medium work, only the work, not captured",
+      "unit": "ms",
+      "n": 20,
+      "failures": 0,
+      "median": 13282,
+      "p95": 15934,
+      "min": 7068,
+      "max": 16716,
+      "method": "The work as the script timed it. It does not see the wait before the step.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_medium_work_extra_ms",
+      "title": "Medium work, only the work, difference",
+      "unit": "ms",
+      "n": 20,
+      "failures": 0,
+      "median": 997,
+      "p95": 3233,
+      "min": -5043,
+      "max": 3692,
+      "method": "The captured job of a round less the other one of the same round. Below zero means that the captured one was faster.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_long_work_ms:on",
+      "title": "Long work, only the work, captured",
+      "unit": "ms",
+      "n": 20,
+      "failures": 0,
+      "median": 45451,
+      "p95": 51466,
+      "min": 26060,
+      "max": 55811,
+      "method": "The work as the script timed it. It does not see the wait before the step.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_long_work_ms:off",
+      "title": "Long work, only the work, not captured",
+      "unit": "ms",
+      "n": 20,
+      "failures": 0,
+      "median": 43037,
+      "p95": 50965,
+      "min": 23804,
+      "max": 51477,
+      "method": "The work as the script timed it. It does not see the wait before the step.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_long_work_extra_ms",
+      "title": "Long work, only the work, difference",
+      "unit": "ms",
+      "n": 20,
+      "failures": 0,
+      "median": 1531,
+      "p95": 5442,
+      "min": -11331,
+      "max": 9960,
+      "method": "The captured job of a round less the other one of the same round. Below zero means that the captured one was faster.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_capture_ready_ms",
+      "title": "Point ready",
+      "unit": "ms",
+      "n": 80,
+      "failures": 0,
+      "median": 459,
+      "p95": 1299,
+      "min": 98,
+      "max": 1465,
+      "method": "From the capture request until the point was ready, on the controller’s clock, for every point of these jobs.",
+      "notMeasured": null
+    },
+    {
+      "metric": "compare_step_held_ms",
+      "title": "Step held",
+      "unit": "ms",
+      "n": 80,
+      "failures": 0,
+      "median": 692,
+      "p95": 1465,
+      "min": 192,
+      "max": 1644,
+      "method": "From the first question of a step until it was told to go on, on the controller’s clock, for every step that was captured.",
+      "notMeasured": null
+    }
+  ],
+  "jobs": [
+    {
+      "round": 1,
+      "capture": "on",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016556915",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:22:04Z",
+      "githubMs": 46000,
+      "wholeMs": 45872,
+      "steps": {
+        "setup": 3109,
+        "short": 2133,
+        "medium": 9084,
+        "long": 27327
+      },
+      "work": {
+        "short": 1505,
+        "medium": 8699,
+        "long": 26713
+      },
+      "captureMs": [
+        428,
+        174,
+        132,
+        321
+      ],
+      "heldMs": [
+        531,
+        270,
+        192,
+        433
+      ],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 72260,
+        "writtenMiB": 1286,
+        "memoryPeakMiB": 1050,
+        "diskPeakMiB": 156
+      }
+    },
+    {
+      "round": 1,
+      "capture": "off",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016556966",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:23:11Z",
+      "githubMs": 40000,
+      "wholeMs": 39429,
+      "steps": {
+        "setup": 1630,
+        "short": 1038,
+        "medium": 7505,
+        "long": 25244
+      },
+      "work": {
+        "short": 1015,
+        "medium": 7491,
+        "long": 25216
+      },
+      "captureMs": [],
+      "heldMs": [],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 59610,
+        "writtenMiB": 168,
+        "memoryPeakMiB": 626,
+        "diskPeakMiB": 154
+      }
+    },
+    {
+      "round": 2,
+      "capture": "off",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016557025",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:24:12Z",
+      "githubMs": 40000,
+      "wholeMs": 40091,
+      "steps": {
+        "setup": 1794,
+        "short": 1066,
+        "medium": 7344,
+        "long": 24926
+      },
+      "work": {
+        "short": 1027,
+        "medium": 7322,
+        "long": 24899
+      },
+      "captureMs": [],
+      "heldMs": [],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 58700,
+        "writtenMiB": 168,
+        "memoryPeakMiB": 615,
+        "diskPeakMiB": 155
+      }
+    },
+    {
+      "round": 2,
+      "capture": "on",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016556946",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:25:14Z",
+      "githubMs": 45000,
+      "wholeMs": 45382,
+      "steps": {
+        "setup": 3290,
+        "short": 2042,
+        "medium": 8728,
+        "long": 26943
+      },
+      "work": {
+        "short": 1442,
+        "medium": 8187,
+        "long": 26430
+      },
+      "captureMs": [
+        493,
+        191,
+        98,
+        253
+      ],
+      "heldMs": [
+        561,
+        243,
+        284,
+        313
+      ],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 70840,
+        "writtenMiB": 1268,
+        "memoryPeakMiB": 1044,
+        "diskPeakMiB": 155
+      }
+    },
+    {
+      "round": 3,
+      "capture": "on",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016556953",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:26:21Z",
+      "githubMs": 46000,
+      "wholeMs": 46250,
+      "steps": {
+        "setup": 3006,
+        "short": 2059,
+        "medium": 8746,
+        "long": 28132
+      },
+      "work": {
+        "short": 1432,
+        "medium": 8337,
+        "long": 27570
+      },
+      "captureMs": [
+        576,
+        140,
+        123,
+        257
+      ],
+      "heldMs": [
+        604,
+        195,
+        197,
+        344
+      ],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 72650,
+        "writtenMiB": 1291,
+        "memoryPeakMiB": 1109,
+        "diskPeakMiB": 155
+      }
+    },
+    {
+      "round": 3,
+      "capture": "off",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016556937",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:27:28Z",
+      "githubMs": 39000,
+      "wholeMs": 38484,
+      "steps": {
+        "setup": 1771,
+        "short": 925,
+        "medium": 7304,
+        "long": 24498
+      },
+      "work": {
+        "short": 896,
+        "medium": 7286,
+        "long": 24473
+      },
+      "captureMs": [],
+      "heldMs": [],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 54680,
+        "writtenMiB": 167,
+        "memoryPeakMiB": 625,
+        "diskPeakMiB": 154
+      }
+    },
+    {
+      "round": 4,
+      "capture": "off",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016556958",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:28:28Z",
+      "githubMs": 37000,
+      "wholeMs": 37781,
+      "steps": {
+        "setup": 1866,
+        "short": 920,
+        "medium": 7105,
+        "long": 23826
+      },
+      "work": {
+        "short": 895,
+        "medium": 7068,
+        "long": 23804
+      },
+      "captureMs": [],
+      "heldMs": [],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 54470,
+        "writtenMiB": 167,
+        "memoryPeakMiB": 614,
+        "diskPeakMiB": 154
+      }
+    },
+    {
+      "round": 4,
+      "capture": "on",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016556935",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:29:26Z",
+      "githubMs": 46000,
+      "wholeMs": 45519,
+      "steps": {
+        "setup": 3326,
+        "short": 2290,
+        "medium": 8914,
+        "long": 26595
+      },
+      "work": {
+        "short": 1547,
+        "medium": 8376,
+        "long": 26060
+      },
+      "captureMs": [
+        401,
+        271,
+        133,
+        269
+      ],
+      "heldMs": [
+        464,
+        364,
+        339,
+        325
+      ],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 70080,
+        "writtenMiB": 1290,
+        "memoryPeakMiB": 1111,
+        "diskPeakMiB": 155
+      }
+    },
+    {
+      "round": 5,
+      "capture": "on",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016556998",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:30:32Z",
+      "githubMs": 47000,
+      "wholeMs": 47524,
+      "steps": {
+        "setup": 3084,
+        "short": 2064,
+        "medium": 8724,
+        "long": 28814
+      },
+      "work": {
+        "short": 1371,
+        "medium": 8239,
+        "long": 28293
+      },
+      "captureMs": [
+        540,
+        119,
+        108,
+        179
+      ],
+      "heldMs": [
+        572,
+        302,
+        240,
+        216
+      ],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 71760,
+        "writtenMiB": 1269,
+        "memoryPeakMiB": 1044,
+        "diskPeakMiB": 155
+      }
+    },
+    {
+      "round": 5,
+      "capture": "off",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016556984",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:31:43Z",
+      "githubMs": 64000,
+      "wholeMs": 63926,
+      "steps": {
+        "setup": 2617,
+        "short": 1609,
+        "medium": 13330,
+        "long": 39662
+      },
+      "work": {
+        "short": 1543,
+        "medium": 13282,
+        "long": 39624
+      },
+      "captureMs": [],
+      "heldMs": [],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 82840,
+        "writtenMiB": 174,
+        "memoryPeakMiB": 622,
+        "diskPeakMiB": 155
+      }
+    },
+    {
+      "round": 6,
+      "capture": "off",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016556944",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:33:13Z",
+      "githubMs": 39000,
+      "wholeMs": 38631,
+      "steps": {
+        "setup": 1631,
+        "short": 905,
+        "medium": 7478,
+        "long": 24106
+      },
+      "work": {
+        "short": 865,
+        "medium": 7459,
+        "long": 24085
+      },
+      "captureMs": [],
+      "heldMs": [],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 54590,
+        "writtenMiB": 168,
+        "memoryPeakMiB": 624,
+        "diskPeakMiB": 154
+      }
+    },
+    {
+      "round": 6,
+      "capture": "on",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016558483",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:34:13Z",
+      "githubMs": 56000,
+      "wholeMs": 55273,
+      "steps": {
+        "setup": 5279,
+        "short": 4109,
+        "medium": 12153,
+        "long": 27263
+      },
+      "work": {
+        "short": 2744,
+        "medium": 11151,
+        "long": 26689
+      },
+      "captureMs": [
+        1257,
+        421,
+        368,
+        245
+      ],
+      "heldMs": [
+        1417,
+        618,
+        653,
+        304
+      ],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 82950,
+        "writtenMiB": 1261,
+        "memoryPeakMiB": 1055,
+        "diskPeakMiB": 155
+      }
+    },
+    {
+      "round": 7,
+      "capture": "on",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016558638",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:35:28Z",
+      "githubMs": 72000,
+      "wholeMs": 71203,
+      "steps": {
+        "setup": 3235,
+        "short": 2283,
+        "medium": 10289,
+        "long": 50763
+      },
+      "work": {
+        "short": 1577,
+        "medium": 9766,
+        "long": 49688
+      },
+      "captureMs": [
+        441,
+        195,
+        142,
+        509
+      ],
+      "heldMs": [
+        519,
+        318,
+        260,
+        692
+      ],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 97040,
+        "writtenMiB": 1297,
+        "memoryPeakMiB": 1054,
+        "diskPeakMiB": 156
+      }
+    },
+    {
+      "round": 7,
+      "capture": "off",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016558623",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:37:08Z",
+      "githubMs": 72000,
+      "wholeMs": 71179,
+      "steps": {
+        "setup": 2611,
+        "short": 1762,
+        "medium": 14383,
+        "long": 46092
+      },
+      "work": {
+        "short": 1689,
+        "medium": 14307,
+        "long": 46049
+      },
+      "captureMs": [],
+      "heldMs": [],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 88350,
+        "writtenMiB": 174,
+        "memoryPeakMiB": 582,
+        "diskPeakMiB": 155
+      }
+    },
+    {
+      "round": 8,
+      "capture": "off",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016558680",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:38:43Z",
+      "githubMs": 69000,
+      "wholeMs": 69012,
+      "steps": {
+        "setup": 2680,
+        "short": 1816,
+        "medium": 12686,
+        "long": 45895
+      },
+      "work": {
+        "short": 1722,
+        "medium": 12623,
+        "long": 45851
+      },
+      "captureMs": [],
+      "heldMs": [],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 86670,
+        "writtenMiB": 173,
+        "memoryPeakMiB": 609,
+        "diskPeakMiB": 155
+      }
+    },
+    {
+      "round": 8,
+      "capture": "on",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016558661",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:40:20Z",
+      "githubMs": 92000,
+      "wholeMs": 91932,
+      "steps": {
+        "setup": 5755,
+        "short": 3841,
+        "medium": 16918,
+        "long": 57084
+      },
+      "work": {
+        "short": 2562,
+        "medium": 15856,
+        "long": 55811
+      },
+      "captureMs": [
+        1150,
+        509,
+        320,
+        585
+      ],
+      "heldMs": [
+        1299,
+        639,
+        668,
+        797
+      ],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 118280,
+        "writtenMiB": 1285,
+        "memoryPeakMiB": 1024,
+        "diskPeakMiB": 156
+      }
+    },
+    {
+      "round": 9,
+      "capture": "on",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016558651",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:42:20Z",
+      "githubMs": 79000,
+      "wholeMs": 78348,
+      "steps": {
+        "setup": 5434,
+        "short": 3948,
+        "medium": 15448,
+        "long": 46744
+      },
+      "work": {
+        "short": 2615,
+        "medium": 14105,
+        "long": 45451
+      },
+      "captureMs": [
+        1163,
+        453,
+        333,
+        533
+      ],
+      "heldMs": [
+        1235,
+        545,
+        746,
+        813
+      ],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 107890,
+        "writtenMiB": 1265,
+        "memoryPeakMiB": 1041,
+        "diskPeakMiB": 156
+      }
+    },
+    {
+      "round": 9,
+      "capture": "off",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016558682",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:44:01Z",
+      "githubMs": 71000,
+      "wholeMs": 71191,
+      "steps": {
+        "setup": 2712,
+        "short": 1996,
+        "medium": 13751,
+        "long": 45870
+      },
+      "work": {
+        "short": 1927,
+        "medium": 13713,
+        "long": 45808
+      },
+      "captureMs": [],
+      "heldMs": [],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 89590,
+        "writtenMiB": 174,
+        "memoryPeakMiB": 603,
+        "diskPeakMiB": 155
+      }
+    },
+    {
+      "round": 10,
+      "capture": "off",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016558642",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:45:34Z",
+      "githubMs": 68000,
+      "wholeMs": 68275,
+      "steps": {
+        "setup": 2410,
+        "short": 2034,
+        "medium": 13882,
+        "long": 43590
+      },
+      "work": {
+        "short": 1932,
+        "medium": 13826,
+        "long": 43524
+      },
+      "captureMs": [],
+      "heldMs": [],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 86160,
+        "writtenMiB": 174,
+        "memoryPeakMiB": 576,
+        "diskPeakMiB": 155
+      }
+    },
+    {
+      "round": 10,
+      "capture": "on",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016558763",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:47:04Z",
+      "githubMs": 82000,
+      "wholeMs": 81754,
+      "steps": {
+        "setup": 5464,
+        "short": 3541,
+        "medium": 15817,
+        "long": 49440
+      },
+      "work": {
+        "short": 2190,
+        "medium": 14823,
+        "long": 48036
+      },
+      "captureMs": [
+        1054,
+        409,
+        321,
+        573
+      ],
+      "heldMs": [
+        1153,
+        616,
+        510,
+        804
+      ],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 108870,
+        "writtenMiB": 1272,
+        "memoryPeakMiB": 1029,
+        "diskPeakMiB": 156
+      }
+    },
+    {
+      "round": 11,
+      "capture": "on",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016558770",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:48:47Z",
+      "githubMs": 80000,
+      "wholeMs": 80886,
+      "steps": {
+        "setup": 5502,
+        "short": 3609,
+        "medium": 16979,
+        "long": 48051
+      },
+      "work": {
+        "short": 2327,
+        "medium": 15612,
+        "long": 46915
+      },
+      "captureMs": [
+        1465,
+        512,
+        447,
+        495
+      ],
+      "heldMs": [
+        1513,
+        729,
+        802,
+        607
+      ],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 108750,
+        "writtenMiB": 1257,
+        "memoryPeakMiB": 1028,
+        "diskPeakMiB": 156
+      }
+    },
+    {
+      "round": 11,
+      "capture": "off",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016559987",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:50:29Z",
+      "githubMs": 65000,
+      "wholeMs": 65020,
+      "steps": {
+        "setup": 2547,
+        "short": 1868,
+        "medium": 13063,
+        "long": 41530
+      },
+      "work": {
+        "short": 1796,
+        "medium": 13012,
+        "long": 41473
+      },
+      "captureMs": [],
+      "heldMs": [],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 84290,
+        "writtenMiB": 174,
+        "memoryPeakMiB": 607,
+        "diskPeakMiB": 155
+      }
+    },
+    {
+      "round": 12,
+      "capture": "off",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016560171",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:51:54Z",
+      "githubMs": 67000,
+      "wholeMs": 66612,
+      "steps": {
+        "setup": 2588,
+        "short": 1623,
+        "medium": 14294,
+        "long": 41378
+      },
+      "work": {
+        "short": 1532,
+        "medium": 14232,
+        "long": 41314
+      },
+      "captureMs": [],
+      "heldMs": [],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 84120,
+        "writtenMiB": 173,
+        "memoryPeakMiB": 611,
+        "diskPeakMiB": 155
+      }
+    },
+    {
+      "round": 12,
+      "capture": "on",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016560175",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:53:25Z",
+      "githubMs": 76000,
+      "wholeMs": 76173,
+      "steps": {
+        "setup": 5478,
+        "short": 3843,
+        "medium": 14346,
+        "long": 45679
+      },
+      "work": {
+        "short": 2474,
+        "medium": 13314,
+        "long": 44544
+      },
+      "captureMs": [
+        1299,
+        509,
+        330,
+        572
+      ],
+      "heldMs": [
+        1435,
+        736,
+        574,
+        723
+      ],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 107080,
+        "writtenMiB": 1278,
+        "memoryPeakMiB": 1062,
+        "diskPeakMiB": 156
+      }
+    },
+    {
+      "round": 13,
+      "capture": "on",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016560117",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:55:01Z",
+      "githubMs": 77000,
+      "wholeMs": 76671,
+      "steps": {
+        "setup": 5984,
+        "short": 4077,
+        "medium": 15088,
+        "long": 44298
+      },
+      "work": {
+        "short": 2690,
+        "medium": 14131,
+        "long": 43184
+      },
+      "captureMs": [
+        1427,
+        488,
+        456,
+        545
+      ],
+      "heldMs": [
+        1553,
+        591,
+        638,
+        740
+      ],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 106960,
+        "writtenMiB": 1261,
+        "memoryPeakMiB": 1024,
+        "diskPeakMiB": 156
+      }
+    },
+    {
+      "round": 13,
+      "capture": "off",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016560149",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:56:38Z",
+      "githubMs": 67000,
+      "wholeMs": 66619,
+      "steps": {
+        "setup": 2342,
+        "short": 1987,
+        "medium": 13327,
+        "long": 42577
+      },
+      "work": {
+        "short": 1913,
+        "medium": 13281,
+        "long": 42525
+      },
+      "captureMs": [],
+      "heldMs": [],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 85950,
+        "writtenMiB": 175,
+        "memoryPeakMiB": 612,
+        "diskPeakMiB": 156
+      }
+    },
+    {
+      "round": 14,
+      "capture": "off",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016560389",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:58:05Z",
+      "githubMs": 67000,
+      "wholeMs": 66644,
+      "steps": {
+        "setup": 2645,
+        "short": 1499,
+        "medium": 13367,
+        "long": 43099
+      },
+      "work": {
+        "short": 1447,
+        "medium": 13331,
+        "long": 43037
+      },
+      "captureMs": [],
+      "heldMs": [],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 84300,
+        "writtenMiB": 173,
+        "memoryPeakMiB": 599,
+        "diskPeakMiB": 156
+      }
+    },
+    {
+      "round": 14,
+      "capture": "on",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016560349",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T07:59:33Z",
+      "githubMs": 82000,
+      "wholeMs": 81935,
+      "steps": {
+        "setup": 5532,
+        "short": 3943,
+        "medium": 17044,
+        "long": 48434
+      },
+      "work": {
+        "short": 2476,
+        "medium": 16128,
+        "long": 47292
+      },
+      "captureMs": [
+        1283,
+        501,
+        317,
+        524
+      ],
+      "heldMs": [
+        1388,
+        830,
+        639,
+        647
+      ],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 111800,
+        "writtenMiB": 1269,
+        "memoryPeakMiB": 1062,
+        "diskPeakMiB": 156
+      }
+    },
+    {
+      "round": 15,
+      "capture": "on",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016560314",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T08:01:17Z",
+      "githubMs": 87000,
+      "wholeMs": 86935,
+      "steps": {
+        "setup": 4940,
+        "short": 4039,
+        "medium": 17918,
+        "long": 52702
+      },
+      "work": {
+        "short": 2495,
+        "medium": 16578,
+        "long": 51466
+      },
+      "captureMs": [
+        1241,
+        498,
+        373,
+        728
+      ],
+      "heldMs": [
+        1334,
+        833,
+        751,
+        809
+      ],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 112090,
+        "writtenMiB": 1258,
+        "memoryPeakMiB": 974,
+        "diskPeakMiB": 156
+      }
+    },
+    {
+      "round": 15,
+      "capture": "off",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016560282",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T08:03:05Z",
+      "githubMs": 74000,
+      "wholeMs": 73034,
+      "steps": {
+        "setup": 2468,
+        "short": 2077,
+        "medium": 15026,
+        "long": 46922
+      },
+      "work": {
+        "short": 1997,
+        "medium": 14988,
+        "long": 46867
+      },
+      "captureMs": [],
+      "heldMs": [],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 90960,
+        "writtenMiB": 176,
+        "memoryPeakMiB": 604,
+        "diskPeakMiB": 156
+      }
+    },
+    {
+      "round": 16,
+      "capture": "off",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016560485",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T08:04:41Z",
+      "githubMs": 78000,
+      "wholeMs": 78212,
+      "steps": {
+        "setup": 2911,
+        "short": 2115,
+        "medium": 16772,
+        "long": 49389
+      },
+      "work": {
+        "short": 2028,
+        "medium": 16716,
+        "long": 49327
+      },
+      "captureMs": [],
+      "heldMs": [],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 94190,
+        "writtenMiB": 176,
+        "memoryPeakMiB": 590,
+        "diskPeakMiB": 156
+      }
+    },
+    {
+      "round": 16,
+      "capture": "on",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016561478",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T08:06:22Z",
+      "githubMs": 82000,
+      "wholeMs": 82456,
+      "steps": {
+        "setup": 5673,
+        "short": 4290,
+        "medium": 16277,
+        "long": 49182
+      },
+      "work": {
+        "short": 2788,
+        "medium": 15015,
+        "long": 47863
+      },
+      "captureMs": [
+        1174,
+        542,
+        434,
+        614
+      ],
+      "heldMs": [
+        1273,
+        746,
+        770,
+        848
+      ],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 110540,
+        "writtenMiB": 1264,
+        "memoryPeakMiB": 1034,
+        "diskPeakMiB": 156
+      }
+    },
+    {
+      "round": 17,
+      "capture": "on",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016561673",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T08:08:06Z",
+      "githubMs": 82000,
+      "wholeMs": 82723,
+      "steps": {
+        "setup": 6222,
+        "short": 3860,
+        "medium": 16448,
+        "long": 48600
+      },
+      "work": {
+        "short": 2613,
+        "medium": 15262,
+        "long": 47014
+      },
+      "captureMs": [
+        1443,
+        459,
+        436,
+        717
+      ],
+      "heldMs": [
+        1644,
+        562,
+        767,
+        919
+      ],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 112190,
+        "writtenMiB": 1262,
+        "memoryPeakMiB": 1019,
+        "diskPeakMiB": 155
+      }
+    },
+    {
+      "round": 17,
+      "capture": "off",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016561801",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T08:09:50Z",
+      "githubMs": 74000,
+      "wholeMs": 74062,
+      "steps": {
+        "setup": 2612,
+        "short": 1794,
+        "medium": 15822,
+        "long": 46518
+      },
+      "work": {
+        "short": 1739,
+        "medium": 15785,
+        "long": 46444
+      },
+      "captureMs": [],
+      "heldMs": [],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 90710,
+        "writtenMiB": 176,
+        "memoryPeakMiB": 599,
+        "diskPeakMiB": 155
+      }
+    },
+    {
+      "round": 18,
+      "capture": "off",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016561835",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T08:11:26Z",
+      "githubMs": 79000,
+      "wholeMs": 78823,
+      "steps": {
+        "setup": 2818,
+        "short": 2002,
+        "medium": 15970,
+        "long": 51538
+      },
+      "work": {
+        "short": 1923,
+        "medium": 15934,
+        "long": 51477
+      },
+      "captureMs": [],
+      "heldMs": [],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 95930,
+        "writtenMiB": 175,
+        "memoryPeakMiB": 608,
+        "diskPeakMiB": 155
+      }
+    },
+    {
+      "round": 18,
+      "capture": "on",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016561851",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T08:13:06Z",
+      "githubMs": 84000,
+      "wholeMs": 84030,
+      "steps": {
+        "setup": 5561,
+        "short": 4124,
+        "medium": 17657,
+        "long": 50032
+      },
+      "work": {
+        "short": 2626,
+        "medium": 16513,
+        "long": 48674
+      },
+      "captureMs": [
+        1365,
+        477,
+        416,
+        629
+      ],
+      "heldMs": [
+        1497,
+        695,
+        697,
+        805
+      ],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 111530,
+        "writtenMiB": 1256,
+        "memoryPeakMiB": 1051,
+        "diskPeakMiB": 156
+      }
+    },
+    {
+      "round": 19,
+      "capture": "on",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016561844",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T08:14:52Z",
+      "githubMs": 82000,
+      "wholeMs": 82594,
+      "steps": {
+        "setup": 5686,
+        "short": 4070,
+        "medium": 16093,
+        "long": 48899
+      },
+      "work": {
+        "short": 2580,
+        "medium": 14804,
+        "long": 47282
+      },
+      "captureMs": [
+        1282,
+        483,
+        453,
+        774
+      ],
+      "heldMs": [
+        1465,
+        865,
+        736,
+        973
+      ],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 109180,
+        "writtenMiB": 1265,
+        "memoryPeakMiB": 1021,
+        "diskPeakMiB": 155
+      }
+    },
+    {
+      "round": 19,
+      "capture": "off",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016561779",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T08:16:35Z",
+      "githubMs": 70000,
+      "wholeMs": 70701,
+      "steps": {
+        "setup": 2274,
+        "short": 1757,
+        "medium": 13298,
+        "long": 46863
+      },
+      "work": {
+        "short": 1695,
+        "medium": 13240,
+        "long": 46796
+      },
+      "captureMs": [],
+      "heldMs": [],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 88280,
+        "writtenMiB": 175,
+        "memoryPeakMiB": 594,
+        "diskPeakMiB": 155
+      }
+    },
+    {
+      "round": 20,
+      "capture": "off",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016562044",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T08:18:06Z",
+      "githubMs": 76000,
+      "wholeMs": 75646,
+      "steps": {
+        "setup": 2722,
+        "short": 2001,
+        "medium": 13353,
+        "long": 51020
+      },
+      "work": {
+        "short": 1938,
+        "medium": 13307,
+        "long": 50965
+      },
+      "captureMs": [],
+      "heldMs": [],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 92250,
+        "writtenMiB": 175,
+        "memoryPeakMiB": 611,
+        "diskPeakMiB": 155
+      }
+    },
+    {
+      "round": 20,
+      "capture": "on",
+      "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52074465809/job/161016561986",
+      "conclusion": "success",
+      "startedAt": "2026-12-27T08:19:43Z",
+      "githubMs": 79000,
+      "wholeMs": 79429,
+      "steps": {
+        "setup": 5434,
+        "short": 4225,
+        "medium": 16764,
+        "long": 45406
+      },
+      "work": {
+        "short": 2804,
+        "medium": 15568,
+        "long": 44042
+      },
+      "captureMs": [
+        1092,
+        457,
+        333,
+        671
+      ],
+      "heldMs": [
+        1183,
+        763,
+        539,
+        1018
+      ],
+      "uncaptured": 0,
+      "mode": "rolling",
+      "used": {
+        "cpuMs": 107790,
+        "writtenMiB": 1252,
+        "memoryPeakMiB": 1024,
+        "diskPeakMiB": 156
+      }
+    }
+  ]
+}

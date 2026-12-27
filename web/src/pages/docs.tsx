@@ -10,6 +10,7 @@ const ORDER = [
   'coverage',
   'security',
   'operations',
+  'reliability',
   'api',
   'benchmarks',
   'capabilities',

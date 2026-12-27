@@ -1,7 +1,7 @@
 {
   "schema": "midstep.evidence.v1",
-  "generatedAt": "2026-12-26T11:35:27.703Z",
-  "gitSha": "4b5450032370a8ca78ee99f080c5513d6e4f03f6",
+  "generatedAt": "2026-12-27T08:48:02.364Z",
+  "gitSha": "4a0e682e77e4926a9307ed237d58fe3c9f4c4d3f",
   "mode": "driver",
   "channel": "broker",
   "host": {
@@ -10,7 +10,7 @@
     "architecture": "x86-64",
     "workers": 1,
     "virtualization": "nested",
-    "apiMs": 1.1
+    "apiMs": 1.2
   },
   "job": null,
   "notMeasured": null,
@@ -21,10 +21,10 @@
       "unit": "ms",
       "n": 43,
       "failures": 0,
-      "median": 7,
-      "p95": 13,
-      "min": 5,
-      "max": 16,
+      "median": 5,
+      "p95": 8,
+      "min": 3,
+      "max": 9,
       "method": "From the capture request to its acceptance, on the controller’s monotonic clock.",
       "notMeasured": null
     },
@@ -34,11 +34,24 @@
       "unit": "ms",
       "n": 43,
       "failures": 0,
-      "median": 56,
-      "p95": 389,
-      "min": 44,
-      "max": 462,
-      "method": "From the capture request until the point was ready, on the controller’s monotonic clock. The step waits for this.",
+      "median": 58,
+      "p95": 83,
+      "min": 37,
+      "max": 565,
+      "method": "From the capture request until the point was ready, on the controller’s monotonic clock.",
+      "notMeasured": null
+    },
+    {
+      "metric": "step_held_ms",
+      "title": "Step held",
+      "unit": "ms",
+      "n": 43,
+      "failures": 0,
+      "median": 194,
+      "p95": 301,
+      "min": 155,
+      "max": 691,
+      "method": "From the first question of a step until it was told to go on, on the controller’s clock. This is what the job waits for a point.",
       "notMeasured": null
     },
     {
@@ -47,10 +60,10 @@
       "unit": "ms",
       "n": 10,
       "failures": 0,
-      "median": 510,
+      "median": 370,
       "p95": null,
-      "min": 350,
-      "max": 620,
+      "min": 330,
+      "max": 450,
       "method": "A step that only prints a line, from before its shell starts until it has ended, on the guest’s uptime. Paired with the next row on one machine.",
       "notMeasured": null
     },
@@ -60,10 +73,10 @@
       "unit": "ms",
       "n": 10,
       "failures": 0,
-      "median": 180,
+      "median": 150,
       "p95": null,
-      "min": 150,
-      "max": 270,
+      "min": 100,
+      "max": 290,
       "method": "The same step on the same machine with capture off.",
       "notMeasured": null
     }
@@ -73,7 +86,7 @@
       "id": "capture.points",
       "title": "The failed step has a ready point from before it and one from after it",
       "result": "pass",
-      "detail": "asked for through the host broker, ready after 75 ms and 59 ms"
+      "detail": "asked for through the host broker, ready after 65 ms and 52 ms"
     },
     {
       "id": "capture.once",

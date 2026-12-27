@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { evidenceReport, publicRun, walkthrough } from '@midstep/contract';
 import type { Page } from '@playwright/test';
@@ -10,9 +10,19 @@ const PUBLIC = [
   '/walkthrough',
   '/runs',
   '/report',
-  ...['mechanism', 'install', 'github-app', 'coverage', 'security', 'operations', 'api', 'benchmarks', 'capabilities', 'architecture'].map(
-    (name) => `/docs/${name}`,
-  ),
+  ...[
+    'mechanism',
+    'install',
+    'github-app',
+    'coverage',
+    'security',
+    'operations',
+    'reliability',
+    'api',
+    'benchmarks',
+    'capabilities',
+    'architecture',
+  ].map((name) => `/docs/${name}`),
   '/no/such/page',
 ];
 
@@ -151,7 +161,6 @@ test('of a long run only what failed is open, and the runs can be told apart', a
 
 test('anybody can walk through the recorded job, without signing in and without a machine', async ({ page }) => {
   const file = 'results/github/walkthrough.json';
-  test.skip(!existsSync(file), 'the recorded job is from before walkthroughs were written down');
   const recorded = walkthrough.parse(JSON.parse(readFileSync(file, 'utf8')));
   const asked: string[] = [];
   page.on('request', (request) => {

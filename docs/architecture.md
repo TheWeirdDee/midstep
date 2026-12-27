@@ -30,7 +30,7 @@ GitHub ── webhook ──▶ controller ── SDK ──▶ virtax control A
 
 ## Choices worth knowing
 
-- **One process and one SQLite file.** Work is done in rounds, twice a second. Each round reads the database, so a crash loses nothing but the time since the last round.
+- **One process and one SQLite file.** Work is done in rounds, twice a second. Each round reads the database, so a crash loses nothing but the time since the last round. Two things do not wait for a round: a capture starts when the step asks for it, and machines are removed next to the rounds, because stopping one takes seconds.
 - **Write first, then call.** A request to virtax is stored, with an id that also becomes a label, before it is sent. If the answer is lost, the label finds what was made.
 - **States are closed sets.** A change of state that is not in the table in `contract/src/states.ts` throws an error.
 - **Evidence switches features on.** What was shown on a cluster is stored with the cluster's build. After an upgrade it has to be shown again.

@@ -2,12 +2,12 @@
 
 Written by the program that ran the checks. Nothing in it is typed in by hand.
 
-- Run finished: 2026-12-26T11:38:34.667Z
+- Run finished: 2026-12-27T08:51:18.823Z
 - Mode: driver (the mechanism without GitHub)
 - The step shell asked: over the management channel, from a stock image
-- Midstep commit: 4b5450032370a8ca78ee99f080c5513d6e4f03f6
+- Midstep commit: 4a0e682e77e4926a9307ed237d58fe3c9f4c4d3f
 - virtax 8c7846ee18fee6db, SDK 0.1.21, 1 worker, x86-64, nested
-- From where this ran, virtax's API answers in 1.2 ms. Every timing on the controller’s clock has that in it, more than once
+- From where this ran, virtax's API answers in 1 ms. Every timing on the controller’s clock has that in it, more than once
 
 ## Checks: 29 of 29 passed
 
@@ -15,9 +15,9 @@ Written by the program that ran the checks. Nothing in it is typed in by hand.
 |---|---|---|
 | A machine boots from the image and takes commands | pass | running, guest kernel 6.18.66, steps run as postgres |
 | Postgres and a process with a value held only in memory are running in it | pass | 5 orders, one of them bad on purpose |
-| The failed step has a ready point from before it and one from after it | pass | ready after 490 ms and 75 ms |
+| The failed step has a ready point from before it and one from after it | pass | ready after 54 ms and 63 ms |
 | The step ran exactly once in the original and its exit code came through | pass | one run, exit code 1 |
-| A fork has the same process, with the same value in memory, still counting | pass | two forks: same value, same process, still counting (451 then 455) |
+| A fork has the same process, with the same value in memory, still counting | pass | two forks: same value, same process, still counting (417 then 421) |
 | A fork has the same Postgres server, not restarted, with the bad row in it | pass | server start time unchanged, bad row present |
 | A fork of the before-point has the state from before the step ran | pass | no trace of the step: check runs 0 |
 | Limit, as documented: a step that needs the internet does not work in a fork | pass | the original passed, the fork ended with 1 |
@@ -27,12 +27,12 @@ Written by the program that ran the checks. Nothing in it is typed in by hand.
 | Forks and the original do not see each other’s writes | pass | check runs: original 1, first fork 2, second fork 4; no disk is shared |
 | A terminal opens in a fork over the management channel | pass | a command typed into it was run |
 | Closing a fork removes its machine, network and disks | pass | nothing of the closed forks is left |
-| After the original is gone, its failure point still opens for inspection | pass | point captured in 75 ms, opened with the same value in memory |
+| After the original is gone, its failure point still opens for inspection | pass | point captured in 63 ms, opened with the same value in memory |
 | Every replay of the unchanged step gives the original exit code | pass | 20 of 20 replays ended with exit code 1 |
 | With the source fix applied, the replay passes | pass | exit code 0 with the change, from the same before-point |
 | In failure-only mode a failed step has a point after it and none before, so it cannot be replayed | pass | a point after the failure only; a replay was refused because there is none from before |
 | In rolling mode a newer point replaces the last one, and a note says why it went | pass | of three points two were replaced and are gone from the cluster; the newest and the failed step’s are there |
-| In full-history mode points are kept, but never more than the limit | pass | 5 steps, each with its point, and never more than 7 points at once with a limit of 8; when it was full the 2 oldest gave way, and a step waited at most 261 ms for the place |
+| In full-history mode points are kept, but never more than the limit | pass | 5 steps, each with its point, and never more than 7 points at once with a limit of 8; when it was full the 2 oldest gave way, and a step waited at most 526 ms for the place |
 | A replay that does not end is stopped at the time limit | pass | stopped after 20.0 s with a limit of 20 s, reported as out of time and not as failed |
 | More replays than there is room for wait their turn, and the limit on machines holds | pass | 5 asked for: 3 ran, 2 waited, never more than 3 machines on the cluster |
 | Canceling ends the running copies and gives their room back | pass | 5 of 5 canceled; the copies were gone and their room free after 0.9 s |
@@ -41,7 +41,7 @@ Written by the program that ran the checks. Nothing in it is typed in by hand.
 | A thing that nobody recorded is set aside, not deleted | pass | a network with our label that no record explains was set aside and still there after the next clean-ups |
 | A machine that the server has no room for is refused, and nothing is left of it | pass | refused as no room, and its network and disk were removed |
 | If a point is gone from the cluster, the replay says so instead of giving a result | pass | reported as missing from the cluster, with no exit code, and nothing is left of the try |
-| At the end nothing that Midstep made is left on the cluster | pass | empty after 0.2 s |
+| At the end nothing that Midstep made is left on the cluster | pass | empty after 0.3 s |
 
 ## Timings
 
@@ -49,12 +49,13 @@ Milliseconds. The median and p95 are nearest-rank, so they are values that were 
 
 | What | n | failed | median | p95 | min | max | How |
 |---|---|---|---|---|---|---|---|
-| Capture accepted | 43 | 0 | 8 | 10 | 5 | 11 | From the capture request to its acceptance, on the controller’s monotonic clock. |
-| Capture ready | 43 | 0 | 59 | 495 | 39 | 687 | From the capture request until the point was ready, on the controller’s monotonic clock. The step waits for this. |
-| Empty step, captured | 10 | 0 | 910 | n/a | 750 | 1300 | A step that only prints a line, from before its shell starts until it has ended, on the guest’s uptime. Paired with the next row on one machine. |
-| Empty step, not captured | 10 | 0 | 380 | n/a | 280 | 500 | The same step on the same machine with capture off. |
-| Cold start of a machine | 1 | 0 | 22254 | n/a | 22254 | 22254 | From the request until the machine runs, including the image import if it was not there. |
-| Inspection fork ready | 1 | 0 | 400 | n/a | 400 | 400 | Network, disk copies, start and quarantine of the fork. |
-| Replay fork ready | 21 | 0 | 411 | 510 | 294 | 545 | Network, disk copies, start and quarantine of the fork, without the time in the queue. |
-| Replayed step | 21 | 0 | 220 | 290 | 170 | 290 | The step itself, on the fork’s own uptime. |
-| Clean-up | 1 | 0 | 215 | n/a | 215 | 215 | From the end of the run until the cluster listed nothing of ours. |
+| Capture accepted | 43 | 0 | 5 | 8 | 3 | 14 | From the capture request to its acceptance, on the controller’s monotonic clock. |
+| Capture ready | 43 | 0 | 63 | 88 | 48 | 519 | From the capture request until the point was ready, on the controller’s monotonic clock. |
+| Step held | 43 | 0 | 421 | 557 | 345 | 788 | From the first question of a step until it was told to go on, on the controller’s clock. This is what the job waits for a point. |
+| Empty step, captured | 10 | 0 | 810 | n/a | 660 | 1120 | A step that only prints a line, from before its shell starts until it has ended, on the guest’s uptime. Paired with the next row on one machine. |
+| Empty step, not captured | 10 | 0 | 340 | n/a | 270 | 470 | The same step on the same machine with capture off. |
+| Cold start of a machine | 1 | 0 | 27482 | n/a | 27482 | 27482 | From the request until the machine runs, including the image import if it was not there. |
+| Inspection fork ready | 1 | 0 | 390 | n/a | 390 | 390 | Network, disk copies, start and quarantine of the fork. |
+| Replay fork ready | 21 | 0 | 486 | 564 | 364 | 579 | Network, disk copies, start and quarantine of the fork, without the time in the queue. |
+| Replayed step | 21 | 0 | 270 | 300 | 170 | 320 | The step itself, on the fork’s own uptime. |
+| Clean-up | 1 | 0 | 315 | n/a | 315 | 315 | From the end of the run until the cluster listed nothing of ours. |

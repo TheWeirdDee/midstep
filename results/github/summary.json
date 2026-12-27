@@ -1,7 +1,7 @@
 {
   "schema": "midstep.evidence.v1",
-  "generatedAt": "2026-12-26T11:32:23.357Z",
-  "gitSha": "4b5450032370a8ca78ee99f080c5513d6e4f03f6",
+  "generatedAt": "2026-12-27T08:44:21.084Z",
+  "gitSha": "4a0e682e77e4926a9307ed237d58fe3c9f4c4d3f",
   "mode": "github",
   "channel": "broker",
   "host": {
@@ -10,13 +10,13 @@
     "architecture": "x86-64",
     "workers": 1,
     "virtualization": "nested",
-    "apiMs": 1.1
+    "apiMs": 1.2
   },
   "job": {
-    "url": "https://github.com/TheWeirdDee/midstep/actions/runs/51941316669/job/160592335554",
-    "sha": "4b5450032370a8ca78ee99f080c5513d6e4f03f6",
+    "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52083014639/job/161043956438",
+    "sha": "4a0e682e77e4926a9307ed237d58fe3c9f4c4d3f",
     "attempt": 1,
-    "seconds": 11
+    "seconds": 10
   },
   "notMeasured": null,
   "stats": [
@@ -26,10 +26,10 @@
       "unit": "ms",
       "n": 3,
       "failures": 0,
-      "median": 10,
+      "median": 5,
       "p95": null,
-      "min": 7,
-      "max": 10,
+      "min": 5,
+      "max": 7,
       "method": "From the capture request to its acceptance, on the controller’s monotonic clock.",
       "notMeasured": null
     },
@@ -39,11 +39,24 @@
       "unit": "ms",
       "n": 3,
       "failures": 0,
-      "median": 121,
+      "median": 195,
       "p95": null,
-      "min": 66,
-      "max": 450,
-      "method": "From the capture request until the point was ready, on the controller’s monotonic clock. The step waits for this.",
+      "min": 69,
+      "max": 423,
+      "method": "From the capture request until the point was ready, on the controller’s monotonic clock.",
+      "notMeasured": null
+    },
+    {
+      "metric": "step_held_ms",
+      "title": "Step held",
+      "unit": "ms",
+      "n": 3,
+      "failures": 0,
+      "median": 284,
+      "p95": null,
+      "min": 182,
+      "max": 480,
+      "method": "From the first question of a step until it was told to go on, on the controller’s clock. This is what the job waits for a point.",
       "notMeasured": null
     },
     {
@@ -52,10 +65,10 @@
       "unit": "ms",
       "n": 1,
       "failures": 0,
-      "median": 4627,
+      "median": 28405,
       "p95": null,
-      "min": 4627,
-      "max": 4627,
+      "min": 28405,
+      "max": 28405,
       "method": "From the request until the runner had its registration.",
       "notMeasured": null
     },
@@ -63,12 +76,12 @@
       "metric": "inspect_launch_ms",
       "title": "Inspection fork ready",
       "unit": "ms",
-      "n": 6,
+      "n": 3,
       "failures": 0,
-      "median": 429,
+      "median": 641,
       "p95": null,
-      "min": 416,
-      "max": 663,
+      "min": 367,
+      "max": 644,
       "method": "Network, disk copies, start and quarantine of the fork.",
       "notMeasured": null
     },
@@ -76,12 +89,12 @@
       "metric": "replay_launch_ms",
       "title": "Replay fork ready",
       "unit": "ms",
-      "n": 27,
+      "n": 21,
       "failures": 0,
-      "median": 790,
-      "p95": 1066,
-      "min": 398,
-      "max": 1081,
+      "median": 855,
+      "p95": 1088,
+      "min": 557,
+      "max": 1155,
       "method": "Network, disk copies, start and quarantine of the fork, without the time in the queue.",
       "notMeasured": null
     },
@@ -89,12 +102,12 @@
       "metric": "replay_run_ms",
       "title": "Replayed step",
       "unit": "ms",
-      "n": 27,
+      "n": 21,
       "failures": 0,
-      "median": 260,
-      "p95": 390,
-      "min": 140,
-      "max": 420,
+      "median": 270,
+      "p95": 370,
+      "min": 150,
+      "max": 410,
       "method": "The step itself, on the fork’s own uptime.",
       "notMeasured": null
     },
@@ -104,10 +117,10 @@
       "unit": "ms",
       "n": 1,
       "failures": 0,
-      "median": 11000,
+      "median": 10000,
       "p95": null,
-      "min": 11000,
-      "max": 11000,
+      "min": 10000,
+      "max": 10000,
       "method": "From the start of its first step to the end of its last, by GitHub’s clock, which counts whole seconds.",
       "notMeasured": null
     }
@@ -129,7 +142,7 @@
       "id": "github.points",
       "title": "The failed step has a ready point from before it and one from after it",
       "result": "pass",
-      "detail": "ready after 121 ms and 66 ms"
+      "detail": "ready after 195 ms and 69 ms"
     },
     {
       "id": "github.once",
@@ -153,7 +166,7 @@
       "id": "inspect.workspace",
       "title": "The copy’s workspace is at the commit that GitHub ran",
       "result": "pass",
-      "detail": "at 4b5450032370"
+      "detail": "at 4a0e682e77e4"
     },
     {
       "id": "inspect.terminal",
@@ -165,7 +178,13 @@
       "id": "copy.runner",
       "title": "No program of GitHub’s runner is alive in the copy, and no step shell",
       "result": "pass",
-      "detail": "none among 14 processes; what the job started is there: Postgres and the keeper"
+      "detail": "none among 13 processes; what the job started is there: Postgres and the keeper"
+    },
+    {
+      "id": "copy.registration",
+      "title": "GitHub does not know the job’s runner any more, and the files with its key are not in the copy",
+      "result": "pass",
+      "detail": "GitHub answers that there is no such runner; none of the files that it kept its key in is in the copy"
     },
     {
       "id": "copy.isolation",
@@ -177,7 +196,7 @@
       "id": "copy.packets",
       "title": "Seen from the server: no packet of a copy leaves it",
       "result": "pass",
-      "detail": "of 68 packets that the copies sent, none got past the server"
+      "detail": "of 62 packets that the copies sent, none got past the server"
     },
     {
       "id": "copy.apart",
@@ -207,7 +226,7 @@
       "id": "github.unchanged",
       "title": "GitHub’s record of the job is the same as before all of this",
       "result": "pass",
-      "detail": "conclusion, attempt, runner and all 8 steps are the same, as are the 3 checks on the commit that had ended; the one that Midstep adds is neutral"
+      "detail": "conclusion, attempt, runner and all 8 steps are the same, as are the 49 checks on the commit that had ended; the one that Midstep adds is neutral"
     }
   ]
 }
