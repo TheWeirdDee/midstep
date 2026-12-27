@@ -9,7 +9,7 @@ import { GitHubClient, GitHubError } from '../../controller/src/github/client.ts
 import { refOf } from '../../controller/src/queue/jobs.ts';
 import { connectSdk } from '../../controller/src/virtax/sdk.ts';
 import { compare, markdown, readJob, type Comparison } from './compare.ts';
-import { commitHere } from './commit.ts';
+import { commitHere } from '../../scripts/commit.ts';
 import { processors, sampleHost, type Sample } from './samples.ts';
 
 const USAGE = `usage: npm run compare -- COMMAND [options]

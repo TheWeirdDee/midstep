@@ -7,7 +7,6 @@ import { WebSocket } from 'ws';
 import {
   batchView,
   jobDetail,
-  jobsResponse,
   meResponse,
   publicResults,
   reposResponse,
@@ -98,7 +97,12 @@ describe('access', () => {
     h = await Harness.start();
     const routes: ['GET' | 'POST' | 'PATCH' | 'DELETE', string][] = [
       ['GET', '/api/me'],
-      ['GET', '/api/jobs'],
+      ['GET', '/api/overview'],
+      ['GET', '/api/runs'],
+      ['GET', '/api/runs/1-1/jobs'],
+      ['GET', '/api/points'],
+      ['GET', '/api/cluster'],
+      ['GET', '/api/jobs/job_x/patches/pat_x'],
       ['GET', '/api/jobs/job_x'],
       ['GET', '/api/replays/rep_x'],
       ['GET', '/api/sessions/ses_x'],
@@ -145,7 +149,6 @@ describe('access', () => {
     expect(await body(`/api/jobs/${job.id}`)).toEqual(await body('/api/jobs/job_000000000000000000000000'));
     expect((await h.get(`/api/replays/${asked.json<BatchView>().id}`)).statusCode).toBe(404);
     expect((await h.write('POST', `/api/jobs/${job.id}/steps/${failed.id}/inspect`)).statusCode).toBe(404);
-    expect((await h.get('/api/jobs')).json()).toMatchObject({ jobs: [] });
   });
 });
 
@@ -161,7 +164,6 @@ describe('answers', () => {
       [batchView, await read(`/api/replays/${batch.json<BatchView>().id}`)],
       [sessionView, await read(`/api/sessions/${session.json<SessionView>().id}`)],
       [jobDetail, await read(`/api/jobs/${job.id}`)],
-      [jobsResponse, await read('/api/jobs')],
       [reposResponse, await read('/api/repos')],
       [statusResponse, await read('/api/status')],
       [publicResults, await read('/api/public/results')],
@@ -176,7 +178,7 @@ describe('answers', () => {
     await h.rounds(1);
     const ids = (h.db.prepare('SELECT provider_id AS id FROM resources').all() as { id: string }[]).map((row) => row.id);
     expect(ids.length).toBeGreaterThan(5);
-    const seen = (await h.get(`/api/jobs/${job.id}`)).body + (await h.get('/api/jobs')).body + (await h.app.inject('/api/status')).body;
+    const seen = (await h.get(`/api/jobs/${job.id}`)).body + (await h.app.inject('/api/status')).body;
     for (const id of ids) expect(seen).not.toContain(id);
   });
 

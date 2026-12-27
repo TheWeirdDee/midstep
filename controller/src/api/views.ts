@@ -13,11 +13,12 @@ import { summarize } from '@midstep/contract/outcome';
 import type { Db } from '../db/open.ts';
 import { notFound } from '../domain/core.ts';
 import type { AttemptRow, BatchRow, JobRow, PointRow, RepoRow, SessionRow, StepRow } from '../domain/rows.ts';
-import { PROBES, printable } from '../replay/inspect.ts';
+import { DEMO_PROBES, PROBES, printable } from '../replay/inspect.ts';
 import { countAttempts } from '../replay/outcome.ts';
 import { unusable } from '../retention/retention.ts';
 
-const iso = (at: number): string => new Date(at).toISOString();
+export const iso = (at: number): string => new Date(at).toISOString();
+const DEMO_WORKFLOW = '.github/workflows/midstep-demo.yml';
 const isoOrNull = (at: number | null): string | null => (at === null ? null : iso(at));
 
 /** Rows as the owner sees them. Provider ids never leave the controller. */
@@ -56,6 +57,9 @@ export class Views {
       requestedMode: job.requested_mode,
       effectiveMode: job.effective_mode,
       modeReason: job.mode_reason,
+      coveredSteps: (
+        this.#db.prepare(`SELECT COUNT(*) AS n FROM steps WHERE job_id = ? AND coverage = 'observed'`).get(job.id) as { n: number }
+      ).n,
       queuedAt: iso(job.queued_at),
       startedAt: isoOrNull(job.started_at),
       finishedAt: isoOrNull(job.finished_at),
@@ -72,14 +76,14 @@ export class Views {
       .all(job.id) as SessionRow[];
     return {
       job: this.jobSummary(job),
-      steps: steps.map((step) => this.#step(step, now)),
+      steps: steps.map((step) => this.step(step, now)),
       batches: batches.map((batch) => this.batch(batch)),
       sessions: sessions.map((session) => this.session(session)),
       published: this.#db.prepare('SELECT 1 FROM published_runs WHERE job_id = ?').get(job.id) !== undefined,
     };
   }
 
-  #step(step: StepRow, now: number): StepView {
+  step(step: StepRow, now: number): StepView {
     const points = this.#db.prepare('SELECT * FROM points WHERE step_id = ? ORDER BY requested_at').all(step.id) as PointRow[];
     return {
       id: step.id,
@@ -93,11 +97,11 @@ export class Views {
       startedAt: isoOrNull(step.started_at),
       finishedAt: isoOrNull(step.finished_at),
       durationMs: step.duration_ms,
-      points: points.map((point) => this.#point(point, now)),
+      points: points.map((point) => this.point(point, now)),
     };
   }
 
-  #point(point: PointRow, now: number): PointView {
+  point(point: PointRow, now: number): PointView {
     const blocked = unusable(point, now);
     return {
       id: point.id,
@@ -163,13 +167,30 @@ export class Views {
       createdAt: iso(session.created_at),
       expiresAt: iso(session.expires_at),
       errorCode: session.error_code,
-      probes: Object.entries(PROBES).map(([key, title]) => ({ key, title })),
+      probes: Object.entries({ ...PROBES, ...(this.#isDemo(session.job_id) ? DEMO_PROBES : {}) }).map(([key, title]) => ({ key, title })),
     };
+  }
+
+  /** The demo workflow of this repository leaves things in its machine that only it has. The driver runs the same demo. */
+  #isDemo(jobId: string): boolean {
+    return (
+      this.#db
+        .prepare(`SELECT 1 FROM jobs j JOIN repos r ON r.id = j.repo_id WHERE j.id = ? AND (j.source = 'driver' OR r.trusted_workflow = ?)`)
+        .get(jobId, DEMO_WORKFLOW) !== undefined
+    );
   }
 
   patch(id: string): PatchView {
     const row = this.#db.prepare('SELECT * FROM patches WHERE id = ?').get(id) as
-      | { id: string; status: 'accepted' | 'rejected'; source_sha: string; target_sha: string; files_json: string; reasons_json: string }
+      | {
+          id: string;
+          status: 'accepted' | 'rejected';
+          source_sha: string;
+          target_sha: string;
+          files_json: string;
+          diff: string | null;
+          reasons_json: string;
+        }
       | undefined;
     if (row === undefined) throw notFound('The patch');
     return {
@@ -178,6 +199,7 @@ export class Views {
       sourceSha: row.source_sha,
       targetSha: row.target_sha,
       files: JSON.parse(row.files_json) as string[],
+      diff: row.diff === null ? null : printable(row.diff),
       reasons: JSON.parse(row.reasons_json) as PatchView['reasons'],
     };
   }

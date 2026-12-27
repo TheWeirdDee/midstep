@@ -11,6 +11,7 @@ import {
   patchRequest,
   probeRequest,
   replayRequest,
+  runsQuery,
   updateRepoRequest,
   type ErrorBody,
 } from '@midstep/contract';
@@ -28,6 +29,7 @@ import { parseDelivery, verifySignature } from '../github/webhook.ts';
 import { Patches } from '../replay/patches.ts';
 import type { Runtime } from '../runtime.ts';
 import { ProviderError } from '../virtax/port.ts';
+import { Console } from './console.ts';
 import { attachTerminal } from './terminal.ts';
 import { Views } from './views.ts';
 
@@ -38,10 +40,12 @@ const KEY = /^[A-Za-z0-9_-]{8,100}$/;
 export interface ServerDeps {
   readonly runtime: Runtime;
   readonly identity: IdentityProvider | null;
+  /** Which code this is, for whoever compares it with recorded evidence. */
+  readonly commit?: string | null;
   readonly logger?: boolean | object;
 }
 
-export async function buildServer({ runtime, identity, logger = false }: ServerDeps): Promise<FastifyInstance> {
+export async function buildServer({ runtime, identity, commit = null, logger = false }: ServerDeps): Promise<FastifyInstance> {
   const { db, clock, config } = runtime;
   const secure = config.publicOrigin.startsWith('https:');
   // The __Host- prefix makes the browser refuse the cookie unless it is Secure, for the whole host, and has no Domain.
@@ -54,6 +58,7 @@ export async function buildServer({ runtime, identity, logger = false }: ServerD
   const patches = new Patches(db, clock, runtime.github);
   const evidence = new Evidence(db, clock, config.resultsDir);
   const views = new Views(db);
+  const overview = new Console({ db, clock, views, ledger: runtime.ledger, resources: runtime.resources });
 
   const app = Fastify({
     logger,
@@ -159,7 +164,7 @@ export async function buildServer({ runtime, identity, logger = false }: ServerD
       infrastructure: connected ? 'connected' : 'not_connected',
     });
   });
-  app.get('/api/status', async () => runtime.capabilities.status(VERSION));
+  app.get('/api/status', async () => runtime.capabilities.status(VERSION, commit));
   app.get('/api/public/results', async () => evidence.results());
 
   // Sign-in.
@@ -194,15 +199,11 @@ export async function buildServer({ runtime, identity, logger = false }: ServerD
   });
 
   // Owner.
-  app.get('/api/jobs', async (request) => {
-    const { user } = signedIn(request);
-    const jobs = db
-      .prepare(
-        `SELECT j.* FROM jobs j JOIN repo_members m ON m.repo_id = j.repo_id WHERE m.user_id = ? ORDER BY j.queued_at DESC, j.rowid DESC LIMIT 100`,
-      )
-      .all(user.id) as JobRow[];
-    return { jobs: jobs.map((job) => views.jobSummary(job)), limits: runtime.ledger.view() };
-  });
+  app.get('/api/overview', async (request) => overview.overview(signedIn(request).user));
+  app.get('/api/runs', async (request) => overview.runs(signedIn(request).user, runsQuery.parse(request.query)));
+  app.get('/api/runs/:key/jobs', async (request) => overview.jobsOf(signedIn(request).user, param(request, 'key')));
+  app.get('/api/points', async (request) => overview.points(signedIn(request).user));
+  app.get('/api/cluster', async (request) => overview.cluster(signedIn(request).user));
   app.get('/api/jobs/:id', async (request) => views.jobDetail(jobFor(signedIn(request), param(request, 'id')), clock.now()));
   app.post('/api/jobs/:id/steps/:step/inspect', async (request, reply) => {
     const session = writer(request);
@@ -234,6 +235,12 @@ export async function buildServer({ runtime, identity, logger = false }: ServerD
     const job = jobFor(session, param(request, 'id'));
     const id = await patches.create(session.user, job, json(request, patchRequest).targetSha);
     return reply.status(201).send(views.patch(id));
+  });
+  app.get('/api/jobs/:id/patches/:patch', async (request) => {
+    const job = jobFor(signedIn(request), param(request, 'id'));
+    const found = db.prepare('SELECT id FROM patches WHERE id = ? AND job_id = ?').get(param(request, 'patch'), job.id);
+    if (found === undefined) throw notFound('The change');
+    return views.patch((found as { id: string }).id);
   });
   app.post('/api/jobs/:id/publish', async (request) => {
     const session = writer(request);

@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { commitHere } from '../../scripts/commit.ts';
 import { buildServer } from './api/server.ts';
 import { GitHubIdentity } from './auth/identity.ts';
 import { ConfigError, loadConfig, type Config } from './config.ts';
@@ -41,7 +42,7 @@ async function main(): Promise<void> {
       error: (data, message) => late.log?.error(data, message),
     },
   });
-  const app = await buildServer({ runtime, identity, logger: { level: config.logLevel } });
+  const app = await buildServer({ runtime, identity, commit: commitHere(), logger: { level: config.logLevel } });
   late.log = app.log;
   await app.listen({ host: config.host, port: config.port });
   runtime.start();

@@ -15,6 +15,10 @@ export const JOB_STATES = [
 ] as const;
 export type JobState = (typeof JOB_STATES)[number];
 
+export const ACTIVE_JOB_STATES = ['queued', 'provisioning', 'running', 'finishing'] as const satisfies readonly JobState[];
+/** Whether a job is over. This is not `isTerminal`: GitHub can still give a runner to a job that Midstep gave up on. */
+export const jobEnded = (state: JobState): boolean => !(ACTIVE_JOB_STATES as readonly JobState[]).includes(state);
+
 export const STEP_STATES = ['blocked', 'running', 'passed', 'failed', 'canceled', 'unknown'] as const;
 export type StepState = (typeof STEP_STATES)[number];
 

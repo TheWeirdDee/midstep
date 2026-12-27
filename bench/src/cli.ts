@@ -14,7 +14,7 @@ import { GitHubClient } from '../../controller/src/github/client.ts';
 import { Runtime, type Log } from '../../controller/src/runtime.ts';
 import type { OwnedThing, VirtaxPort } from '../../controller/src/virtax/port.ts';
 import { connectSdk } from '../../controller/src/virtax/sdk.ts';
-import { commitHere } from './commit.ts';
+import { commitHere } from '../../scripts/commit.ts';
 import { drive } from './driver.ts';
 import { examine } from './github.ts';
 import { DRIVER_IMAGE } from './guest.ts';

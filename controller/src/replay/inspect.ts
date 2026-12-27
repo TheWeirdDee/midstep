@@ -18,11 +18,14 @@ export const PROBES = {
   step: 'The step: command, working directory, names of environment variables',
   workspace: 'Workspace status',
   sockets: 'Listening sockets and addresses',
-  orders: 'Fixture: rows in the orders table and when Postgres started',
-  nonce: 'Fixture: the value held only in memory',
 } as const;
-export type ProbeKey = keyof typeof PROBES;
-const isProbe = (value: string): value is ProbeKey => Object.hasOwn(PROBES, value);
+/** Two more that only mean something in a machine of the demo workflow, which starts what they ask about. */
+export const DEMO_PROBES = {
+  orders: 'Rows in Postgres, and since when it has been up',
+  nonce: 'A value held only in memory',
+} as const;
+export type ProbeKey = keyof typeof PROBES | keyof typeof DEMO_PROBES;
+const isProbe = (value: string): value is ProbeKey => Object.hasOwn(PROBES, value) || Object.hasOwn(DEMO_PROBES, value);
 
 interface Deps {
   db: Db;

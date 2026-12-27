@@ -6,6 +6,7 @@ import {
   JOB_STATES,
   POINT_ROLES,
   POINT_STATES,
+  RESOURCE_KINDS,
   SESSION_STATES,
   STEP_STATES,
 } from './states.ts';
@@ -53,6 +54,8 @@ export type Feature = z.infer<typeof feature>;
 
 export const statusResponse = z.strictObject({
   version: z.string(),
+  /** The commit this installation runs. Null when it was not started from a Git checkout. */
+  commit: z.string().nullable(),
   infrastructure: z.strictObject({
     connected: z.boolean(),
     code: z.string(),
@@ -115,6 +118,8 @@ export const jobSummary = z.strictObject({
   requestedMode: z.enum(CAPTURE_MODES),
   effectiveMode: z.enum(CAPTURE_MODES),
   modeReason: z.string().nullable(),
+  /** Steps that used the Midstep shell. An ended job with none captured nothing, whatever its mode was. */
+  coveredSteps: z.number(),
   queuedAt: z.string(),
   startedAt: z.string().nullable(),
   finishedAt: z.string().nullable(),
@@ -209,12 +214,96 @@ export const limitsView = z.strictObject({
   memoryMiB: z.strictObject({ used: z.number(), cap: z.number() }),
   points: z.strictObject({ used: z.number(), cap: z.number() }),
   queued: z.number(),
-  provisional: z.boolean(),
+  /** The longest that each of these may take before it is ended. */
+  minutes: z.strictObject({ job: z.number(), queue: z.number(), session: z.number(), replay: z.number() }),
 });
 export type LimitsView = z.infer<typeof limitsView>;
 
-export const jobsResponse = z.strictObject({ jobs: z.array(jobSummary), limits: limitsView });
+/** How a whole workflow run stands: `incomplete` is one that has jobs which neither passed nor failed. */
+export const RUN_OUTCOMES = ['active', 'failed', 'incomplete', 'passed'] as const;
+export type RunOutcome = (typeof RUN_OUTCOMES)[number];
+
+/** The jobs that one workflow run on GitHub sent here. A matrix of forty jobs is one of these. */
+export const runView = z.strictObject({
+  key: z.string(),
+  outcome: z.enum(RUN_OUTCOMES),
+  jobs: z.number(),
+  states: z.partialRecord(z.enum(JOB_STATES), z.number()),
+  /** The job that stands for the run: the first that failed, or else the first. */
+  job: jobSummary,
+  /** When the first of its jobs came, and when the last one ended. */
+  queuedAt: z.string(),
+  finishedAt: z.string().nullable(),
+});
+export type RunView = z.infer<typeof runView>;
+
+export const runsQuery = z.strictObject({
+  outcome: z.enum(RUN_OUTCOMES).optional(),
+  q: z.string().max(100).default(''),
+  page: z.coerce.number().int().min(1).max(100_000).default(1),
+});
+export const runsResponse = z.strictObject({
+  runs: z.array(runView),
+  page: z.number(),
+  pages: z.number(),
+  /** What the search found, before one outcome was chosen. */
+  counts: z.strictObject({ all: z.number(), active: z.number(), failed: z.number(), incomplete: z.number(), passed: z.number() }),
+});
+export type RunsResponse = z.infer<typeof runsResponse>;
+export const jobsResponse = z.strictObject({ jobs: z.array(jobSummary) });
 export type JobsResponse = z.infer<typeof jobsResponse>;
+
+/** A failed job with the step it failed at, when Midstep saw that step. */
+export const failureView = z.strictObject({ job: jobSummary, step: stepView.nullable() });
+export type FailureView = z.infer<typeof failureView>;
+
+/** What was marked for deletion and is still there. `foreign` carries our label but was not made here, and is left alone. */
+export const cleanupView = z.strictObject({
+  kind: z.enum(RESOURCE_KINDS),
+  state: z.enum(['going', 'stuck', 'foreign']),
+  since: z.string(),
+  attempts: z.number(),
+  nextAttemptAt: z.string().nullable(),
+  reason: z.string().nullable(),
+});
+export type CleanupView = z.infer<typeof cleanupView>;
+
+export const overviewResponse = z.strictObject({
+  limits: limitsView,
+  /** Failed jobs with a point that a copy can still start from. When there are none, the last one that failed. */
+  failures: z.array(failureView),
+  recent: z.array(runView),
+  cleanup: z.strictObject({ going: z.number(), stuck: z.number(), foreign: z.number() }),
+});
+export type OverviewResponse = z.infer<typeof overviewResponse>;
+
+export const clusterResponse = z.strictObject({
+  limits: limitsView,
+  machines: z.array(
+    z.strictObject({
+      purpose: z.enum(['original', 'inspection', 'replay', 'template', 'driver']),
+      since: z.string(),
+      endsBy: z.string(),
+      cpus: z.number(),
+      memoryMiB: z.number(),
+      /** Null when the job is not one of this owner's. */
+      job: z.strictObject({ id: z.string(), name: z.string() }).nullable(),
+    }),
+  ),
+  cleanup: z.array(cleanupView),
+});
+export type ClusterResponse = z.infer<typeof clusterResponse>;
+
+export const pointsResponse = z.strictObject({
+  points: z.array(
+    z.strictObject({
+      point: pointView,
+      job: jobSummary,
+      step: z.strictObject({ id: z.string(), ordinal: z.number(), name: z.string().nullable(), state: z.enum(STEP_STATES) }),
+    }),
+  ),
+});
+export type PointsResponse = z.infer<typeof pointsResponse>;
 export const reposResponse = z.strictObject({ repos: z.array(repoView) });
 export type ReposResponse = z.infer<typeof reposResponse>;
 
@@ -252,6 +341,8 @@ export const patchView = z.strictObject({
   sourceSha: z.string(),
   targetSha: z.string(),
   files: z.array(z.string()),
+  /** Kept only for a change that was accepted. */
+  diff: z.string().nullable(),
   reasons: z.array(z.strictObject({ code: z.string(), path: z.string().nullable(), message: z.string() })),
 });
 export type PatchView = z.infer<typeof patchView>;

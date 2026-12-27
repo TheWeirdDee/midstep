@@ -89,8 +89,12 @@ export class Ledger {
         count(`SELECT COUNT(*) AS n FROM jobs WHERE state = 'queued'`) +
         count(`SELECT COUNT(*) AS n FROM replay_attempts WHERE state = 'queued'`) +
         count(`SELECT COUNT(*) AS n FROM inspection_sessions WHERE state = 'queued'`),
-      // These caps are configured guesses until a live run measures the host.
-      provisional: true,
+      minutes: {
+        job: this.#limits.jobTtlMs / 60_000,
+        queue: this.#limits.queueTtlMs / 60_000,
+        session: this.#limits.sessionTtlMs / 60_000,
+        replay: this.#limits.replayTimeoutMs / 60_000,
+      },
     };
   }
 }

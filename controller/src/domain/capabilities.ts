@@ -206,7 +206,7 @@ export class Capabilities {
     throw new AppError(503, first?.code ?? 'feature_unavailable', first?.message ?? 'This is not available.');
   }
 
-  status(version: string): StatusResponse {
+  status(version: string, commit: string | null = null): StatusResponse {
     const { infra } = this.#config;
     const infrastructure =
       infra.state === 'locked'
@@ -215,7 +215,7 @@ export class Capabilities {
           ? { connected: true, code: 'connected', message: 'The approved cluster is answering.', build: this.#build }
           : { connected: false, code: 'infra_unreachable', message: 'The approved cluster is not answering.', build: null };
     const signIn = this.#config.github.oauth !== null ? 'github' : this.#config.localLogin ? 'local' : 'none';
-    return { version, infrastructure, signIn, features: this.features(), capabilities: this.list() };
+    return { version, commit, infrastructure, signIn, features: this.features(), capabilities: this.list() };
   }
 }
 
