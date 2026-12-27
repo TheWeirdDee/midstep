@@ -17,7 +17,7 @@ Built for the Virtax Holiday Hackathon, December 2026.
 | Time   | What to do                                                                                                                                                                                                                                                                                |
 | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2 min  | **Look inside a failed job.** The [walkthrough](https://midstep.midstep-host.boxd.sh/walkthrough) shows what was in the machine of a real GitHub job after it had failed, and what the failed step did when it ran again. No sign-in. It is a recording                                   |
-| 1 min  | **Compare it with GitHub.** [This job](https://github.com/TheWeirdDee/midstep/actions/runs/52083014639/job/161043956438) failed on purpose. The hash, the process and the start time in its log are the ones in the walkthrough. GitHub shows logs only to people who are signed in there |
+| 1 min  | **Compare it with GitHub.** [This job](https://github.com/TheWeirdDee/midstep/actions/runs/52164123811/job/161303676624) failed on purpose. The hash, the process and the start time in its log are the ones in the walkthrough. GitHub shows logs only to people who are signed in there |
 | 3 min  | **Read what was checked.** The [report of that job](results/github/README.md), and [Reliability](docs/reliability.md) for crashes, reboots and repeated events                                                                                                                            |
 | 5 min  | **Run the same pages yourself**, from the evidence in this repository and [without a cluster](#look-at-it-without-a-cluster). This also works when the live site is off                                                                                                                   |
 | 10 min | **Repeat it on your own virtax server** with [`make judge`](#run-it-on-a-cluster)                                                                                                                                                                                                         |
@@ -28,7 +28,7 @@ The live site has no guest account and no public terminal, because a copy holds 
 
 | Part                                        | State                                                                                                                                                                                |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A real GitHub Actions job from start to end | **Shown** on 27 December 2026 with [this job](https://github.com/TheWeirdDee/midstep/actions/runs/52083014639/job/161043956438): 17 of 17 checks. [Report](results/github/README.md) |
+| A real GitHub Actions job from start to end | **Shown** on 27 December 2026 with [this job](https://github.com/TheWeirdDee/midstep/actions/runs/52164123811/job/161303676624): 17 of 17 checks. [Report](results/github/README.md) |
 | The mechanism on a real virtax cluster      | **Shown** on the same day: 29 of 29 checks, with a stock Postgres image and again with our runner image and host broker                                                              |
 | Timings                                     | **Measured** on the same server. See [Results](#results)                                                                                                                             |
 | Web app on that cluster                     | Tried by hand: open a failed run, look at its processes, use the terminal, replay the step                                                                                           |
@@ -38,7 +38,7 @@ The real job is the [demo workflow](.github/workflows/midstep-demo.yml), which f
 
 - a copy still had the same process with the same value in its memory, and the same Postgres server with the bad row in it;
 - 20 of 20 replays of the failed step ended with exit code 1, as on GitHub, and with the source fix applied the replay passed;
-- of 62 packets that copies sent, none left the server;
+- of 67 packets that copies sent, none left the server;
 - GitHub's record of the job was the same as before.
 
 [Evidence](docs/capabilities.md) lists each part and how we know that it works. The controller uses the same list: inspection and replay stay off until they have been shown on the cluster it is connected to.
@@ -148,12 +148,12 @@ One nested virtax server (a virtual machine with 8 CPUs), with the controller on
 
 | Timing                   | [Stock Postgres image](results/README.md) | [Runner image and host broker](results/broker/README.md) | [Real GitHub job](results/github/README.md) |
 | ------------------------ | ----------------------------------------- | -------------------------------------------------------- | ------------------------------------------- |
-| Capture ready            | 63                                        | 58                                                       | 195                                         |
-| Step held                | 421                                       | 194                                                      | 284                                         |
+| Capture ready            | 63                                        | 58                                                       | 296                                         |
+| Step held                | 421                                       | 194                                                      | 477                                         |
 | Empty step, captured     | 810                                       | 370                                                      | –                                           |
 | Empty step, not captured | 340                                       | 150                                                      | –                                           |
-| Inspection fork ready    | 390                                       | 372                                                      | 641                                         |
-| Replay fork ready        | 486                                       | 447                                                      | 855                                         |
+| Inspection fork ready    | 390                                       | 372                                                      | 660                                         |
+| Replay fork ready        | 486                                       | 447                                                      | 835                                         |
 | Replayed step            | 270                                       | 210                                                      | 270                                         |
 
 "Capture ready" is virtax's time and "Step held" is how long the job stands still for it. For "Capture ready", the p95 of 43 was 88 ms and 83 ms, and none failed. The real job has only 3 captures and ran while others kept the computer below our server busy, which makes everything slower. [How results are measured](docs/benchmarks.md) has the driver's numbers from such a time too, and says what each timing means.

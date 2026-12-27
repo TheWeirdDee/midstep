@@ -1,12 +1,12 @@
 {
-  "id": "job_71907055de19c4bed6a59e46",
+  "id": "job_11b434f8bf291134edc29311",
   "mode": "github",
-  "publishedAt": "2026-12-27T08:44:21.111Z",
-  "startedAt": "2026-12-27T08:42:59.804Z",
+  "publishedAt": "2026-12-27T20:06:48.528Z",
+  "startedAt": "2026-12-27T20:05:10.878Z",
   "outcome": "failed",
   "captureMode": "full-history",
-  "runUrl": "https://github.com/TheWeirdDee/midstep/actions/runs/52083014639/job/161043956438",
-  "headSha": "4a0e682e77e4926a9307ed237d58fe3c9f4c4d3f",
+  "runUrl": "https://github.com/TheWeirdDee/midstep/actions/runs/52164123811/job/161303676624",
+  "headSha": "140223d0ab95887e2db3e7deab12cf019a18f947",
   "steps": [
     {
       "ordinal": 1,
@@ -37,14 +37,14 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 2410,
+      "durationMs": 2470,
       "points": [
         {
           "role": "pre",
           "state": "ready",
-          "acceptMs": 7,
-          "readyMs": 423,
-          "expiresAt": "2026-12-28T08:43:12.816Z"
+          "acceptMs": 6,
+          "readyMs": 880,
+          "expiresAt": "2026-12-28T20:05:24.391Z"
         }
       ]
     },
@@ -53,21 +53,21 @@
       "coverage": "observed",
       "state": "failed",
       "exitCode": 1,
-      "durationMs": 200,
+      "durationMs": 190,
       "points": [
         {
           "role": "pre",
           "state": "ready",
-          "acceptMs": 5,
-          "readyMs": 195,
-          "expiresAt": "2026-12-28T08:43:12.816Z"
+          "acceptMs": 7,
+          "readyMs": 296,
+          "expiresAt": "2026-12-28T20:05:24.391Z"
         },
         {
           "role": "failure",
           "state": "ready",
-          "acceptMs": 5,
-          "readyMs": 69,
-          "expiresAt": "2026-12-28T08:43:12.816Z"
+          "acceptMs": 4,
+          "readyMs": 114,
+          "expiresAt": "2026-12-28T20:05:24.391Z"
         }
       ]
     },

@@ -1,18 +1,18 @@
 {
   "schema": "midstep.walkthrough.v1",
-  "recordedAt": "2026-12-27T08:44:21.084Z",
+  "recordedAt": "2026-12-27T20:06:48.496Z",
   "job": {
-    "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52083014639/job/161043956438",
-    "sha": "4a0e682e77e4926a9307ed237d58fe3c9f4c4d3f"
+    "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52164123811/job/161303676624",
+    "sha": "140223d0ab95887e2db3e7deab12cf019a18f947"
   },
   "scenes": {
-    "log.start": "postgres and the keeper are up\nmemory_sha256=6513e47a0d7a7815d28db1b60a93aa256dcb05362c794725edef10a12d456757\nkeeper=342:1705\npostgres_started=2026-12-27 08:43:05.269087+00",
+    "log.start": "postgres and the keeper are up\nmemory_sha256=195e860fa57a677091919e3801d95e43ca60fe78d9f042ad5001e1ee7e1e5f2f\nkeeper=356:1802\npostgres_started=2026-12-27 20:05:16.67361+00",
     "log.failed": "These orders are not valid (id|kind|amount_cents):\n4|refund|-1250\nError: Process completed with exit code 1.",
     "copy.step": "step: 2\ndirectory: /opt/actions-runner/_work/midstep/midstep\ncommand:\n  ./fixtures/demo/assert-order.sh\nenvironment (names only):\n  ACTIONS_ORCHESTRATION_ID\n  ACTIONS_RUNNER_HOOK_JOB_COMPLETED\n  ACTIONS_RUNNER_HOOK_JOB_STARTED\n  CI\n  DEBIAN_FRONTEND\n  GITHUB_ACTION\n  GITHUB_ACTIONS\n  GITHUB_ACTION_REF\n  GITHUB_ACTION_REPOSITORY\n  GITHUB_ACTOR\n  GITHUB_ACTOR_ID\n  GITHUB_API_URL\n  GITHUB_ARTIFACTS\n  GITHUB_ARTIFACTS_LIST\n  GITHUB_BASE_REF\n  GITHUB_ENV\n  GITHUB_EVENT_NAME\n  GITHUB_EVENT_PATH\n  GITHUB_GRAPHQL_URL\n  GITHUB_HEAD_REF\n  GITHUB_JOB\n  GITHUB_OUTPUT\n  GITHUB_PATH\n  GITHUB_REF\n  GITHUB_REF_NAME\n  GITHUB_REF_PROTECTED\n  GITHUB_REF_TYPE\n  GITHUB_REPOSITORY\n  GITHUB_REPOSITORY_ID\n  GITHUB_REPOSITORY_OWNER\n  GITHUB_REPOSITORY_OWNER_ID\n  GITHUB_RETENTION_DAYS\n  GITHUB_RUN_ATTEMPT\n  GITHUB_RUN_ID\n  GITHUB_RUN_NUMBER\n  GITHUB_SERVER_URL\n  GITHUB_SHA\n  GITHUB_STATE\n  GITHUB_STEP_SUMMARY\n  GITHUB_TRIGGERING_ACTOR\n  GITHUB_WORKFLOW\n  GITHUB_WORKFLOW_REF\n  GITHUB_WORKFLOW_SHA\n  GITHUB_WORKSPACE\n  HOME\n  HOSTNAME\n  LANG\n  LOGNAME\n  OLDPWD\n  PATH\n  PWD\n  RUNNER_ARCH\n  RUNNER_ENVIRONMENT\n  RUNNER_NAME\n  RUNNER_OS\n  RUNNER_TEMP\n  RUNNER_TOOL_CACHE\n  RUNNER_TRACKING_ID\n  RUNNER_WORKSPACE\n  SHLVL\n  TERM\n  USER\n  _\n  container",
-    "copy.postgres": "postgres_started=2026-12-27 08:43:05.269087+00\ncheck_runs=1\norder=1|sale|1999\norder=2|sale|4500\norder=3|sale|1250\norder=4|refund|-1250\norder=5|sale|899",
-    "copy.memory": "memory_sha256=6513e47a0d7a7815d28db1b60a93aa256dcb05362c794725edef10a12d456757\nkeeper=342:1705\ncount=13\n\nA moment later:\ncount=16",
-    "copy.workspace": "commit 4a0e682e77e4926a9307ed237d58fe3c9f4c4d3f",
-    "copy.processes": "    PID USER            UP (s)  COMMAND\n      1 root                16  midstep-entrypo\n    333 runner               2  postgres\n    334 runner               2  postgres\n    335 runner               2  postgres\n    337 runner               2  postgres\n    338 runner               2  postgres\n    339 runner               2  postgres\n    342 runner               1  keeper.sh\n    421 root                 0  sleep\n    480 root                 0  midstep-probe\n    483 root                 0  midstep-probe\n    484 root                 0  sort\n    485 root                 0  head",
+    "copy.postgres": "postgres_started=2026-12-27 20:05:16.67361+00\ncheck_runs=1\norder=1|sale|1999\norder=2|sale|4500\norder=3|sale|1250\norder=4|refund|-1250\norder=5|sale|899",
+    "copy.memory": "memory_sha256=195e860fa57a677091919e3801d95e43ca60fe78d9f042ad5001e1ee7e1e5f2f\nkeeper=356:1802\ncount=15\n\nA moment later:\ncount=18",
+    "copy.workspace": "commit 140223d0ab95887e2db3e7deab12cf019a18f947",
+    "copy.processes": "    PID USER            UP (s)  COMMAND\n      1 root                18  midstep-entrypo\n    347 runner               3  postgres\n    348 runner               3  postgres\n    349 runner               3  postgres\n    351 runner               3  postgres\n    352 runner               3  postgres\n    353 runner               3  postgres\n    356 runner               2  keeper.sh\n    441 root                 1  sleep\n    494 root                 1  sh\n    500 root                 1  midstep-probe\n    503 root                 0  midstep-probe\n    504 root                 0  sort\n    505 root                 0  head",
     "copy.network": "blocked ipv4\nblocked ipv6\nblocked dns\nblocked metadata\nblocked gateway-ssh\nblocked gateway-api\nreached_count=0",
     "replay.unchanged": "These orders are not valid (id|kind|amount_cents):\n4|refund|-1250",
     "replay.change": "diff --git a/fixtures/demo/check-orders.sql b/fixtures/demo/check-orders.sql\n--- a/fixtures/demo/check-orders.sql\n+++ b/fixtures/demo/check-orders.sql\n@@ -1,5 +1,5 @@\n -- Lists every order that is not allowed. No rows means that all is well.\n SELECT id, kind, amount_cents\n FROM orders\n-WHERE amount_cents <= 0\n+WHERE (kind = 'sale' AND amount_cents <= 0) OR (kind = 'refund' AND amount_cents >= 0)\n ORDER BY id;",

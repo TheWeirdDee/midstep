@@ -2,7 +2,7 @@
 
 Midstep separates what it is built to do from what has been seen to work on a real virtax cluster.
 
-The mechanism was shown live on one server on 26 December 2026, on virtax build `8c7846ee18fee6db`. The recorded runs were made again on 27 December with the code of the release: [with a stock Postgres image](../results/README.md), [with the runner image and the host broker](../results/broker/README.md), and [of a real GitHub job](../results/github/README.md).
+The mechanism was shown live on one server on 26 December 2026, on virtax build `8c7846ee18fee6db`. The recorded runs were made again on 27 December: the two of the driver, [with a stock Postgres image](../results/README.md) and [with the runner image and the host broker](../results/broker/README.md), with version 0.1.0, and [the real GitHub job](../results/github/README.md) with version 0.2.0. Each record names its commit.
 
 ## What each part has now
 
