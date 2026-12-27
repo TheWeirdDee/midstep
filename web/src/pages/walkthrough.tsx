@@ -1,10 +1,10 @@
 import type { EvidenceReport, PublicResults, Scene, Walkthrough as Recorded } from '@midstep/contract';
 import { summarize, together } from '@midstep/contract/outcome';
-import { useState } from 'react';
-import { Link } from 'react-router';
+import { useId, useState, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { useLoad } from '../api.ts';
-import { githubUrl, short } from '../format.ts';
-import { Loading, Output, Page, Problem, Time } from '../ui.tsx';
+import { Source } from '../track.tsx';
+import { Diff, Loading, Output, Page, Problem, Tabs } from '../ui.tsx';
 
 /** What an owner can ask an open copy, in the order somebody would who wants to know why the step failed. */
 const LOOKS: readonly { scene: Scene; name: string; says: string }[] = [
@@ -41,6 +41,7 @@ const LOOKS: readonly { scene: Scene; name: string; says: string }[] = [
 ];
 
 const OUTCOMES = ['copy.registration', 'copy.isolation', 'copy.packets', 'copy.apart', 'github.unchanged', 'job.cleanup'];
+const PARTS = ['It fails', 'Open it', 'Run it again', 'What stayed as it was'] as const;
 
 export default function Walkthrough() {
   const { data, error, loading, reload } = useLoad<PublicResults>('/api/public/results');
@@ -49,7 +50,7 @@ export default function Walkthrough() {
   return (
     <Page
       title="Inside a failed job"
-      lead="What the owner saw after a real GitHub job had failed: its machine opened again, and the failed step run again. Everything here is a recording. Nothing on this page reaches a machine."
+      lead="What the owner saw after a real GitHub job had failed. Everything here is a recording, and nothing on this page reaches a machine."
     >
       {loading && <Loading what="the recording" />}
       {error !== null && <Problem error={error} retry={reload} />}
@@ -69,88 +70,90 @@ export default function Walkthrough() {
 }
 
 function Recording({ recorded, report, runs }: { recorded: Recorded; report: EvidenceReport; runs: PublicResults['runs'] }) {
-  const url = githubUrl(recorded.job.url);
+  const [query, setQuery] = useSearchParams();
+  const panel = useId();
+  const asked = Number(query.get('part') ?? '1') - 1;
+  const at = PARTS[asked] === undefined ? 0 : asked;
+  const choose = (index: number) => setQuery(index === 0 ? {} : { part: String(index + 1) }, { replace: true });
   const { scenes } = recorded;
   const run = runs.find((r) => r.runUrl === recorded.job.url);
   const replays = (patched: boolean) => {
     const batches = run?.replays.filter((r) => r.patched === patched) ?? [];
     return batches.length === 0 ? null : summarize(together(batches.map((b) => b.counts)));
   };
+  const next = PARTS[at + 1];
   return (
     <>
-      <dl className="facts">
-        <div>
-          <dt>Recorded</dt>
-          <dd>
-            <Time iso={recorded.recordedAt} date />
-          </dd>
-        </div>
-        <div>
-          <dt>Commit</dt>
-          <dd className="mono">{short(recorded.job.sha)}</dd>
-        </div>
-        {url !== null && (
-          <div>
-            <dt>Source</dt>
-            <dd>
-              <a href={url} rel="noreferrer">
-                The job on GitHub
-              </a>
-            </dd>
-          </div>
+      <Source report={report} />
+      <div className="parts">
+        <Tabs label="Parts of the recording" names={PARTS} at={at} choose={choose} panel={panel} />
+      </div>
+      <div className="part" role="tabpanel" id={panel} aria-labelledby={`${panel}-${at}`} tabIndex={-1}>
+        {at === 0 && (
+          <>
+            <h2>The job fails on GitHub</h2>
+            <div className="beside">
+              <Shown scenes={scenes} scene="log.start" label="What the first step printed on GitHub">
+                The first step starts Postgres and a process that keeps a random value in memory. It prints the hash of that value, so that
+                a copy can be compared with the original later.
+              </Shown>
+              <Shown scenes={scenes} scene="log.failed" label="What the failed step printed on GitHub">
+                The second step checks the orders and fails. On a runner that GitHub hosts, this log is all that would be left.
+              </Shown>
+            </div>
+          </>
         )}
-      </dl>
-
-      <section aria-labelledby="github">
-        <h2 id="github">1. The job fails on GitHub</h2>
-        <p>
-          The first step starts Postgres and a process that keeps a random value in memory. It prints the hash of that value, so that a copy
-          can be compared with the original later.
-        </p>
-        <Shown scenes={scenes} scene="log.start" label="What the first step printed on GitHub" />
-        <p>The second step checks the orders and fails. On a runner that GitHub hosts, this is all that would be left.</p>
-        <Shown scenes={scenes} scene="log.failed" label="What the failed step printed on GitHub" />
-      </section>
-
-      <Machine scenes={scenes} />
-
-      <section aria-labelledby="again">
-        <h2 id="again">3. The step runs again</h2>
-        <p>
-          Every attempt starts a new copy from the point before the step, where the step has not run yet. Unchanged, it fails the same way.{' '}
-          {replays(false)}
-        </p>
-        <Shown scenes={scenes} scene="replay.unchanged" label="What the step printed when it ran again, unchanged" />
-        <p>Then with this change to one file, which allows a refund to be negative:</p>
-        <Shown scenes={scenes} scene="replay.change" label="The change that was tried" />
-        <p>{replays(true)}</p>
-        <Shown scenes={scenes} scene="replay.changed" label="What the step printed with the change" />
-        <p>This tested one step. The next thing to do is still to push the change and run the full workflow.</p>
-      </section>
-
-      <section aria-labelledby="after">
-        <h2 id="after">4. What none of this touched</h2>
-        <dl className="reasons claims">
-          {report.checks
-            .filter((check) => OUTCOMES.includes(check.id))
-            .map((check) => (
-              <div key={check.id}>
-                <dt>{check.title}</dt>
-                <dd>
-                  {check.result === 'pass' ? '' : check.result === 'fail' ? 'Failed: ' : 'Not run: '}
-                  {check.detail}
-                </dd>
-              </div>
-            ))}
-        </dl>
-        <p>
-          <Link to="/report">All {report.checks.length} checks of this job, and its timings</Link>
-        </p>
-      </section>
-
-      <section aria-labelledby="live">
-        <h2 id="live">Why this is not live</h2>
-        <p>
+        {at === 1 && <Machine scenes={scenes} />}
+        {at === 2 && (
+          <>
+            <h2>The step runs again</h2>
+            <p>Every attempt starts a new copy from the point before the step, where the step has not run yet.</p>
+            <div className="beside">
+              <Shown scenes={scenes} scene="replay.unchanged" label="What the step printed when it ran again, unchanged">
+                Unchanged, it fails the same way. {replays(false)}
+              </Shown>
+              <Shown scenes={scenes} scene="replay.changed" label="What the step printed with the change">
+                With a change to one file, which allows a refund to be negative. {replays(true)}
+              </Shown>
+            </div>
+            {scenes['replay.change'] !== undefined && <Diff text={scenes['replay.change']} label="The change that was tried" />}
+            <p>This tested one step. The next thing to do is still to push the change and run the full workflow.</p>
+          </>
+        )}
+        {at === 3 && (
+          <>
+            <h2>What none of this touched</h2>
+            <dl className="claims">
+              {report.checks
+                .filter((check) => OUTCOMES.includes(check.id))
+                .map((check) => (
+                  <div key={check.id}>
+                    <dt>{check.title}</dt>
+                    <dd>
+                      {check.result === 'pass' ? '' : check.result === 'fail' ? 'Failed: ' : 'Not run: '}
+                      {check.detail}
+                    </dd>
+                  </div>
+                ))}
+            </dl>
+            <p>
+              <Link to="/report">All {report.checks.length} checks of this job, and its timings</Link>
+            </p>
+          </>
+        )}
+      </div>
+      {next !== undefined && (
+        <div className="onward">
+          <button type="button" onClick={() => choose(at + 1)}>
+            Next: {next.charAt(0).toLowerCase() + next.slice(1)}
+          </button>
+        </div>
+      )}
+      <section aria-labelledby="live" className="aside">
+        <header>
+          <h2 id="live">Why this is not live</h2>
+        </header>
+        <p className="muted">
           A copy holds everything that the job’s machine held, so only the owner can start one. There is no public terminal and no guest
           account. <Link to="/docs/install">Set up your own</Link> to do this with your own job.
         </p>
@@ -159,17 +162,22 @@ function Recording({ recorded, report, runs }: { recorded: Recorded; report: Evi
   );
 }
 
-function Shown({ scenes, scene, label }: { scenes: Recorded['scenes']; scene: Scene; label: string }) {
+function Shown({ scenes, scene, label, children }: { scenes: Recorded['scenes']; scene: Scene; label: string; children?: ReactNode }) {
   const text = scenes[scene];
-  return text === undefined ? <p className="notice">This part was not recorded.</p> : <Output label={label}>{text}</Output>;
+  return (
+    <div>
+      {children !== undefined && <p>{children}</p>}
+      {text === undefined ? <p className="notice">This part was not recorded.</p> : <Output label={label}>{text}</Output>}
+    </div>
+  );
 }
 
 /** The same questions as in an open copy, with the answers it gave then. */
 function Machine({ scenes }: { scenes: Recorded['scenes'] }) {
   const [chosen, setChosen] = useState(LOOKS[0]!);
   return (
-    <section aria-labelledby="machine">
-      <h2 id="machine">2. The failed machine is opened</h2>
+    <>
+      <h2>The failed machine is opened</h2>
       <p>The original machine is gone. This is a copy of it, started from the point after the failed step. Choose what to look at.</p>
       <div className="probes">
         <ul>
@@ -181,11 +189,12 @@ function Machine({ scenes }: { scenes: Recorded['scenes'] }) {
             </li>
           ))}
         </ul>
-        <div aria-live="polite">
-          <p>{chosen.says}</p>
-          <Shown key={chosen.scene} scenes={scenes} scene={chosen.scene} label={chosen.name} />
+        <div className="answer" aria-live="polite">
+          <Shown key={chosen.scene} scenes={scenes} scene={chosen.scene} label={chosen.name}>
+            {chosen.says}
+          </Shown>
         </div>
       </div>
-    </section>
+    </>
   );
 }

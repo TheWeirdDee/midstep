@@ -1,0 +1,727 @@
+/* The console: denser, always with its menu, and everything in it is live. */
+.console {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  min-height: 100vh;
+  font-size: 0.9375rem;
+}
+.console > main {
+  min-width: 0;
+  max-width: 82rem;
+  padding: 0 clamp(1rem, 3vw, 2.5rem) 4rem;
+}
+.side {
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+}
+.side .head {
+  padding: 1rem 1rem 0.75rem;
+}
+.side .menu {
+  display: none;
+}
+#console-menu {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  height: calc(100vh - 4rem);
+  max-height: calc(100vh - 4rem);
+  padding: 0.25rem 1rem 1rem;
+  overflow-y: auto;
+}
+.cluster {
+  display: grid;
+  gap: 0.1rem;
+  font-size: 0.875rem;
+}
+.cluster .mono {
+  padding-left: 1rem;
+  color: var(--soft);
+  font-size: 0.75rem;
+}
+.side nav {
+  display: grid;
+  gap: 2px;
+  margin: 0 -0.5rem;
+}
+.side nav a {
+  padding: 0.45rem 0.65rem;
+  border-radius: var(--radius);
+  color: var(--soft);
+  text-decoration: none;
+}
+.side nav a:hover {
+  color: var(--ink);
+  background: var(--raised);
+}
+.side nav a.active {
+  color: var(--ink);
+  background: var(--raised);
+  box-shadow: inset 2px 0 var(--ink);
+}
+.side .foot {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: start;
+  margin-top: auto;
+  font-size: 0.875rem;
+}
+.side .foot a {
+  padding: 0.2rem 0;
+  color: var(--soft);
+}
+.side .who {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.side .foot button {
+  margin-left: -0.9rem;
+  min-height: 2rem;
+}
+.side .foot .muted {
+  font-size: 0.8125rem;
+}
+
+.console .title {
+  padding: 1.75rem 0 1.5rem;
+}
+.console h1 {
+  font-size: 1.625rem;
+}
+.console .above {
+  margin-bottom: 0.35rem;
+  font-size: 0.875rem;
+  color: var(--soft);
+}
+.console .above a {
+  display: inline-block;
+  padding: 0.15rem 0;
+}
+.console .above::before {
+  content: '← ';
+  content: '← ' / '';
+}
+.console .lead {
+  margin-top: 0.4rem;
+  color: var(--soft);
+}
+.console .lead .mark {
+  color: var(--ink);
+}
+.console h2 {
+  font-size: 1.0625rem;
+  letter-spacing: -0.01em;
+  margin-bottom: 0.6rem;
+}
+.console h3 {
+  font-size: 0.9375rem;
+}
+.console section {
+  margin-top: 2.5rem;
+}
+.console section > p + *,
+.console section > * + p,
+.console section > * + .scroll,
+.console section > * + .probes {
+  margin-top: 0.9rem;
+}
+.console .notice + section,
+.console .title + section,
+.halves > * > :first-child {
+  margin-top: 0;
+}
+.console button,
+.console .button,
+.console input,
+.console select {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.8rem;
+}
+.console input[type='checkbox'] {
+  min-height: 1.25rem;
+}
+.bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+/* In use, out of how much. */
+.meters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.meters > div {
+  padding: 0.9rem 1.1rem 1rem;
+}
+.meters > div + div {
+  box-shadow: -1px 0 var(--line);
+}
+.meters dt {
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+.meters dd {
+  margin: 0.15rem 0 0;
+}
+.amount {
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.amount .muted {
+  font-size: 0.875rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.meter {
+  display: block;
+  height: 4px;
+  margin-top: 0.5rem;
+  border-radius: 2px;
+  background: var(--line);
+}
+.meter i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--ink);
+}
+.meter.full i {
+  background: var(--signal);
+}
+
+/* The failure that somebody can do something about. */
+.failure {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.failure > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.9rem;
+  padding: 0.9rem 1.1rem;
+}
+.failure h3 {
+  font-size: 1.0625rem;
+}
+.until {
+  margin-left: auto;
+  color: var(--soft);
+}
+.until time {
+  color: var(--ink);
+}
+.way {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 1fr;
+  margin: 0;
+  padding: 0.75rem 1.1rem 1.1rem;
+  list-style: none;
+}
+.way li {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  gap: 0 0.6rem;
+  padding: 1.6rem 1rem 0 0;
+}
+.way strong {
+  flex: 1 1 100%;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.way li::before {
+  content: '';
+  position: absolute;
+  top: 0.45rem;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--edge);
+}
+.way li:last-child::before {
+  right: auto;
+  width: 0.75rem;
+}
+.way li::after {
+  content: '';
+  position: absolute;
+  top: 0.1rem;
+  left: 0.15rem;
+  width: 0.7rem;
+  height: 0.7rem;
+  rotate: 45deg;
+  border: 1.5px solid var(--faint);
+  background: var(--panel);
+}
+.way .kept::after {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+.way .broke::before {
+  background: linear-gradient(var(--signal), var(--signal)) left / calc(100% - 1rem) 100% no-repeat var(--edge);
+}
+.way .broke::after {
+  rotate: 0deg;
+  width: calc(100% - 1rem);
+  border-color: var(--signal);
+  border-radius: 3px;
+  background: var(--signal);
+}
+.does {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+  padding: 0.85rem 1.1rem;
+  border-top: 1px solid var(--line);
+}
+.failure + .lines {
+  margin-top: 0.75rem;
+}
+
+/* Runs, one line each. */
+.lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+}
+.line {
+  border-top: 1px solid var(--line);
+}
+.line .row {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1.3fr) 7rem;
+  gap: 0.2rem 1.25rem;
+  align-items: baseline;
+  padding: 0.7rem 0;
+}
+.line .row.short {
+  grid-template-columns: 9.5rem minmax(0, 1fr) 7rem;
+}
+.line .muted {
+  font-size: 0.875rem;
+}
+.line .what > a,
+.toggle {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.line .what > .muted,
+.line .of > .muted,
+.line .when > .muted {
+  display: block;
+}
+.line .of .split {
+  margin: 0.45rem 0 0.35rem;
+  max-width: 14rem;
+}
+.line .where > span {
+  display: inline-block;
+}
+.under {
+  display: block;
+  font-size: 0.875rem;
+}
+.line .where {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+.line .when {
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+}
+.line .when .muted {
+  font-size: 0.8125rem;
+}
+.console .toggle {
+  min-height: 0;
+  padding: 0.1rem 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-decoration-color: var(--faint);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+}
+.toggle::after {
+  content: '';
+  width: 0.4rem;
+  height: 0.4rem;
+  border: solid var(--soft);
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+  translate: 0 -2px;
+}
+.toggle[aria-expanded='true']::after {
+  rotate: 225deg;
+  translate: 0 1px;
+}
+.jobs {
+  margin: 0 0 1rem 9.5rem;
+  padding: 0.5rem 0 0 1.25rem;
+}
+.jobs .scroll {
+  max-height: 32rem;
+  overflow: auto;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.console th,
+.console td {
+  padding-block: 0.55rem;
+}
+.console thead th {
+  font-size: 0.8125rem;
+}
+.console .split {
+  margin: 0.4rem 0;
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.25rem;
+}
+.tools form {
+  flex: 1 1 17rem;
+  max-width: 24rem;
+}
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+/* One run: what happened, and what it was. */
+.halves {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 19rem);
+  gap: 2rem clamp(1.5rem, 3vw, 3rem);
+  align-items: start;
+}
+.halves > div {
+  min-width: 0;
+}
+.halves > aside {
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.halves > aside section:not(:first-child) {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+.halves > aside section p {
+  margin-bottom: 0.9rem;
+}
+.halves aside .facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.75rem;
+}
+.console .stop {
+  grid-template-columns: minmax(8rem, 1fr) minmax(0, 27rem);
+}
+.timetable {
+  margin-top: 1rem;
+}
+.standing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.5rem;
+  margin-bottom: 1.5rem;
+  padding: 0.8rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.standing > :last-child:not(p) {
+  margin-left: auto;
+}
+.bench {
+  display: grid;
+  gap: 2.25rem;
+}
+.bench > section {
+  margin: 0;
+  min-width: 0;
+}
+.console .probes {
+  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+}
+.console .answer pre {
+  min-height: 12rem;
+}
+.screen {
+  height: 24rem;
+  white-space: pre-wrap;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.screen:not(:has(+ .prompt)) {
+  margin-bottom: 0.9rem;
+  border-radius: var(--radius);
+}
+.prompt {
+  max-width: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-top: 0;
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--panel);
+}
+.prompt input {
+  flex: 1 1 14rem;
+  width: auto;
+}
+.attempts {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+}
+.attempts > li {
+  border-top: 1px solid var(--line);
+  padding: 0.55rem 0;
+}
+.attempts .row {
+  display: grid;
+  grid-template-columns: 1.75rem 9rem minmax(6rem, 1fr) minmax(0, auto);
+  gap: 0.15rem 1rem;
+  align-items: baseline;
+}
+.console .diff {
+  margin: 0.9rem 0;
+  max-height: 24rem;
+}
+th a[aria-current] {
+  color: var(--ink);
+  text-decoration-color: currentcolor;
+}
+th .muted > a {
+  display: block;
+  padding: 0.1rem 0;
+}
+.policy {
+  max-width: 40rem;
+  padding: 1.1rem 1.25rem 1.25rem;
+  margin: 0 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.policy .facts {
+  margin: 0.75rem 0 1.25rem;
+}
+
+.console td.short {
+  white-space: nowrap;
+}
+.console section > h3 {
+  margin: 1.5rem 0 0.6rem;
+}
+.console section > h2 + h3 {
+  margin-top: 0;
+}
+.console main > p + button {
+  margin-top: 1rem;
+}
+.enroll {
+  max-width: 52rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1.1rem 2rem;
+  align-items: start;
+  justify-items: start;
+}
+.enroll > * {
+  width: 100%;
+  margin: 0;
+}
+.enroll > .check,
+.enroll > [role] {
+  grid-column: 1 / -1;
+}
+.enroll > button {
+  width: auto;
+}
+
+/* Before anybody is signed in. */
+.gate {
+  display: grid;
+  align-content: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 27rem);
+  gap: 1.5rem;
+  min-height: 100vh;
+  padding: 2rem var(--gutter);
+}
+.gate main {
+  display: grid;
+  gap: 1.1rem;
+  justify-items: start;
+}
+.gate h1 {
+  font-size: 2.25rem;
+  letter-spacing: -0.035em;
+}
+.gate .lead {
+  margin-top: 0.75rem;
+  color: var(--soft);
+}
+.gate .notice {
+  margin: 0;
+}
+
+@media (max-width: 75rem) {
+  .halves {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .line .row {
+    grid-template-columns: 9.5rem minmax(0, 1fr) minmax(0, 1fr) 7rem;
+  }
+  .line .where {
+    grid-column: 2 / 4;
+    grid-row: 2;
+  }
+  .line .when {
+    grid-row: 1 / 3;
+    grid-column: 4;
+  }
+  .line .short .when {
+    grid-column: 3;
+  }
+}
+@media (max-width: 60rem) {
+  .console {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .side {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .side .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.6rem clamp(1rem, 3vw, 2.5rem);
+  }
+  .side .menu {
+    display: inline-flex;
+  }
+  #console-menu {
+    position: static;
+    display: none;
+    height: auto;
+    max-height: none;
+    padding: 0.5rem clamp(1rem, 3vw, 2.5rem) 1.25rem;
+  }
+  #console-menu.open {
+    display: flex;
+  }
+  .side nav a {
+    padding-block: 0.65rem;
+  }
+  .console .stop,
+  .console .probes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .jobs {
+    margin-left: 0;
+    padding-left: 0;
+  }
+}
+@media (max-width: 46rem) {
+  .line .row,
+  .line .row.short {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .line .what,
+  .line .of,
+  .line .where {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  .line .when {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .meters {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .meters > div {
+    box-shadow: 0 -1px var(--line);
+  }
+  .way {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.9rem;
+  }
+  .way li {
+    padding: 0 0 0 1.75rem;
+  }
+  .way li::before,
+  .way li:last-child::before {
+    top: 0.4rem;
+    bottom: -1.5rem;
+    left: 0.45rem;
+    right: auto;
+    width: 2px;
+    height: auto;
+  }
+  .way li:last-child::before {
+    display: none;
+  }
+  .way li::after,
+  .way .broke::after {
+    top: 0.35rem;
+    left: 0.1rem;
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+  .way .broke::before {
+    background: var(--edge);
+  }
+  .until {
+    margin-left: 0;
+  }
+  .attempts .row {
+    grid-template-columns: 1.75rem minmax(0, 1fr);
+  }
+  .attempts .row > :nth-child(n + 3) {
+    grid-column: 2;
+  }
+}
+
+@media (min-width: 60.01rem) {
+  .console .columns {
+    grid-template-columns: minmax(0, 8rem) minmax(0, 7.5rem) 2.5rem minmax(6rem, 1fr);
+  }
+}

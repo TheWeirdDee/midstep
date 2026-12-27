@@ -1,9 +1,9 @@
 import type { terminalTicket } from '@midstep/contract';
 import { useEffect, useRef, useState } from 'react';
 import type { z } from 'zod';
-import { send, useAction } from './api.ts';
-import { useOwner } from './session.tsx';
-import { Problem, useScroll } from './ui.tsx';
+import { send, useAction } from '../api.ts';
+import { useOwner } from '../session.tsx';
+import { Problem, useScroll } from '../ui.tsx';
 
 const KEEP = 100_000;
 /* eslint-disable no-control-regex */

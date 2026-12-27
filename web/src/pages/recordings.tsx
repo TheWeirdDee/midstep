@@ -3,14 +3,14 @@ import { Link, useSearchParams } from 'react-router';
 import { useLoad } from '../api.ts';
 import { duration, githubUrl, short } from '../format.ts';
 import { ReplayGroups } from '../replays.tsx';
-import { Timetable, type Stop } from '../timetable.tsx';
-import { Choice, Loading, Mark, MODES, Page, Problem, State, Time } from '../ui.tsx';
+import { Timetable, type Diamond, type Stop } from '../timetable.tsx';
+import { captured, Choice, Loading, Mark, MODES, Page, Problem, State, Time } from '../ui.tsx';
 
 const KINDS = { all: 'All', github: 'GitHub jobs', driver: 'Without GitHub' } as const;
 type Kind = keyof typeof KINDS;
 const isKind = (value: string | null): value is Kind => value !== null && Object.hasOwn(KINDS, value);
 
-export default function Runs() {
+export default function Recordings() {
   const { data, error, loading, reload } = useLoad<PublicResults>('/api/public/results');
   const [query, setQuery] = useSearchParams();
   const asked = query.get('show');
@@ -90,6 +90,11 @@ function Run({ run, kept }: { run: PublicRun; kept: Kept | undefined }) {
       </>
     );
   };
+  const diamond = (points: PublicRun['steps'][number]['points'], role: 'pre' | 'failure'): Diamond | undefined => {
+    const found = points.find((p) => p.role === role);
+    return found === undefined ? undefined : found.state === 'ready' && kept !== undefined ? 'kept' : 'gone';
+  };
+  const covered = run.steps.filter((step) => step.coverage === 'observed').length;
   const stops = run.steps.map((step): Stop => ({
     key: `${step.coverage}-${step.ordinal}`,
     kind: step.coverage === 'unsupported' ? 'through' : step.state === 'failed' ? 'failed' : 'covered',
@@ -100,6 +105,7 @@ function Run({ run, kept }: { run: PublicRun; kept: Kept | undefined }) {
     ran: step.durationMs === null ? undefined : <span className="mono">{duration(step.durationMs)}</span>,
     exit: step.exitCode === null ? undefined : <span className={step.exitCode === 0 ? 'mono' : 'mono bad'}>{step.exitCode}</span>,
     after: point(step.points, 'failure'),
+    diamonds: { before: diamond(step.points, 'pre'), after: diamond(step.points, 'failure') },
   }));
   return (
     <section aria-label={`Run ${run.id}`} className="run">
@@ -120,7 +126,7 @@ function Run({ run, kept }: { run: PublicRun; kept: Kept | undefined }) {
         </div>
         <div>
           <dt>Capture</dt>
-          <dd>{MODES[run.captureMode]}</dd>
+          <dd>{covered === 0 ? captured(run.captureMode, covered, true) : MODES[run.captureMode]}</dd>
         </div>
         {run.headSha !== null && (
           <div>

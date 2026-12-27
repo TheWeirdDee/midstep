@@ -18,6 +18,15 @@ export function day(iso: string): string {
   return `${at.getUTCFullYear()}-${two(at.getUTCMonth() + 1)}-${two(at.getUTCDate())}`;
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** For lists, where the year and the seconds are in the way. */
+export function brief(iso: string): string {
+  const at = new Date(iso);
+  return `${at.getUTCDate()} ${MONTHS[at.getUTCMonth()]}, ${two(at.getUTCHours())}:${two(at.getUTCMinutes())}`;
+}
+export const spent = (from: string | null, to: string | null): string =>
+  from === null || to === null ? '' : duration(Date.parse(to) - Date.parse(from));
+
 export function countdown(until: string, now: number): string {
   const left = Math.max(0, Math.floor((Date.parse(until) - now) / 1000));
   if (left >= 3600) return `${Math.floor(left / 3600)} h ${two(Math.floor((left % 3600) / 60))} min`;
@@ -71,3 +80,5 @@ export function reason(code: string | null): string {
   if (code.startsWith('provider_')) return `The cluster could not do it (${code.slice(9).replaceAll('_', ' ')}).`;
   return code.replaceAll('_', ' ');
 }
+
+export const SOURCE = 'https://github.com/TheWeirdDee/midstep';

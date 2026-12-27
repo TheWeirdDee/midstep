@@ -1,6 +1,8 @@
 import type { StepState } from '@midstep/contract';
 import type { ReactNode } from 'react';
 
+/** Whether a copy can still start from a point. */
+export type Diamond = 'kept' | 'gone';
 export interface Stop {
   readonly key: string;
   readonly name: ReactNode;
@@ -13,7 +15,10 @@ export interface Stop {
   readonly ran?: ReactNode;
   readonly exit?: ReactNode;
   readonly after?: ReactNode;
-  /** Branches that leave the line at this stop. */
+  readonly diamonds?: { readonly before?: Diamond | undefined; readonly after?: Diamond | undefined };
+  /** When it ran, as shares of the whole job. */
+  readonly bar?: { readonly from: number; readonly length: number } | undefined;
+  /** What can be done from this stop. */
   readonly sidings?: ReactNode;
 }
 
@@ -109,7 +114,9 @@ function Line({
             ...(last && index === stops.length - 1 ? ['last'] : []),
           ].join(' ')}
         >
+          {stop.diamonds?.before !== undefined && <span className={`before-point ${stop.diamonds.before}`} aria-hidden="true" />}
           <span className="halt" aria-hidden="true" />
+          {stop.diamonds?.after !== undefined && <span className={`after-point ${stop.diamonds.after}`} aria-hidden="true" />}
           <div className="name">
             <span className="step">{stop.name}</span>
             {stop.note !== undefined && <span className="muted">{stop.note}</span>}
@@ -119,7 +126,10 @@ function Line({
               stop[column] === undefined || stop[column] === null ? null : (
                 <div key={column} className={column}>
                   <dt>{titles[column]}</dt>
-                  <dd>{stop[column]}</dd>
+                  <dd>
+                    {stop[column]}
+                    {column === 'ran' && stop.bar !== undefined && <Took {...stop.bar} />}
+                  </dd>
                 </div>
               ),
             )}
@@ -131,6 +141,12 @@ function Line({
   );
 }
 
-export function Siding({ children }: { children: ReactNode }) {
-  return <div className="siding">{children}</div>;
+/** Where in the job a step ran and for how long. */
+function Took({ from, length }: { from: number; length: number }) {
+  const percent = (share: number) => `${(share * 100).toFixed(2)}%`;
+  return (
+    <span className="took" aria-hidden="true">
+      <i style={{ left: percent(from), width: percent(length) }} />
+    </span>
+  );
 }

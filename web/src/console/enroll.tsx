@@ -1,8 +1,8 @@
 import type { CaptureMode, EnrollRequest, RepoView } from '@midstep/contract';
 import { useId, useState, type ReactNode } from 'react';
-import { send, useAction } from './api.ts';
-import { useOwner } from './session.tsx';
-import { MODES, Problem } from './ui.tsx';
+import { send, useAction } from '../api.ts';
+import { useOwner } from '../session.tsx';
+import { MODES, Problem } from '../ui.tsx';
 
 export function Field({
   label,
@@ -69,6 +69,7 @@ export function EnrollForm({ onDone }: { onDone: () => void }) {
   });
   return (
     <form
+      className="enroll"
       onSubmit={(event) => {
         event.preventDefault();
         setAdded(null);
@@ -124,7 +125,7 @@ export function EnrollForm({ onDone }: { onDone: () => void }) {
         <span>This job uses no secrets. A point keeps everything in the machine’s memory, a secret included.</span>
       </label>
       {error !== null && <Problem error={error} />}
-      <button type="submit" disabled={busy}>
+      <button type="submit" className="first" disabled={busy}>
         {busy ? 'Adding…' : 'Add the repository'}
       </button>
       {added !== null && (

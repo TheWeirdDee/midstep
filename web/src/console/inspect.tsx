@@ -5,7 +5,7 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { send, useAction, useLoad } from '../api.ts';
 import { duration, reason } from '../format.ts';
 import { useBlocker, useOwner, useStatus } from '../session.tsx';
-import { Terminal } from '../terminal.tsx';
+import { Terminal } from './terminal.tsx';
 import { Confirm, Countdown, Loading, Output, Page, Problem, State, Time } from '../ui.tsx';
 import { stepName } from './run.tsx';
 
@@ -16,10 +16,7 @@ export default function Inspect() {
   // A link names the session. Without one, the page goes back to a session that is still open.
   const chosen = query.get('session') ?? run.data?.sessions.find((s) => !isTerminal('session', s.state))?.id ?? null;
   return (
-    <Page title="The failed machine" tab="Failed machine">
-      <p>
-        <Link to={`/app/runs/${jobId}`}>Back to the run</Link>
-      </p>
+    <Page title="The failed machine" tab="Failed machine" above={<Link to={`/app/runs/${jobId}`}>{run.data?.job.name ?? 'The run'}</Link>}>
       {run.loading && <Loading what="the run" />}
       {run.error !== null && <Problem error={run.error} retry={run.reload} />}
       {run.data !== null &&
@@ -58,6 +55,7 @@ function Open({ run, step: wanted, onOpen }: { run: JobDetail; step: string | nu
       {error !== null && <Problem error={error} />}
       <button
         type="button"
+        className="first"
         disabled={busy || blocked !== null}
         onClick={() =>
           act(async () => {
@@ -102,44 +100,44 @@ function Session({ id, again, reloadRun }: { id: string; again: () => void; relo
   return (
     <>
       {error !== null && <Problem error={error} retry={reload} />}
-      <p role="status">
-        <State of="session" is={session.state} />
-        {session.errorCode !== null && <> {reason(session.errorCode)}</>}
-        {session.state === 'queued' && <> It opens when another machine has ended.</>}
-        {session.state === 'closing' && <> The copy is being deleted.</>}
-      </p>
       {failed !== null && <Problem error={failed} />}
-      {session.state === 'ready' && (
-        <>
+      <div className="standing">
+        <p role="status">
+          <State of="session" is={session.state} />
+          {session.errorCode !== null && <> {reason(session.errorCode)}</>}
+          {session.state === 'queued' && <> It opens when another machine has ended.</>}
+          {session.state === 'closing' && <> The copy is being deleted.</>}
+        </p>
+        {session.state === 'ready' && (
           <p>
             Time left: <Countdown until={session.expiresAt} />
           </p>
-          <Isolation />
-        </>
-      )}
-      {['queued', 'opening', 'ready'].includes(session.state) && (
-        <Confirm
-          label="End the session"
-          question="Delete this copy? The point stays."
-          yes="Delete the copy"
-          no="Keep it open"
-          busy={busy}
-          onYes={() =>
-            act(async () => {
-              await send(me.csrfToken, 'POST', `/api/sessions/${id}/close`);
-              reload();
-            })
-          }
-        />
-      )}
+        )}
+        {session.state === 'ready' && <Isolation />}
+        {['queued', 'opening', 'ready'].includes(session.state) && (
+          <Confirm
+            label="End the session"
+            question="Delete this copy? The point stays."
+            yes="Delete the copy"
+            no="Keep it open"
+            busy={busy}
+            onYes={() =>
+              act(async () => {
+                await send(me.csrfToken, 'POST', `/api/sessions/${id}/close`);
+                reload();
+              })
+            }
+          />
+        )}
+      </div>
       {session.state === 'ready' && (
-        <>
+        <div className="bench">
           <Probes session={session} />
           <section aria-labelledby="terminal">
             <h2 id="terminal">Terminal</h2>
             {terminalOff === null ? <Terminal sessionId={id} /> : <p className="notice">{terminalOff}</p>}
           </section>
-        </>
+        </div>
       )}
       {over && (
         <button
@@ -205,7 +203,7 @@ function Probes({ session }: { session: SessionView }) {
             </li>
           ))}
         </ul>
-        <div aria-live="polite">
+        <div className="answer" aria-live="polite">
           {error !== null && <Problem error={error} />}
           {result !== null && (
             <>

@@ -1,38 +1,59 @@
-import { lazy, Suspense } from 'react';
-import { Link, NavLink, Outlet, Route, Routes, useLocation } from 'react-router';
+import { lazy } from 'react';
+import { Link, NavLink, Outlet, Route, Routes } from 'react-router';
+import { SOURCE } from './format.ts';
 import Home from './pages/home.tsx';
 import { StatusProvider, useStatus } from './session.tsx';
-import { Guard, Loading } from './ui.tsx';
+import { Brand, Part } from './ui.tsx';
 
 const Walkthrough = lazy(() => import('./pages/walkthrough.tsx'));
-const Runs = lazy(() => import('./pages/runs.tsx'));
+const Recordings = lazy(() => import('./pages/recordings.tsx'));
 const Report = lazy(() => import('./pages/report.tsx'));
 const Docs = lazy(() => import('./pages/docs.tsx'));
-const OwnerArea = lazy(() => import('./pages/owner.tsx'));
-const OwnerHome = lazy(() => import('./pages/app.tsx'));
-const Run = lazy(() => import('./pages/run.tsx'));
-const Inspect = lazy(() => import('./pages/inspect.tsx'));
-const Replays = lazy(() => import('./pages/replays.tsx'));
-const Settings = lazy(() => import('./pages/settings.tsx'));
 const NotFound = lazy(() => import('./pages/not-found.tsx'));
+const Console = lazy(() => import('./console/shell.tsx'));
+const Overview = lazy(() => import('./console/overview.tsx'));
+const Runs = lazy(() => import('./console/runs.tsx'));
+const Run = lazy(() => import('./console/run.tsx'));
+const Inspect = lazy(() => import('./console/inspect.tsx'));
+const Replays = lazy(() => import('./console/replays.tsx'));
+const Points = lazy(() => import('./console/points.tsx'));
+const Cluster = lazy(() => import('./console/cluster.tsx'));
+const Evidence = lazy(() => import('./console/evidence.tsx'));
+const Settings = lazy(() => import('./console/settings.tsx'));
 
+/** Two places: a site for everybody, which shows recordings, and a console for the owner, which reaches machines. */
 export function App() {
   return (
     <StatusProvider>
+      <a className="skip" href="#main">
+        Skip to the content
+      </a>
       <Routes>
-        <Route element={<Frame />}>
+        <Route
+          path="app"
+          element={
+            <Part>
+              <Console />
+            </Part>
+          }
+        >
+          <Route index element={<Overview />} />
+          <Route path="runs" element={<Runs />} />
+          <Route path="runs/:jobId" element={<Run />} />
+          <Route path="runs/:jobId/inspect" element={<Inspect />} />
+          <Route path="runs/:jobId/replays" element={<Replays />} />
+          <Route path="points" element={<Points />} />
+          <Route path="cluster" element={<Cluster />} />
+          <Route path="evidence" element={<Evidence />} />
+          <Route path="settings" element={<Settings />} />
+          <Route path="*" element={<NotFound />} />
+        </Route>
+        <Route element={<Site />}>
           <Route index element={<Home />} />
           <Route path="walkthrough" element={<Walkthrough />} />
-          <Route path="runs" element={<Runs />} />
+          <Route path="runs" element={<Recordings />} />
           <Route path="report" element={<Report />} />
           <Route path="docs/:page?" element={<Docs />} />
-          <Route path="app" element={<OwnerArea />}>
-            <Route index element={<OwnerHome />} />
-            <Route path="settings" element={<Settings />} />
-            <Route path="runs/:jobId" element={<Run />} />
-            <Route path="runs/:jobId/inspect" element={<Inspect />} />
-            <Route path="runs/:jobId/replays" element={<Replays />} />
-          </Route>
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
@@ -40,45 +61,30 @@ export function App() {
   );
 }
 
-function Frame() {
-  const { pathname } = useLocation();
+function Site() {
   return (
-    <>
-      <a className="skip" href="#main">
-        Skip to the content
-      </a>
+    <div className="site">
       <header className="top">
-        <Link to="/" className="brand">
-          <svg viewBox="0 0 28 18" aria-hidden="true">
-            <path d="M0 5h28M12 5v4q0 5 5 5h11" />
-            <circle cx="12" cy="5" r="3.5" />
-          </svg>
-          Midstep
-        </Link>
+        <Brand to="/" />
         <nav aria-label="Main">
           <NavLink to="/walkthrough">Walkthrough</NavLink>
           <NavLink to="/runs">Runs</NavLink>
           <NavLink to="/report">Report</NavLink>
           <NavLink to="/docs">Docs</NavLink>
-          <NavLink to="/app">Owner</NavLink>
         </nav>
+        <Link className="button" to="/app">
+          Console
+        </Link>
       </header>
-      <Guard at={pathname}>
-        <Suspense
-          fallback={
-            <main id="main">
-              <Loading what="the page" />
-            </main>
-          }
-        >
-          <Outlet />
-        </Suspense>
-      </Guard>
+      <Part>
+        <Outlet />
+      </Part>
       <Foot />
-    </>
+    </div>
   );
 }
 
+/** What on this site is live: nothing but this. */
 function Foot() {
   const { data } = useStatus();
   return (
@@ -87,12 +93,23 @@ function Foot() {
         {data === null
           ? 'The controller has not said yet whether a cluster is connected.'
           : data.infrastructure.connected
-            ? 'Connected to a virtax cluster.'
-            : `Infrastructure not connected. ${data.infrastructure.message}`}
+            ? 'This server is connected to a virtax cluster.'
+            : `Infrastructure not connected. ${data.infrastructure.message}`}{' '}
+        What the pages show is recorded.
       </p>
       <p>
-        <a href="https://github.com/TheWeirdDee/midstep">Source on GitHub</a>
-        {data !== null && <> · version {data.version}</>}
+        <a href={SOURCE}>Source on GitHub</a>
+        {data !== null && (
+          <>
+            {' '}
+            · version {data.version}
+            {data.commit !== null && (
+              <>
+                , commit <span className="mono">{data.commit.slice(0, 10)}</span>
+              </>
+            )}
+          </>
+        )}
       </p>
     </footer>
   );

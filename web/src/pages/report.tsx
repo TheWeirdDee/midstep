@@ -1,19 +1,10 @@
-import type { CapabilityStatus, EvidenceReport, PublicResults } from '@midstep/contract';
+import type { EvidenceReport, PublicResults } from '@midstep/contract';
 import { useLoad } from '../api.ts';
-import { githubUrl } from '../format.ts';
+import { githubUrl, SOURCE } from '../format.ts';
 import { Compared, Host, Measures } from '../measures.tsx';
-import { useStatus } from '../session.tsx';
-import { Loading, Mark, Page, Problem, Table, Time } from '../ui.tsx';
+import { Capabilities } from '../capabilities.tsx';
+import { Loading, Mark, Page, Problem, Table } from '../ui.tsx';
 
-const EVIDENCE: Record<CapabilityStatus, string> = {
-  not_tested: 'Not tested',
-  documented: 'Documented by virtax or GitHub, not tried here',
-  compile_verified: 'Compiles against the real SDK, not run',
-  contract_tested: 'Tested against a stand-in, not a cluster',
-  live_verified: 'Shown on a real cluster',
-  failed: 'Failed on a real cluster',
-  unavailable: 'Not available',
-};
 const RESULT = { pass: ['plain', 'Pass'], fail: ['bad', 'Fail'], not_run: ['off', 'Not run'] } as const;
 
 function Checks({ report, name }: { report: EvidenceReport; name: string }) {
@@ -44,6 +35,17 @@ function Checks({ report, name }: { report: EvidenceReport; name: string }) {
   );
 }
 
+/** The files a section was drawn from, as they are in the repository. */
+function Raw({ of }: { of: string }) {
+  return (
+    <p>
+      <a href={`${SOURCE}/tree/main/results/${of}`} rel="noreferrer">
+        The raw record
+      </a>
+    </p>
+  );
+}
+
 /** A job that GitHub gave to a runner of Midstep's, and what was seen in copies of its machine. */
 function RealJob({ report }: { report: EvidenceReport }) {
   const url = githubUrl(report.job?.url ?? null);
@@ -62,13 +64,13 @@ function RealJob({ report }: { report: EvidenceReport }) {
       <Checks report={report} name="Checks of the real job" />
       <h3>Its timings</h3>
       <Measures report={report} name="Timings of the real job" />
+      <Raw of="github" />
     </section>
   );
 }
 
 export default function Report() {
   const results = useLoad<PublicResults>('/api/public/results');
-  const status = useStatus();
   const report = results.data?.report;
   const github = results.data?.github ?? null;
   return (
@@ -85,12 +87,14 @@ export default function Report() {
             <section aria-labelledby="compared">
               <h2 id="compared">Whole jobs with and without points</h2>
               <Compared comparison={results.data.comparison} full />
+              <Raw of="workflow" />
             </section>
           )}
-          {github !== null && <h2>The mechanism, without GitHub</h2>}
-          <Host report={report} />
-          <section aria-labelledby="timings">
-            <h2 id="timings">Timings</h2>
+          <section aria-labelledby="mechanism">
+            <h2 id="mechanism">The mechanism, without GitHub</h2>
+            <p>A driver plays the part of GitHub’s runner and gives the machine more steps, faults and limits than one job has.</p>
+            <Host report={report} />
+            <h3>Timings</h3>
             <Measures report={report} />
             {report.stats.length > 0 && (
               <p className="muted">
@@ -98,10 +102,9 @@ export default function Report() {
                 the highest one.
               </p>
             )}
-          </section>
-          <section aria-labelledby="checks">
-            <h2 id="checks">Checks</h2>
+            <h3>Checks</h3>
             <Checks report={report} name="Checks" />
+            <Raw of="" />
           </section>
         </>
       )}
@@ -111,22 +114,7 @@ export default function Report() {
           Inspection and replay stay off until this installation’s own cluster has shown that they are safe there. No setting overrides
           that.
         </p>
-        {status.data === null && status.loading && <Loading what="the list" />}
-        {status.data === null && status.error !== null && <Problem error={status.error} retry={status.reload} />}
-        {status.data !== null && (
-          <Table name="Evidence for each capability" head={['Capability', 'Evidence', 'Detail', 'Checked']}>
-            {status.data.capabilities.map((c) => (
-              <tr key={c.key}>
-                <th scope="row">{c.title}</th>
-                <td>
-                  <Mark tone={c.status === 'live_verified' ? 'plain' : c.status === 'failed' ? 'bad' : 'off'}>{EVIDENCE[c.status]}</Mark>
-                </td>
-                <td className="method">{c.detail}</td>
-                <td>{c.checkedAt === null ? 'Never on a cluster' : <Time iso={c.checkedAt} date />}</td>
-              </tr>
-            ))}
-          </Table>
-        )}
+        <Capabilities />
       </section>
     </Page>
   );

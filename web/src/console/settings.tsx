@@ -1,14 +1,14 @@
-import type { JobsResponse, ReposResponse, RepoView } from '@midstep/contract';
+import type { OverviewResponse, ReposResponse, RepoView } from '@midstep/contract';
 import { useState } from 'react';
 import { send, useAction, useLoad } from '../api.ts';
-import { eligibility, EnrollForm, Field, ModeSelect } from '../enroll.tsx';
+import { eligibility, EnrollForm, Field, ModeSelect } from './enroll.tsx';
 import { useOwner } from '../session.tsx';
 import { Loading, Page, Problem } from '../ui.tsx';
-import { Room } from './app.tsx';
+import { Meters } from './meters.tsx';
 
 export default function Settings() {
   const repos = useLoad<ReposResponse>('/api/repos');
-  const jobs = useLoad<JobsResponse>('/api/jobs');
+  const overview = useLoad<OverviewResponse>('/api/overview');
   return (
     <Page title="Settings" tab="Settings">
       <section aria-labelledby="repositories">
@@ -30,11 +30,8 @@ export default function Settings() {
         <p>
           Set in the controller’s environment, so that this page cannot raise them. Copies have no network, and there is no setting for it.
         </p>
-        {jobs.error !== null && <Problem error={jobs.error} retry={jobs.reload} />}
-        {jobs.data !== null && <Room limits={jobs.data.limits} />}
-        {jobs.data?.limits.provisional === true && (
-          <p className="muted">These are cautious starting values. Nobody has measured yet what the server really holds.</p>
-        )}
+        {overview.error !== null && <Problem error={overview.error} retry={overview.reload} />}
+        {overview.data !== null && <Meters limits={overview.data.limits} all />}
       </section>
     </Page>
   );
@@ -86,7 +83,7 @@ function Policy({ repo, reload }: { repo: RepoView; reload: () => void }) {
         )}
       </Field>
       {error !== null && <Problem error={error} {...(error.code === 'policy_changed' ? { retry: reload } : {})} />}
-      <button type="submit" disabled={busy || !changed}>
+      <button type="submit" className="first" disabled={busy || !changed}>
         {busy ? 'Saving…' : 'Save'}
       </button>
     </form>

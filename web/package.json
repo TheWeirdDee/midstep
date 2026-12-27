@@ -9,7 +9,7 @@
     "build": "vite build"
   },
   "dependencies": {
-    "@fontsource/barlow": "6.0.0",
+    "@fontsource-variable/host-grotesk": "6.0.0",
     "@fontsource/red-hat-mono": "6.0.0",
     "@midstep/contract": "0.1.0",
     "react": "19.3.1",

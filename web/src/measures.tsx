@@ -1,28 +1,32 @@
 import type { Comparison, EvidenceReport, Stat } from '@midstep/contract';
-import { githubUrl } from './format.ts';
+import { Pairs, Ranges } from './charts.tsx';
+import { githubUrl, short } from './format.ts';
+import { useStatus } from './session.tsx';
 import { Table } from './ui.tsx';
 
 const value = (n: number | null): string => (n === null ? '–' : n.toLocaleString('en-GB'));
 
 /** Timings with their sample size next to them. A number without its sample size is not shown anywhere. */
-export function Measures({
-  report,
-  only,
-  name = 'Timings',
-}: {
-  report: { readonly stats: readonly Stat[]; readonly notMeasured?: string | null };
-  only?: readonly string[];
-  name?: string;
-}) {
-  const notMeasured = report.notMeasured ?? null;
-  const stats = report.stats.filter((s) => only === undefined || only.includes(s.metric));
-  if (notMeasured !== null || stats.length === 0) {
+export function Measures({ report, name = 'Timings' }: { report: Pick<EvidenceReport, 'stats' | 'notMeasured'>; name?: string }) {
+  if (report.notMeasured !== null || report.stats.length === 0) {
     return (
       <p className="notice">
-        <strong>Not measured.</strong> {notMeasured ?? 'The recorded run has no timing for this.'}
+        <strong>Not measured.</strong> {report.notMeasured ?? 'The recorded run has no timing for this.'}
       </p>
     );
   }
+  return (
+    <>
+      <Ranges stats={report.stats} />
+      <details className="numbers">
+        <summary>All numbers, and how each was measured</summary>
+        <Numbers stats={report.stats} name={name} />
+      </details>
+    </>
+  );
+}
+
+function Numbers({ stats, name }: { stats: readonly Stat[]; name: string }) {
   return (
     <Table name={name} head={['Timing', 'Samples', 'Failed', 'Median', 'p95', 'Lowest', 'Highest', 'How it was measured']}>
       {stats.map((s) => (
@@ -41,6 +45,27 @@ export function Measures({
   );
 }
 
+/** The commit that a record was made with, which is seldom the one that shows it. */
+export function RecordedWith({ sha }: { sha: string }) {
+  const running = useStatus().data?.commit ?? null;
+  return (
+    <>
+      <span className="mono">{short(sha)}</span>
+      {running !== null && (
+        <span className="muted">
+          {running === sha ? (
+            'This site runs the same one'
+          ) : (
+            <>
+              This site runs <span className="mono">{running.slice(0, 10)}</span>
+            </>
+          )}
+        </span>
+      )}
+    </>
+  );
+}
+
 export function Host({ report }: { report: EvidenceReport }) {
   if (report.host === null) return null;
   const { host } = report;
@@ -51,16 +76,22 @@ export function Host({ report }: { report: EvidenceReport }) {
         <dd>{report.mode === 'github' ? 'Real GitHub job' : 'Driver, without GitHub'}</dd>
       </div>
       <div>
-        <dt>Finished</dt>
+        <dt>Recorded</dt>
         <dd className="mono">{report.generatedAt.replace('T', ' ').slice(0, 19)} UTC</dd>
       </div>
+      {report.gitSha !== null && (
+        <div>
+          <dt>With Midstep commit</dt>
+          <dd>
+            <RecordedWith sha={report.gitSha} />
+          </dd>
+        </div>
+      )}
       <div>
         <dt>virtax</dt>
-        <dd className="mono">{host.virtaxBuild}</dd>
-      </div>
-      <div>
-        <dt>SDK</dt>
-        <dd className="mono">{host.sdkVersion}</dd>
+        <dd className="mono">
+          {host.virtaxBuild}, SDK {host.sdkVersion}
+        </dd>
       </div>
       <div>
         <dt>Host</dt>
@@ -73,12 +104,6 @@ export function Host({ report }: { report: EvidenceReport }) {
         <dt>virtax’s API answers in</dt>
         <dd>{host.apiMs} ms</dd>
       </div>
-      {report.gitSha !== null && (
-        <div>
-          <dt>Midstep commit</dt>
-          <dd className="mono">{report.gitSha.slice(0, 10)}</dd>
-        </div>
-      )}
     </dl>
   );
 }
@@ -101,11 +126,13 @@ export function Compared({ comparison, full = false }: { comparison: Comparison;
           </a>
         )}
       </p>
-      <Measures
-        report={comparison}
-        name="Whole jobs with and without points"
-        {...(full ? {} : { only: ['compare_job_ms:on', 'compare_job_ms:off', 'compare_job_extra_ms'] })}
-      />
+      <Pairs comparison={comparison} />
+      {full && (
+        <details className="numbers">
+          <summary>All numbers, and how each was measured</summary>
+          <Numbers stats={stats} name="Whole jobs with and without points" />
+        </details>
+      )}
     </>
   );
 }

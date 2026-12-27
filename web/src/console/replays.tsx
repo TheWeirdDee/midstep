@@ -1,12 +1,12 @@
 import type { AttemptView, BatchView, JobDetail, PatchView, StepView } from '@midstep/contract';
-import { useState } from 'react';
+import { summarize, together } from '@midstep/contract/outcome';
+import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { send, useAction, useLoad } from '../api.ts';
-import { Field } from '../enroll.tsx';
-import { duration, reason, short } from '../format.ts';
-import { ReplayGroups } from '../replays.tsx';
+import { brief, duration, reason, short } from '../format.ts';
 import { useBlocker, useOwner } from '../session.tsx';
-import { Confirm, Loading, Output, Page, Problem, State, Time } from '../ui.tsx';
+import { Confirm, Diff, Loading, Output, Page, Problem, Split, State, Table } from '../ui.tsx';
+import { Field } from './enroll.tsx';
 import { stepName } from './run.tsx';
 
 export default function Replays() {
@@ -17,28 +17,30 @@ export default function Replays() {
   return (
     <Page
       title="Run a step again"
+      above={<Link to={`/app/runs/${jobId}`}>{run.data?.job.name ?? 'The run'}</Link>}
       lead="Each attempt starts a new copy of the machine from the point before the step and runs that one step, with no network. It is not the full workflow, and GitHub does not see it."
     >
-      <p>
-        <Link to={`/app/runs/${jobId}`}>Back to the run</Link>
-      </p>
       {run.loading && <Loading what="the run" />}
       {run.error !== null && <Problem error={run.error} retry={run.reload} />}
-      {batch !== null && <Batch key={batch} id={batch} run={run.data} />}
-      {run.data !== null && (
-        <>
-          <Ask
-            key={query.get('step') ?? ''}
-            run={run.data}
-            wanted={query.get('step')}
-            onAsked={(id) => {
-              setQuery({ batch: id });
-              run.reload();
-            }}
-          />
-          <Earlier run={run.data} current={batch} />
-        </>
-      )}
+      <div className="halves">
+        <div>
+          {batch !== null && <Batch key={batch} id={batch} run={run.data} ended={run.reload} />}
+          {run.data !== null && <Compared run={run.data} current={batch} />}
+        </div>
+        {run.data !== null && (
+          <aside aria-label="Ask for attempts">
+            <Ask
+              key={query.get('step') ?? ''}
+              run={run.data}
+              wanted={query.get('step')}
+              onAsked={(id) => {
+                setQuery({ batch: id });
+                run.reload();
+              }}
+            />
+          </aside>
+        )}
+      </div>
     </Page>
   );
 }
@@ -93,7 +95,7 @@ function Ask({ run, wanted, onAsked }: { run: JobDetail; wanted: string | null; 
         </Field>
         <Change run={run} patch={patch} setPatch={setPatch} />
         {error !== null && <Problem error={error} />}
-        <button type="submit" disabled={busy || blocked !== null || patch?.status === 'rejected'}>
+        <button type="submit" className="first" disabled={busy || blocked !== null || patch?.status === 'rejected'}>
           {busy ? 'Asking…' : patch?.status === 'accepted' ? `Run it with ${short(patch.targetSha)}` : 'Run it unchanged'}
         </button>
       </form>
@@ -147,10 +149,13 @@ function Change({ run, patch, setPatch }: { run: JobDetail; patch: PatchView | n
       {error !== null && <Problem error={error} />}
       <div role="status">
         {patch?.status === 'accepted' && (
-          <p>
-            It can be used. It changes {patch.files.length} {patch.files.length === 1 ? 'file' : 'files'}:{' '}
-            <span className="mono">{patch.files.join(', ')}</span>
-          </p>
+          <>
+            <p>
+              It can be used. It changes {patch.files.length} {patch.files.length === 1 ? 'file' : 'files'}:{' '}
+              <span className="mono">{patch.files.join(', ')}</span>
+            </p>
+            {patch.diff !== null && <Diff text={patch.diff} />}
+          </>
         )}
         {patch?.status === 'rejected' && (
           <>
@@ -170,7 +175,18 @@ function Change({ run, patch, setPatch }: { run: JobDetail; patch: PatchView | n
   );
 }
 
-function Batch({ id, run }: { id: string; run: JobDetail | null }) {
+function Tried({ job, patch }: { job: string; patch: string }) {
+  const { data, error, loading, reload } = useLoad<PatchView>(`/api/jobs/${job}/patches/${patch}`);
+  return (
+    <>
+      {loading && <Loading what="the change" />}
+      {error !== null && <Problem error={error} retry={reload} />}
+      {data !== null && data.diff !== null && <Diff text={data.diff} />}
+    </>
+  );
+}
+
+function Batch({ id, run, ended }: { id: string; run: JobDetail | null; ended: () => void }) {
   const { me } = useOwner();
   const {
     data: batch,
@@ -178,6 +194,11 @@ function Batch({ id, run }: { id: string; run: JobDetail | null }) {
     loading,
     reload,
   } = useLoad<BatchView>(`/api/replays/${id}`, (b) => (b === null || b.state === 'open' ? 1_500 : null));
+  const over = batch !== null && batch.state !== 'open';
+  // The comparison counts every attempt of this run, so it is read again once these have ended.
+  useEffect(() => {
+    if (over) ended();
+  }, [over, ended]);
   const { busy, error: failed, run: act } = useAction();
   if (batch === null) {
     return (
@@ -197,11 +218,14 @@ function Batch({ id, run }: { id: string; run: JobDetail | null }) {
       {error !== null && <Problem error={error} retry={reload} />}
       <p role="status">{batch.summary}</p>
       {batch.patch !== null && (
-        <p className="muted">
-          Changed from <span className="mono">{short(batch.patch.sourceSha)}</span>:{' '}
-          <span className="mono">{batch.patch.files.join(', ')}</span>. This tested one step. Run the full workflow before you rely on the
-          change.
-        </p>
+        <>
+          <p className="muted">
+            Changed from <span className="mono">{short(batch.patch.sourceSha)}</span>:{' '}
+            <span className="mono">{batch.patch.files.join(', ')}</span>. This tested one step. Run the full workflow before you rely on the
+            change.
+          </p>
+          <Tried job={batch.jobId} patch={batch.patch.id} />
+        </>
       )}
       {failed !== null && <Problem error={failed} />}
       {batch.state === 'open' && (
@@ -258,29 +282,71 @@ function Attempt({ attempt }: { attempt: AttemptView }) {
   );
 }
 
-function Earlier({ run, current }: { run: JobDetail; current: string | null }) {
-  const others = run.batches.filter((b) => b.id !== current);
-  if (others.length === 0) return null;
-  const step = (id: string) => {
-    const found = run.steps.find((s) => s.id === id);
-    return found === undefined ? 'A step' : stepName(found);
-  };
+const middle = (values: readonly number[]): number | null => values.toSorted((a, b) => a - b)[Math.ceil(values.length / 2) - 1] ?? null;
+
+/** What the step did on GitHub, next to what it did in copies: as it was, and with each change that was tried. */
+function Compared({ run, current }: { run: JobDetail; current: string | null }) {
+  const steps = run.steps.filter((s) => run.batches.some((b) => b.stepId === s.id));
+  if (steps.length === 0) return null;
   return (
-    <section aria-labelledby="earlier">
-      <h2 id="earlier">Earlier attempts</h2>
-      <ReplayGroups
-        batches={others.map((b) => ({
-          key: b.id,
-          group: `${b.stepId} ${b.patch?.targetSha ?? ''}`,
-          title: `${step(b.stepId)}, ${b.patch === null ? 'unchanged' : `with ${short(b.patch.targetSha)}`}:`,
-          counts: b.counts,
-          line: (
-            <Link to={`/app/runs/${run.job.id}/replays?batch=${b.id}`}>
-              <Time iso={b.createdAt} date />
-            </Link>
-          ),
-        }))}
-      />
+    <section aria-labelledby="compared">
+      <h2 id="compared">Next to the original</h2>
+      {steps.map((step) => {
+        const tried = Map.groupBy(
+          run.batches.filter((b) => b.stepId === step.id),
+          (b) => b.patch?.targetSha ?? '',
+        );
+        return (
+          <Table key={step.id} name={stepName(step)} head={[stepName(step), 'Attempts', 'Exit codes', 'Took', 'Outcome']}>
+            <tr>
+              <th scope="row">On GitHub</th>
+              <td className="num">1</td>
+              <td className="num">{step.exitCode ?? '–'}</td>
+              <td className="num">{duration(step.durationMs) || '–'}</td>
+              <td>
+                <State of="step" is={step.state} />
+              </td>
+            </tr>
+            {[...tried].map(([sha, batches]) => {
+              const attempts = batches.flatMap((b) => b.attempts);
+              const counts = together(batches.map((b) => b.counts));
+              const codes = [...new Set(attempts.flatMap((a) => a.exitCode ?? []))].sort((a, b) => a - b);
+              const bad = counts.commandFailed + counts.timedOut;
+              return (
+                <tr key={sha}>
+                  <th scope="row">
+                    {sha === '' ? 'Unchanged' : `With ${short(sha)}`}
+                    <span className="muted">
+                      {batches.map((b) => (
+                        <Link key={b.id} to={`/app/runs/${run.job.id}/replays?batch=${b.id}`} aria-current={b.id === current || undefined}>
+                          <time dateTime={b.createdAt}>{brief(b.createdAt)}</time>
+                        </Link>
+                      ))}
+                    </span>
+                  </th>
+                  <td className="num">{counts.requested}</td>
+                  <td className="num">{codes.join(', ') || '–'}</td>
+                  <td className="num">
+                    {duration(middle(attempts.flatMap((a) => a.runMs ?? []))) || '–'}
+                    <span className="muted">median</span>
+                  </td>
+                  <td>
+                    <Split
+                      parts={[
+                        { tone: 'bad', n: bad },
+                        { tone: 'plain', n: counts.passed },
+                        { tone: 'off', n: counts.infraFailed + counts.canceled },
+                        { tone: 'busy', n: counts.pending },
+                      ]}
+                    />
+                    <span className="muted">{summarize(counts)}</span>
+                  </td>
+                </tr>
+              );
+            })}
+          </Table>
+        );
+      })}
     </section>
   );
 }

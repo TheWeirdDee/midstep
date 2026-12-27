@@ -1,12 +1,12 @@
 import type { JobDetail, PointView, StepView } from '@midstep/contract';
-import { isTerminal } from '@midstep/contract/states';
+import { jobEnded } from '@midstep/contract/states';
 import { Link, useParams } from 'react-router';
 import { send, useAction, useLoad } from '../api.ts';
 import { duration, githubUrl, reason, short } from '../format.ts';
 import { ReplayGroups } from '../replays.tsx';
 import { useBlocker, useOwner } from '../session.tsx';
-import { Siding, Timetable, type Stop } from '../timetable.tsx';
-import { Action, Confirm, Countdown, Loading, Mark, MODES, Page, Problem, State, Time } from '../ui.tsx';
+import { Timetable, type Diamond, type Stop } from '../timetable.tsx';
+import { Action, captured, Confirm, Countdown, Loading, Mark, MODES, Page, Problem, State, Time } from '../ui.tsx';
 
 export const stepName = (step: StepView): string => step.name ?? `Covered step ${step.ordinal}`;
 const point = (step: StepView, role: PointView['role']) => step.points.find((p) => p.role === role);
@@ -14,36 +14,48 @@ const point = (step: StepView, role: PointView['role']) => step.points.find((p) 
 export default function Run() {
   const { jobId } = useParams();
   const { data, error, loading, reload } = useLoad<JobDetail>(`/api/jobs/${jobId}`, (run) =>
-    run !== null && isTerminal('job', run.job.state) ? 20_000 : 2_000,
+    run !== null && jobEnded(run.job.state) ? 20_000 : 2_000,
   );
   if (data === null) {
     return (
-      <Page title="Run">
+      <Page title="Run" above={<Link to="/app/runs">Runs</Link>}>
         {loading && <Loading what="the run" />}
         {error !== null && <Problem error={error} retry={reload} />}
       </Page>
     );
   }
   return (
-    <Page title={data.job.name} tab={data.job.name}>
+    <Page
+      title={data.job.name}
+      above={<Link to="/app/runs">Runs</Link>}
+      lead={
+        <span role="status">
+          <State of="job" is={data.job.state} />
+          {data.job.errorCode !== null && <span className="under">{reason(data.job.errorCode)}</span>}
+        </span>
+      }
+    >
       {error !== null && <Problem error={error} retry={reload} />}
-      <Facts run={data} />
-      <Kept run={data} />
-      <Steps run={data} />
-      <Copies run={data} />
-      <Publishing key={String(data.published)} run={data} reload={reload} />
+      <div className="halves">
+        <div>
+          <Kept run={data} />
+          <Steps run={data} />
+          <Copies run={data} />
+        </div>
+        <aside aria-label="About this run">
+          <Facts run={data} />
+          <Publishing key={String(data.published)} run={data} reload={reload} />
+        </aside>
+      </div>
     </Page>
   );
 }
 
 function Facts({ run: { job } }: { run: JobDetail }) {
   const url = githubUrl(job.runUrl);
+  const ended = jobEnded(job.state);
   return (
     <>
-      <p role="status">
-        <State of="job" is={job.state} />
-        {job.errorCode !== null && <> {reason(job.errorCode)}</>}
-      </p>
       <dl className="facts">
         <div>
           <dt>Repository</dt>
@@ -86,7 +98,18 @@ function Facts({ run: { job } }: { run: JobDetail }) {
         <div>
           <dt>Capture</dt>
           <dd>
-            {MODES[job.effectiveMode]}
+            {ended && job.coveredSteps === 0 ? (
+              <>
+                {captured(job.effectiveMode, 0, true)}
+                <span className="muted">
+                  {job.startedAt === null
+                    ? 'It never had a machine, so there was nothing to capture.'
+                    : 'No step of this job used the Midstep shell, so there was nothing to capture.'}
+                </span>
+              </>
+            ) : (
+              MODES[job.effectiveMode]
+            )}
             {job.modeReason !== null && (
               <span className="muted">
                 {job.requestedMode} was asked for. {reason(job.modeReason)}
@@ -111,7 +134,7 @@ function Facts({ run: { job } }: { run: JobDetail }) {
 
 /** Whether anything of this run can still be opened, and for how long. */
 function Kept({ run }: { run: JobDetail }) {
-  if (!isTerminal('job', run.job.state)) return null;
+  if (!jobEnded(run.job.state)) return null;
   const points = run.steps.flatMap((step) => step.points);
   if (points.length === 0) return null;
   const usable = points.filter((p) => p.usable);
@@ -156,14 +179,13 @@ function Steps({ run }: { run: JobDetail }) {
       <section aria-labelledby="steps">
         <h2 id="steps">Steps</h2>
         <p className="notice">
-          {isTerminal('job', run.job.state)
-            ? 'The job ended before any step was seen.'
-            : 'No step has started yet. This page updates by itself.'}
+          {jobEnded(run.job.state) ? 'The job ended before any step was seen.' : 'No step has started yet. This page updates by itself.'}
         </p>
       </section>
     );
   }
   const covered = run.steps.filter((s) => s.coverage === 'observed').length;
+  const share = spanOf(run.steps);
   return (
     <section aria-labelledby="steps">
       <h2 id="steps">Steps</h2>
@@ -186,6 +208,7 @@ function Steps({ run }: { run: JobDetail }) {
                 </>
               ),
               ran: step.durationMs === null ? null : <span className="mono">{duration(step.durationMs)}</span>,
+              bar: share(step),
             };
           }
           return {
@@ -198,12 +221,27 @@ function Steps({ run }: { run: JobDetail }) {
             ran: step.durationMs === null ? null : <span className="mono">{duration(step.durationMs)}</span>,
             exit: step.exitCode === null ? null : <span className={step.exitCode === 0 ? 'mono' : 'mono bad'}>{step.exitCode}</span>,
             after: <PointCell point={point(step, 'failure')} />,
+            bar: share(step),
+            diamonds: { before: diamond(point(step, 'pre')), after: diamond(point(step, 'failure')) },
             ...(sidings(run, step, { inspect, replay }) ?? {}),
           };
         })}
       />
     </section>
   );
+}
+
+const diamond = (p: PointView | undefined): Diamond | undefined => (p === undefined ? undefined : p.usable ? 'kept' : 'gone');
+
+/** Where each step lies between the first start and the last end. Null for a step whose times are not known. */
+function spanOf(steps: readonly StepView[]): (step: StepView) => Stop['bar'] {
+  const starts = steps.flatMap((s) => (s.startedAt === null ? [] : [Date.parse(s.startedAt)]));
+  const ends = steps.flatMap((s) => (s.finishedAt === null ? [] : [Date.parse(s.finishedAt)]));
+  const [from, to] = [Math.min(...starts), Math.max(...ends)];
+  return ({ startedAt, finishedAt }) =>
+    startedAt === null || finishedAt === null || to <= from
+      ? undefined
+      : { from: (Date.parse(startedAt) - from) / (to - from), length: (Date.parse(finishedAt) - Date.parse(startedAt)) / (to - from) };
 }
 
 function sidings(
@@ -222,21 +260,17 @@ function sidings(
     sidings: (
       <>
         {step.state === 'failed' && (
-          <Siding>
-            <Action to={`${base}/inspect?step=${step.id}`} blocked={why(blockers.inspect, after, 'There is no point after this step.')}>
-              Open the failed machine
-            </Action>
-          </Siding>
+          <Action first to={`${base}/inspect?step=${step.id}`} blocked={why(blockers.inspect, after, 'There is no point after this step.')}>
+            Open the failed machine
+          </Action>
         )}
         {offerReplay && (
-          <Siding>
-            <Action
-              to={`${base}/replays?step=${step.id}`}
-              blocked={why(blockers.replay, before, 'There is no point before this step, so it can be opened but not run again.')}
-            >
-              Run this step again
-            </Action>
-          </Siding>
+          <Action
+            to={`${base}/replays?step=${step.id}`}
+            blocked={why(blockers.replay, before, 'There is no point before this step, so it can be opened but not run again.')}
+          >
+            Run this step again
+          </Action>
         )}
         <details>
           <summary>Points of this step</summary>
@@ -320,7 +354,7 @@ function Publishing({ run, reload }: { run: JobDetail; reload: () => void }) {
   const { me } = useOwner();
   const { busy, error, run: act } = useAction();
   const path = `/api/jobs/${run.job.id}/publish`;
-  if (!isTerminal('job', run.job.state)) return null;
+  if (!jobEnded(run.job.state)) return null;
   return (
     <section aria-labelledby="publish">
       <h2 id="publish">Public page</h2>
