@@ -116,7 +116,7 @@ test('a source change is checked before it can be used', async ({ page }) => {
   // What was tried is shown line by line, and next to what the step did on GitHub.
   await expect(page.getByLabel('The source change').locator('ins')).toHaveText(/^\+new/);
   const compared = page.getByRole('region', { name: 'Next to the original' });
-  await expect(compared.getByRole('row', { name: /^On GitHub/ })).toContainText('Failed');
+  await expect(compared.getByRole('row', { name: /^In the job/ })).toContainText('Failed');
   await expect(compared.getByRole('row', { name: /^With bbbbbbb/ })).toBeVisible();
 });
 

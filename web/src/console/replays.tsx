@@ -299,7 +299,7 @@ function Compared({ run, current }: { run: JobDetail; current: string | null }) 
         return (
           <Table key={step.id} name={stepName(step)} head={[stepName(step), 'Attempts', 'Exit codes', 'Took', 'Outcome']}>
             <tr>
-              <th scope="row">On GitHub</th>
+              <th scope="row">In the job</th>
               <td className="num">1</td>
               <td className="num">{step.exitCode ?? '–'}</td>
               <td className="num">{duration(step.durationMs) || '–'}</td>
