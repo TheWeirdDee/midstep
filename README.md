@@ -2,6 +2,8 @@
 
 **Open the machine of a failed CI job as it was when the step failed, and run that step again without starting the job over.**
 
+[**Watch the video**](https://github.com/TheWeirdDee/midstep/releases/download/v0.1.0/midstep-demo.mp4) (2 minutes, with captions and no sound) · [See inside a failed job](https://midstep.midstep-host.boxd.sh/walkthrough) · [For judges](#for-judges)
+
 Midstep runs a GitHub Actions job in a [virtax](https://docs.virtax.dev) microVM and captures the machine, with its memory, before each step and when a step fails. From a capture it starts a copy with no network. In the copy you can look at the processes, the database and the files, or run the step again up to 20 times. The original job is not touched, and GitHub gets the step's own result.
 
 <img src="docs/images/failed-machine.png" width="720" alt="The page of an opened copy. It lists the running processes, with Postgres and the keeper still up. In the terminal a query shows five orders, one of them a refund of -1250.">
@@ -17,7 +19,7 @@ Built for the Virtax Holiday Hackathon, December 2026.
 | 2 min  | **Look inside a failed job.** The [walkthrough](https://midstep.midstep-host.boxd.sh/walkthrough) shows what was in the machine of a real GitHub job after it had failed, and what the failed step did when it ran again. No sign-in. It is a recording                                   |
 | 1 min  | **Compare it with GitHub.** [This job](https://github.com/TheWeirdDee/midstep/actions/runs/52083014639/job/161043956438) failed on purpose. The hash, the process and the start time in its log are the ones in the walkthrough. GitHub shows logs only to people who are signed in there |
 | 3 min  | **Read what was checked.** The [report of that job](results/github/README.md), and [Reliability](docs/reliability.md) for crashes, reboots and repeated events                                                                                                                            |
-| 5 min  | **Run the same pages yourself**, from the evidence in this repository and [without a cluster](#look-at-it-without-a-cluster). This also works when the live site is gone                                                                                                                  |
+| 5 min  | **Run the same pages yourself**, from the evidence in this repository and [without a cluster](#look-at-it-without-a-cluster). This also works when the live site is off                                                                                                                   |
 | 10 min | **Repeat it on your own virtax server** with [`make judge`](#run-it-on-a-cluster)                                                                                                                                                                                                         |
 
 The live site has no guest account and no public terminal, because a copy holds everything that the job's machine held.
@@ -30,7 +32,7 @@ The live site has no guest account and no public terminal, because a copy holds 
 | The mechanism on a real virtax cluster      | **Shown** on the same day: 29 of 29 checks, with a stock Postgres image and again with our runner image and host broker                                                              |
 | Timings                                     | **Measured** on the same server. See [Results](#results)                                                                                                                             |
 | Web app on that cluster                     | Tried by hand: open a failed run, look at its processes, use the terminal, replay the step                                                                                           |
-| Live site                                   | [midstep.midstep-host.boxd.sh](https://midstep.midstep-host.boxd.sh), on a server that is paid for until 29 December 2026                                                            |
+| Live site                                   | [midstep.midstep-host.boxd.sh](https://midstep.midstep-host.boxd.sh), read-only for visitors. Its server is not kept on for ever. All that the site shows is in this repository too  |
 
 The real job is the [demo workflow](.github/workflows/midstep-demo.yml), which fails on purpose. GitHub gave it to a runner that Midstep had started in a virtax machine. Afterwards, with that machine gone:
 
