@@ -24,6 +24,26 @@ A point contains the shell at the moment it was waiting. A copy therefore wakes 
 
 If the broker cannot be reached for a long time, the shell compares its host name and address with the ones it had before. virtax gives both anew to a copy, so a copy stops there as well.
 
+## Why a host broker, and not virtax's hooks
+
+virtax can tell a program in a machine that something is about to happen to it, or has happened. A [guest service](https://docs.virtax.dev/setup/services) can ask for three such hooks: `before-capture`, `after-start-from-point` and `after-wake`. The second one sounds like what a copied step shell needs. We chose a host service instead, for these reasons:
+
+| Question                                              | Hooks in the machine                                                                                                                    | Host broker                                                                                                                              |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| What happens when nobody answers?                     | virtax goes on after 10 seconds. "A hook that fails or runs long holds nothing up"                                                      | The shell waits for about a minute. Then it goes on only if its host name and address are the ones from before, which a copy's never are |
+| When may the step start?                              | There is a hook before a capture and none for when the point is ready, and a capture can still fail after it was accepted               | When the controller has seen that the point is `ready`                                                                                   |
+| Can the copied shell run before it hears of the copy? | The documentation does not say whether copied processes wait for `after-start-from-point`. It says that a copy starts with them running | No. It was already waiting when the point was taken, so it needs a new answer to go on                                                   |
+| Who says which machine this is?                       | A program in the machine, next to the job's own code                                                                                    | The virtax worker, from the address the question came from. Nothing in the machine can change that                                       |
+
+The choice has a price:
+
+- Each server needs one more program, with a secret that it shares with the controller.
+- A copy can reach that program, although it has no network. It is the only thing of ours that a copy can talk to, and it answers `hold`.
+- The shell asks again and again while it waits: every 0.05 seconds at first, and every half second when it takes longer. A step can start that much later than it could.
+- If the broker is down, steps run without points.
+
+Hooks would do some things better. A copy would learn at once that it is one, and could give itself a new machine id and new random numbers, which copies now share. That would be a good addition to the broker. It could not replace it, because of the first row. We compared the two from virtax's documentation in December 2026 and have not tried the hooks on a cluster.
+
 ## Opening the failed machine
 
 The copy starts from the point after the step. Each of its disks is copied first, because the disks of a point are read-only and belong to it. The process list, Postgres and open files are as they were at the failure. The copy ends when you end it or after ten minutes.
