@@ -65,7 +65,14 @@ Through a tunnel the timings are mostly those of the tunnel. For real ones, run 
 
 ## 3. Add the host broker
 
-1. Build and publish the two images. Run the workflow **Publish the images** by hand, or build them yourself:
+1. Get the two images. Ours are public, and are the ones that the workflow **Publish the images** made and tested on 27 December 2026:
+
+   ```
+   ghcr.io/theweirddee/midstep-runner@sha256:f99c3220f6884009aaad922e02249acb69551eb4648c828612bf06868dfff782
+   ghcr.io/theweirddee/midstep-broker@sha256:10ea2a22c88c94635dfe3bbd91f0e9416a18b410f77cdea7258defd41667c3ed
+   ```
+
+   Our own server uses images that it built itself from the same files. For images of your own, run that workflow in your copy of this repository, or build them:
 
    ```sh
    docker build -f runner-image/Dockerfile -t REGISTRY/midstep-runner:1 .

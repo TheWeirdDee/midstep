@@ -116,7 +116,7 @@ test('every command in the documents exists', () => {
   for (const page of pages) {
     const text = read(page);
     for (const [, name = ''] of text.matchAll(/(?:`|^)make ([a-z-]+)/gm)) if (!targets.has(name)) missing.push(`${page}: make ${name}`);
-    for (const [, name = ''] of text.matchAll(/npm run ([a-z:-]+)/g))
+    for (const [, name = ''] of text.matchAll(/npm run ([a-z0-9:-]+)/g))
       if (scripts[name] === undefined) missing.push(`${page}: npm run ${name}`);
   }
   expect(missing).toEqual([]);

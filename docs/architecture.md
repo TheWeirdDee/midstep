@@ -21,6 +21,10 @@ GitHub ── webhook ──▶ controller ── SDK ──▶ virtax control A
 | `controller/src/retention/`  | Which points are kept, and for how long                                                                           |
 | `controller/src/github/`     | Webhooks, the App's API calls and the check on GitHub                                                             |
 | `controller/src/domain/`     | Requests to virtax that survive a crash, ownership of resources, and which features are on                        |
+| `controller/src/api/`        | The HTTP API, the views behind each page, and the terminal                                                        |
+| `controller/src/auth/`       | Sign-in with GitHub, or with a link on your own computer                                                          |
+| `controller/src/evidence/`   | Timings, and the runs that an owner put on the public page                                                        |
+| `controller/src/db/`         | Opens the SQLite database and brings it up to date from `controller/migrations/`                                  |
 | `services/host/`             | The host broker                                                                                                   |
 | `shim/`                      | What runs inside a machine: the step shell, the replay helper, the fixed questions                                |
 | `runner-image/`              | The machine image for GitHub jobs                                                                                 |
@@ -28,10 +32,14 @@ GitHub ── webhook ──▶ controller ── SDK ──▶ virtax control A
 | `bench/`                     | The driver behind `make judge`, its checks and the report                                                         |
 | `web/src/pages/`             | The public site. It shows recordings and never reaches a machine                                                  |
 | `web/src/console/`           | The owner's console. Everything in it is live                                                                     |
+| `results/`                   | What the live runs recorded. Only programs write there                                                            |
+| `deploy/`                    | Examples for systemd, nginx and virtax's `cluster.toml`                                                           |
+| `e2e/`                       | The browser tests                                                                                                 |
+| `scripts/`                   | `npm run check` and its parts, and the tests that hold the documents to the code                                  |
 
 ## Choices worth knowing
 
-- **One process and one SQLite file.** Work is done in rounds, twice a second. Each round reads the database, so a crash loses nothing but the time since the last round. Two things do not wait for a round: a capture starts when the step asks for it, and machines are removed next to the rounds, because stopping one takes seconds.
+- **One process and one SQLite file.** Work is done in rounds, twice a second. Each round reads the database, so a crash loses nothing but the time since the last round. What can take long does not hold a round up. A capture starts when the step asks for it. Questions to GitHub and the removal of machines go on next to the rounds, because either can take many seconds. The lock that keeps a second controller out is renewed by a timer of its own.
 - **Write first, then call.** A request to virtax is stored, with an id that also becomes a label, before it is sent. If the answer is lost, the label finds what was made.
 - **States are closed sets.** A change of state that is not in the table in `contract/src/states.ts` throws an error.
 - **Evidence switches features on.** What was shown on a cluster is stored with the cluster's build. After an upgrade it has to be shown again.

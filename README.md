@@ -113,7 +113,7 @@ npm run build
 npm start          # http://127.0.0.1:8787
 ```
 
-This contacts nothing outside your computer. `npm run check` runs every check that needs no cluster. The CI of this repository runs the same ones. It has no access to a cluster, so the live runs were started by hand.
+This contacts nothing outside your computer. `npm run check` runs the checks that need neither a cluster nor a browser: secret scan, format, lint, types, build and tests. The browser tests are `npm run test:e2e`, after `npx playwright install chromium`. The CI of this repository runs both, looks for vulnerable packages, and builds and tests the two images when they change. It has no access to a cluster, so the live runs were started by hand.
 
 ## Run it on a cluster
 
@@ -189,16 +189,17 @@ A capture holds everything the job's machine held, so treat it as a secret.
 
 ## What is supported
 
-| State                   | What                                                                                                                                                                           |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Shown on a real cluster | `run:` steps on Linux x86-64, inspection, the terminal, replays, a source change from the same branch, several jobs at once, recovery after a crash or a restart of the server |
-| Built, but tried less   | The buttons on GitHub's check, and capture modes other than `full-history` and `rolling`. They have tests, and no live run in the [evidence](docs/capabilities.md)             |
-| Not supported           | Steps that use an action, container jobs, service containers, Windows, macOS and arm64 runners, more than one server                                                           |
-| Refused on purpose      | Pull requests, forks, branches and workflows that were not enrolled, and jobs with secrets, as far as the owner says so: Midstep cannot see whether a workflow uses one        |
+| State                   | What                                                                                                                                                                                               |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shown on a real cluster | `run:` steps on Linux x86-64, every capture mode, inspection, the terminal, replays, replays with a source change, several jobs at once, recovery after a crash or a restart of the server         |
+| Built, but tried less   | Two things that a person does: the buttons on GitHub's check, and naming a commit of the branch as the source change. The change in our live runs is a patch from this repository. Both have tests |
+| Not supported           | Steps that use an action, container jobs, service containers, Windows, macOS and arm64 runners, more than one server                                                                               |
+| Refused on purpose      | Pull requests, forks, branches and workflows that were not enrolled, and jobs with secrets, as far as the owner says so: Midstep cannot see whether a workflow uses one                            |
 
-One line opts a job in:
+Two things opt a job in, the runner and the shell:
 
 ```yaml
+runs-on: [self-hosted, midstep]
 defaults:
   run:
     shell: /opt/midstep/bin/midstep-shell {0}
