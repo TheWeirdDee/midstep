@@ -37,7 +37,7 @@ export function Meters({ limits, all = false }: { limits: LimitsView; all?: bool
       <Meter name="Points" {...limits.points} words={of(limits.points.used, limits.points.cap)} />
       <Meter name="Memory" {...limits.memoryMiB} words={of(gib(limits.memoryMiB.used), gib(limits.memoryMiB.cap), ' GiB')} />
       {all && <Meter name="CPUs" {...limits.cpus} words={of(limits.cpus.used, limits.cpus.cap)} />}
-      <div>
+      <div className="count">
         <dt>Waiting for room</dt>
         <dd>
           <span className="amount">{limits.queued}</span>

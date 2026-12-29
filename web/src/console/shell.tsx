@@ -1,6 +1,6 @@
 import '../styles/console.css';
 import type { MeResponse } from '@midstep/contract';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { send, useAction, useLoad } from '../api.ts';
 import { OwnerContext, useOwner, useStatus } from '../session.tsx';
@@ -119,11 +119,25 @@ function Side() {
   // On a phone the menu is open for one page only: whoever goes to another one wants to see that.
   const [openAt, setOpenAt] = useState<string | null>(null);
   const open = openAt === pathname;
+  const button = useRef<HTMLButtonElement>(null);
+  const here = PAGES.findLast(([to]) => pathname === to || pathname.startsWith(`${to}/`))?.[1];
   return (
-    <aside className="side" aria-label="Console">
+    <aside
+      className="side"
+      aria-label="Console"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !open) return;
+        setOpenAt(null);
+        button.current?.focus();
+      }}
+    >
       <div className="head">
         <Brand to="/app" />
+        <span className="here" aria-hidden="true">
+          {here}
+        </span>
         <button
+          ref={button}
           type="button"
           className="menu"
           aria-expanded={open}
@@ -134,7 +148,6 @@ function Side() {
         </button>
       </div>
       <div id="console-menu" className={open ? 'open' : undefined}>
-        <Connection />
         <nav aria-label="Console">
           {PAGES.map(([to, name]) => (
             <NavLink key={to} to={to} end={to === '/app'}>
@@ -143,7 +156,8 @@ function Side() {
           ))}
         </nav>
         <div className="foot">
-          <a href="/">Public site</a>
+          <Connection />
+          <Link to="/">Public site</Link>
           <span className="who" title="Signed in">
             {me.user.login}
           </span>
@@ -178,7 +192,7 @@ function Connection() {
         <Mark tone="busy">Asking the cluster</Mark>
       ) : data.infrastructure.connected ? (
         <>
-          <Mark tone="plain">Cluster connected</Mark>
+          <Mark tone="good">Cluster connected</Mark>
           {data.infrastructure.build !== null && <span className="mono">{data.infrastructure.build}</span>}
         </>
       ) : (

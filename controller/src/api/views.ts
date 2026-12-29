@@ -42,7 +42,7 @@ export class Views {
     };
   }
 
-  jobSummary(job: JobRow): JobSummary {
+  jobSummary(job: JobRow, now: number): JobSummary {
     const repo = this.#db.prepare('SELECT full_name FROM repos WHERE id = ?').get(job.repo_id) as { full_name: string };
     return {
       id: job.id,
@@ -58,10 +58,19 @@ export class Views {
       coveredSteps: (
         this.#db.prepare(`SELECT COUNT(*) AS n FROM steps WHERE job_id = ? AND coverage = 'observed'`).get(job.id) as { n: number }
       ).n,
+      demo: this.#isDemo(job.id),
+      kept: this.#kept(job.id, now),
       queuedAt: iso(job.queued_at),
       startedAt: isoOrNull(job.started_at),
       finishedAt: isoOrNull(job.finished_at),
     };
+  }
+
+  #kept(jobId: string, now: number): JobSummary['kept'] {
+    const points = this.#db.prepare(`SELECT * FROM points WHERE job_id = ? AND state = 'ready'`).all(jobId) as PointRow[];
+    const usable = points.filter((point) => unusable(point, now) === null);
+    const ends = usable.flatMap((point) => point.expires_at ?? []);
+    return { points: usable.length, until: ends.length === 0 ? null : iso(Math.min(...ends)) };
   }
 
   jobDetail(job: JobRow, now: number): JobDetail {
@@ -73,7 +82,7 @@ export class Views {
       .prepare('SELECT * FROM inspection_sessions WHERE job_id = ? ORDER BY created_at DESC')
       .all(job.id) as SessionRow[];
     return {
-      job: this.jobSummary(job),
+      job: this.jobSummary(job, now),
       steps: steps.map((step) => this.step(step, now)),
       batches: batches.map((batch) => this.batch(batch)),
       sessions: sessions.map((session) => this.session(session)),

@@ -1,11 +1,12 @@
 import type { FailureView, Feature, OverviewResponse, PointView, ReposResponse } from '@midstep/contract';
 import { Link } from 'react-router';
-import { useLoad } from '../api.ts';
-import { brief, duration, short } from '../format.ts';
+import { useLoad, useNow } from '../api.ts';
+import { brief, duration, githubUrl, reason, short } from '../format.ts';
+import { closed, standing, usable } from '../points.ts';
 import { useBlocker, useStatus } from '../session.tsx';
-import { Action, Countdown, Loading, Mark, Page, Problem, State } from '../ui.tsx';
+import { Action, Countdown, Demo, Loading, Mark, Page, Problem, Standings, State } from '../ui.tsx';
 import { EnrollForm } from './enroll.tsx';
-import { RunLine } from './lines.tsx';
+import { Heads, RunLine } from './lines.tsx';
 import { CleanupNotice, Meters } from './meters.tsx';
 
 export default function Overview() {
@@ -19,12 +20,7 @@ export default function Overview() {
       {loading && <Loading what="the overview" />}
       {error !== null && <Problem error={error} retry={reload} />}
       {repos.error !== null && <Problem error={repos.error} retry={repos.reload} />}
-      {data !== null && (
-        <>
-          <CleanupNotice cleanup={data.cleanup} />
-          <Meters limits={data.limits} />
-        </>
-      )}
+      {data !== null && <CleanupNotice cleanup={data.cleanup} />}
       {repos.data?.repos.length === 0 ? (
         <section aria-labelledby="enroll">
           <h2 id="enroll">Add a repository</h2>
@@ -40,17 +36,25 @@ export default function Overview() {
               <strong>No job has arrived yet.</strong>
             </p>
             <p>
-              Start the enrolled workflow by hand on GitHub. Its job has to ask for a runner with the label <code>midstep</code>.
+              Start the enrolled workflow by hand on GitHub. Its job has to ask for a runner with the label <code>midstep</code>. Until
+              then, <Link to="/walkthrough">a recorded job</Link> shows what a failed one looks like.
             </p>
           </div>
         ) : (
           <>
-            <Failures failures={data.failures} />
+            <div className="first-look">
+              <Failures failures={data.failures} />
+              <section aria-labelledby="use">
+                <h2 id="use">In use now</h2>
+                <Meters limits={data.limits} />
+              </section>
+            </div>
             <section aria-labelledby="recent">
               <header className="bar">
                 <h2 id="recent">Recent runs</h2>
                 <Link to="/app/runs">All runs</Link>
               </header>
+              <Heads />
               <ul className="lines">
                 {data.recent.map((run) => (
                   <RunLine key={run.key} run={run} />
@@ -64,22 +68,26 @@ export default function Overview() {
   );
 }
 
-const usable = ({ step }: FailureView) => step?.points.some((p) => p.usable) === true;
-
 function Failures({ failures }: { failures: readonly FailureView[] }) {
+  const now = useNow(failures.flatMap(({ step }) => step?.points.map((p) => p.expiresAt) ?? []));
   const [first, ...rest] = failures;
   if (first === undefined) {
     return (
       <section aria-labelledby="failed">
         <h2 id="failed">Failures</h2>
-        <p className="muted">No job has failed here so far.</p>
+        <p className="muted">
+          No job has failed here so far, so there is nothing to open. <Link to="/walkthrough">A recorded job</Link> shows what there would
+          be.
+        </p>
       </section>
     );
   }
   return (
     <section aria-labelledby="failed">
-      <h2 id="failed">{usable(first) ? 'Failed, and can still be opened' : 'The last failure'}</h2>
-      <Failure failure={first} />
+      <h2 id="failed">
+        {first.step?.points.some((p) => usable(p, now)) === true ? 'Failed, and can still be opened' : 'No retained checkpoints'}
+      </h2>
+      <Failure failure={first} now={now} />
       {rest.length > 0 && (
         <ul className="lines">
           {rest.map(({ job, step }) => (
@@ -105,12 +113,13 @@ function Failures({ failures }: { failures: readonly FailureView[] }) {
 }
 
 /** The way from the job to its failure, and what can be opened from there. */
-function Failure({ failure: { job, step } }: { failure: FailureView }) {
+function Failure({ failure: { job, step }, now }: { failure: FailureView; now: number }) {
   const off = { inspect: useBlocker('inspect'), replay: useBlocker('replay') };
   const point = (role: PointView['role']) => step?.points.find((p) => p.role === role);
   const [before, after] = [point('pre'), point('failure')];
   const base = `/app/runs/${job.id}`;
-  const ends = step?.points.flatMap((p) => (p.usable && p.expiresAt !== null ? [p.expiresAt] : [])).sort((a, b) => a.localeCompare(b))[0];
+  const ends = step?.points.flatMap((p) => (usable(p, now) ? [p.expiresAt ?? ''] : [])).sort((a, b) => a.localeCompare(b))[0];
+  const url = githubUrl(job.runUrl);
   const name = step === null ? 'A step without a point' : (step.name ?? `Covered step ${step.ordinal}`);
   return (
     <article className="failure" aria-label={job.name}>
@@ -118,6 +127,7 @@ function Failure({ failure: { job, step } }: { failure: FailureView }) {
         <h3>
           <Link to={base}>{job.name}</Link>
         </h3>
+        {job.demo && <Demo />}
         <span className="muted">
           {job.repo}
           {job.headSha !== null && (
@@ -131,6 +141,8 @@ function Failure({ failure: { job, step } }: { failure: FailureView }) {
         <span className="until">
           {ends === undefined ? (
             <Mark tone="off">History only</Mark>
+          ) : ends === '' ? (
+            'Can be opened'
           ) : (
             <>
               Can be opened for <Countdown until={ends} />
@@ -139,42 +151,63 @@ function Failure({ failure: { job, step } }: { failure: FailureView }) {
         </span>
       </header>
       <ol className="way" aria-label="How it failed">
-        <Station kind={before} role="Point before" />
+        <Station kind={before} now={now} role="Point before" />
         <li className="broke">
           <strong>{name}</strong>
-          <span className="bad">{step === null || step.exitCode === null ? 'failed' : `exit ${step.exitCode}`}</span>
+          <span className="bad">
+            {step === null || step.exitCode === null
+              ? job.errorCode === null
+                ? 'failed'
+                : reason(job.errorCode)
+              : `exit ${step.exitCode}`}
+          </span>
           {step !== null && step.durationMs !== null && <span className="muted">{duration(step.durationMs)}</span>}
         </li>
-        <Station kind={after} role="Point after" />
+        <Station kind={after} now={now} role="Point after" />
       </ol>
       <div className="does">
-        {step !== null && ends !== undefined && (
+        {ends === undefined ? (
+          <p className="muted">
+            {step === null
+              ? 'Midstep saw no step of it fail, so there was nothing to open.'
+              : 'This was the last job to fail. Its points are gone, so no copy can start from it. A new failure brings new ones.'}{' '}
+            <Link to="/walkthrough">See a recorded one</Link>
+          </p>
+        ) : (
           <>
             <Action
               first
-              to={`${base}/inspect?step=${step.id}`}
-              blocked={off.inspect ?? closed(after, 'There is no point after this step.')}
+              to={`${base}/inspect?step=${step!.id}`}
+              blocked={off.inspect ?? closed(after, now, 'There is no point after this step.')}
             >
               Open the failed machine
             </Action>
-            <Action to={`${base}/replays?step=${step.id}`} blocked={off.replay ?? closed(before, 'There is no point before this step.')}>
+            <Action
+              to={`${base}/replays?step=${step!.id}`}
+              blocked={off.replay ?? closed(before, now, 'There is no point before this step.')}
+            >
               Run this step again
             </Action>
           </>
         )}
         <Link to={base}>Details</Link>
+        {url !== null && (
+          <a href={url} rel="noreferrer">
+            On GitHub
+          </a>
+        )}
       </div>
     </article>
   );
 }
-const closed = (point: PointView | undefined, missing: string) => (point === undefined ? missing : point.unusableReason);
 
-function Station({ kind, role }: { kind: PointView | undefined; role: string }) {
+function Station({ kind, role, now }: { kind: PointView | undefined; role: string; now: number }) {
   return (
-    <li className={kind?.usable === true ? 'kept' : 'gone'}>
+    <li className={usable(kind, now) ? 'kept' : 'gone'}>
       <strong>{role}</strong>
       <span className="muted">
-        {kind === undefined ? 'None' : kind.usable ? (kind.readyMs === null ? 'Ready' : `Ready after ${duration(kind.readyMs)}`) : 'Gone'}
+        <Standings is={standing(kind, now)} />
+        {usable(kind, now) && kind?.readyMs != null && <> after {duration(kind.readyMs)}</>}
       </span>
     </li>
   );

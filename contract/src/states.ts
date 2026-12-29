@@ -53,6 +53,10 @@ export type BatchState = (typeof BATCH_STATES)[number];
 export const SESSION_STATES = ['queued', 'opening', 'ready', 'closing', 'closed', 'expired', 'canceled', 'failed'] as const;
 export type SessionState = (typeof SESSION_STATES)[number];
 
+/** How a whole workflow run stands: `incomplete` is one that has jobs which neither passed nor failed. */
+export const RUN_OUTCOMES = ['active', 'failed', 'incomplete', 'passed'] as const;
+export type RunOutcome = (typeof RUN_OUTCOMES)[number];
+
 export const RESOURCE_KINDS = ['network', 'disk', 'machine', 'point'] as const;
 export type ResourceKind = (typeof RESOURCE_KINDS)[number];
 

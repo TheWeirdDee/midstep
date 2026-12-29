@@ -1,84 +1,172 @@
-import type { JobDetail, ProbeResult, SessionView } from '@midstep/contract';
+import type { JobDetail, ProbeResult, SessionView, StepView } from '@midstep/contract';
 import { isTerminal } from '@midstep/contract/states';
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { send, useAction, useLoad } from '../api.ts';
+import { send, useAction, useLoad, useNow } from '../api.ts';
 import { duration, reason } from '../format.ts';
+import { closed } from '../points.ts';
 import { useBlocker, useOwner, useStatus } from '../session.tsx';
 import { Terminal } from './terminal.tsx';
-import { Confirm, Countdown, Loading, Output, Page, Problem, State, Time } from '../ui.tsx';
+import { Confirm, Countdown, Demo, Loading, Output, Page, Problem, State, Time } from '../ui.tsx';
 import { stepName } from './run.tsx';
+
+const failurePoint = (step: StepView) => step.points.find((p) => p.role === 'failure');
 
 export default function Inspect() {
   const { jobId } = useParams();
   const [query, setQuery] = useSearchParams();
-  const run = useLoad<JobDetail>(`/api/jobs/${jobId}`);
+  const run = useLoad<JobDetail>(`/api/jobs/${jobId}`, () => 20_000);
   // A link names the session. Without one, the page goes back to a session that is still open.
   const chosen = query.get('session') ?? run.data?.sessions.find((s) => !isTerminal('session', s.state))?.id ?? null;
+  const failed = run.data?.steps.filter((s) => failurePoint(s) !== undefined) ?? [];
+  const from = run.data?.sessions.find((s) => s.id === chosen)?.pointId;
+  const step = failed.find((s) => failurePoint(s)?.id === from) ?? failed.find((s) => s.id === query.get('step')) ?? failed.at(-1);
+  const open = (id: string) => {
+    setQuery({ session: id }, { replace: true });
+    run.reload();
+  };
   return (
     <Page title="The failed machine" tab="Failed machine" above={<Link to={`/app/runs/${jobId}`}>{run.data?.job.name ?? 'The run'}</Link>}>
       {run.loading && <Loading what="the run" />}
       {run.error !== null && <Problem error={run.error} retry={run.reload} />}
+      {run.data !== null && step !== undefined && <Original run={run.data} step={step} />}
       {run.data !== null &&
-        (chosen === null ? (
-          <Open run={run.data} step={query.get('step')} onOpen={(id) => setQuery({ session: id }, { replace: true })} />
+        (chosen !== null ? (
+          <Session key={chosen} id={chosen} run={run.data} step={step} onOpen={open} reloadRun={run.reload} />
+        ) : step === undefined ? (
+          <p className="notice">No covered step of this run has a point after it, so there is no failed machine to open.</p>
         ) : (
-          <Session
-            key={chosen}
-            id={chosen}
-            again={() => setQuery({ step: query.get('step') ?? '' }, { replace: true })}
-            reloadRun={run.reload}
-          />
+          <section aria-labelledby="open" className="opening">
+            <h2 id="open">Open a copy of it</h2>
+            <p>
+              A new machine starts from the point after the step, with the processes, the database and the files as they were. It has no
+              network. It is deleted when you end it or when its time is up.
+            </p>
+            <OpenCopy run={run.data} step={step} label="Open the failed machine" onOpen={open} reload={run.reload} />
+            <Before run={run.data} />
+          </section>
         ))}
     </Page>
   );
 }
 
-function Open({ run, step: wanted, onOpen }: { run: JobDetail; step: string | null; onOpen: (id: string) => void }) {
+/** Copies that were opened from this run earlier. */
+function Before({ run }: { run: JobDetail }) {
+  if (run.sessions.length === 0) return null;
+  return (
+    <div className="earlier">
+      <h3>Opened before</h3>
+      <ul className="list">
+        {run.sessions.map((session) => (
+          <li key={session.id}>
+            <Time iso={session.createdAt} date /> <State of="session" is={session.state} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** What happened on GitHub. Nothing on this page can change it, so it stays in sight. */
+function Original({ run: { job }, step }: { run: JobDetail; step: StepView }) {
+  return (
+    <dl className="facts original">
+      <div>
+        <dt>Step that failed</dt>
+        <dd>
+          {stepName(step)} {job.demo && <Demo />}
+        </dd>
+      </div>
+      <div>
+        <dt>In the original job</dt>
+        <dd>
+          <State of="step" is={step.state} />
+          {step.exitCode !== null && <span className="mono">exit {step.exitCode}</span>}
+          {step.durationMs !== null && <span className="mono muted">{duration(step.durationMs)}</span>}
+        </dd>
+      </div>
+      <div>
+        <dt>The original job</dt>
+        <dd>
+          <State of="job" is={job.state} />
+          <span className="muted">Nothing here changes it</span>
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
+/** Starts a copy, or says why none can be started. What the page knew may be old, so a refusal makes it ask again. */
+function OpenCopy({
+  run,
+  step,
+  label,
+  onOpen,
+  reload,
+}: {
+  run: JobDetail;
+  step: StepView;
+  label: string;
+  onOpen: (id: string) => void;
+  reload: () => void;
+}) {
   const { me } = useOwner();
-  const { busy, error, run: act } = useAction();
+  const { busy, error, run: act } = useAction(reload);
   const off = useBlocker('inspect');
   const [key] = useState(() => crypto.randomUUID());
-  const failed = run.steps.filter((s) => s.points.some((p) => p.role === 'failure'));
-  const step = failed.find((s) => s.id === wanted) ?? failed.at(-1);
-  if (step === undefined) {
-    return <p className="notice">No covered step of this run has a point after it, so there is no failed machine to open.</p>;
-  }
-  const blocked = off ?? step.points.find((p) => p.role === 'failure')?.unusableReason ?? null;
+  const why = useId();
+  const point = failurePoint(step);
+  const now = useNow([point?.expiresAt]);
+  const blocked = off ?? closed(point, now, 'There is no point after this step.');
   return (
     <>
-      <p>
-        Starts a copy of the machine as it was when “{stepName(step)}” failed. The copy has no network. It is deleted when you end it or
-        when its time is up.
-      </p>
-      {blocked !== null && <p className="notice">{blocked}</p>}
       {error !== null && <Problem error={error} />}
-      <button
-        type="button"
-        className="first"
-        disabled={busy || blocked !== null}
-        onClick={() =>
-          act(async () => {
-            const session = await send<SessionView>(
-              me.csrfToken,
-              'POST',
-              `/api/jobs/${run.job.id}/steps/${step.id}/inspect`,
-              undefined,
-              key,
-            );
-            onOpen(session.id);
-          })
-        }
-      >
-        {busy ? 'Asking…' : 'Open the failed machine'}
-      </button>
+      <div className="does">
+        <button
+          type="button"
+          className="first"
+          disabled={busy || blocked !== null}
+          aria-describedby={why}
+          onClick={() =>
+            act(async () => {
+              const path = `/api/jobs/${run.job.id}/steps/${step.id}/inspect`;
+              onOpen((await send<SessionView>(me.csrfToken, 'POST', path, undefined, key)).id);
+            })
+          }
+        >
+          {busy ? 'Asking…' : label}
+        </button>
+        <span id={why} className="muted">
+          {blocked ?? (
+            <>
+              {point?.expiresAt != null && (
+                <>
+                  The point is deleted in <Countdown until={point.expiresAt} />.
+                </>
+              )}
+            </>
+          )}
+        </span>
+      </div>
     </>
   );
 }
 
 const PACE: Partial<Record<SessionView['state'], number>> = { queued: 1_500, opening: 1_000, closing: 1_000, ready: 5_000 };
 
-function Session({ id, again, reloadRun }: { id: string; again: () => void; reloadRun: () => void }) {
+function Session({
+  id,
+  run,
+  step,
+  onOpen,
+  reloadRun,
+}: {
+  id: string;
+  run: JobDetail;
+  step: StepView | undefined;
+  onOpen: (id: string) => void;
+  reloadRun: () => void;
+}) {
   const { me } = useOwner();
   const {
     data: session,
@@ -86,17 +174,23 @@ function Session({ id, again, reloadRun }: { id: string; again: () => void; relo
     loading,
     reload,
   } = useLoad<SessionView>(`/api/sessions/${id}`, (s) => (s === null ? 3_000 : (PACE[s.state] ?? null)));
-  const { busy, error: failed, run: act } = useAction();
+  const { busy, error: failed, run: act } = useAction(reload);
   const terminalOff = useBlocker('terminal');
+  const over = session !== null && isTerminal('session', session.state);
+  // The point may have ended while the copy was open, and the button below depends on it.
+  useEffect(() => {
+    if (over) reloadRun();
+  }, [over, reloadRun]);
+  const again = step !== undefined && <OpenCopy run={run} step={step} label="Open another copy" onOpen={onOpen} reload={reloadRun} />;
   if (session === null) {
     return (
       <>
         {loading && <Loading what="the session" />}
         {error !== null && <Problem error={error} retry={reload} />}
+        {error?.status === 404 && again}
       </>
     );
   }
-  const over = isTerminal('session', session.state);
   return (
     <>
       {error !== null && <Problem error={error} retry={reload} />}
@@ -107,6 +201,7 @@ function Session({ id, again, reloadRun }: { id: string; again: () => void; relo
           {session.errorCode !== null && <> {reason(session.errorCode)}</>}
           {session.state === 'queued' && <> It opens when another machine has ended.</>}
           {session.state === 'closing' && <> The copy is being deleted.</>}
+          {over && session.errorCode === null && <> The copy is gone, and so is everything that was done in it.</>}
         </p>
         {session.state === 'ready' && (
           <p>
@@ -132,24 +227,14 @@ function Session({ id, again, reloadRun }: { id: string; again: () => void; relo
       </div>
       {session.state === 'ready' && (
         <div className="bench">
-          <Probes session={session} />
+          <Probes session={session} reload={reload} />
           <section aria-labelledby="terminal">
             <h2 id="terminal">Terminal</h2>
-            {terminalOff === null ? <Terminal sessionId={id} /> : <p className="notice">{terminalOff}</p>}
+            {terminalOff === null ? <Terminal sessionId={id} gone={reload} /> : <p className="notice">{terminalOff}</p>}
           </section>
         </div>
       )}
-      {over && (
-        <button
-          type="button"
-          onClick={() => {
-            reloadRun();
-            again();
-          }}
-        >
-          Open another copy
-        </button>
-      )}
+      {over && again}
     </>
   );
 }
@@ -171,17 +256,31 @@ function Isolation() {
   );
 }
 
-function Probes({ session }: { session: SessionView }) {
+function Probes({ session, reload }: { session: SessionView; reload: () => void }) {
   const { me } = useOwner();
-  const { busy, error, run } = useAction();
+  const { busy, error, run } = useAction(reload);
   const [result, setResult] = useState<ProbeResult | null>(null);
   const [asked, setAsked] = useState<string | null>(null);
   const output = useRef<HTMLPreElement>(null);
   const title = session.probes.find((p) => p.key === result?.probe)?.title;
+  const ask = useCallback(
+    (probe: string, then?: () => void) =>
+      run(async () => {
+        setAsked(probe);
+        setResult(await send<ProbeResult>(me.csrfToken, 'POST', `/api/sessions/${session.id}/probe`, { probe }));
+        then?.();
+      }),
+    [run, me.csrfToken, session.id],
+  );
+  // The first question is asked without a click. Somebody who opens a failed machine wants to see what is in it.
+  const first = session.probes[0]?.key;
+  useEffect(() => {
+    if (first !== undefined) ask(first);
+  }, [first, ask]);
   return (
     <section aria-labelledby="look">
       <h2 id="look">Look around</h2>
-      <p>Each of these runs one fixed, read-only command in the copy.</p>
+      <p className="muted">Each of these runs one fixed, read-only command in the copy.</p>
       <div className="probes">
         <ul>
           {session.probes.map((probe) => (
@@ -190,13 +289,7 @@ function Probes({ session }: { session: SessionView }) {
                 type="button"
                 aria-pressed={result?.probe === probe.key}
                 disabled={busy}
-                onClick={() => {
-                  setAsked(probe.key);
-                  run(async () => {
-                    setResult(await send<ProbeResult>(me.csrfToken, 'POST', `/api/sessions/${session.id}/probe`, { probe: probe.key }));
-                    output.current?.focus();
-                  });
-                }}
+                onClick={() => ask(probe.key, () => output.current?.focus())}
               >
                 {busy && asked === probe.key ? 'Asking…' : probe.title}
               </button>
@@ -205,6 +298,7 @@ function Probes({ session }: { session: SessionView }) {
         </ul>
         <div className="answer" aria-live="polite">
           {error !== null && <Problem error={error} />}
+          {result === null && error === null && <Loading what="the answer" />}
           {result !== null && (
             <>
               <Output box={output} label={title ?? 'Output'}>

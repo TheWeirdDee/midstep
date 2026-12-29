@@ -1,9 +1,10 @@
-import { RUN_OUTCOMES, type RunOutcome, type RunsResponse } from '@midstep/contract';
+import type { RunsResponse } from '@midstep/contract';
+import { RUN_OUTCOMES, type RunOutcome } from '@midstep/contract/states';
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useLoad } from '../api.ts';
 import { Choice, Loading, Page, Problem } from '../ui.tsx';
-import { RunLine } from './lines.tsx';
+import { Heads, RunLine } from './lines.tsx';
 
 const NAMES = { all: 'All', failed: 'Failed', active: 'Running', incomplete: 'Incomplete', passed: 'Passed' } as const;
 type Shown = keyof typeof NAMES;
@@ -49,10 +50,25 @@ export default function Runs() {
       {loading && <Loading what="the runs" />}
       {error !== null && <Problem error={error} retry={reload} />}
       {data !== null && data.runs.length === 0 && (
-        <p className="notice">{data.counts.all > 0 || q !== '' ? 'No run fits this.' : 'No job has arrived yet.'}</p>
+        <div className="notice">
+          {data.counts.all > 0 || q !== '' ? (
+            <p>No run fits this.</p>
+          ) : (
+            <>
+              <p>
+                <strong>No job has arrived yet.</strong>
+              </p>
+              <p>
+                Start an enrolled workflow on GitHub. Its job has to ask for a runner with the label <code>midstep</code>.{' '}
+                <Link to="/docs/github-app">How to set that up</Link>
+              </p>
+            </>
+          )}
+        </div>
       )}
       {data !== null && data.runs.length > 0 && (
         <>
+          <Heads />
           <ul className="lines" aria-label="Runs">
             {data.runs.map((run) => (
               <RunLine key={run.key} run={run} open={open === run.key} toggle={() => change({ open: open === run.key ? null : run.key })} />

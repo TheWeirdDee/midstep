@@ -1,12 +1,13 @@
 import type { JobDetail, PointView, StepView } from '@midstep/contract';
 import { jobEnded } from '@midstep/contract/states';
 import { Link, useParams } from 'react-router';
-import { send, useAction, useLoad } from '../api.ts';
+import { send, useAction, useLoad, useNow } from '../api.ts';
 import { duration, githubUrl, reason, short } from '../format.ts';
+import { closed, standing, usable } from '../points.ts';
 import { ReplayGroups } from '../replays.tsx';
 import { useBlocker, useOwner } from '../session.tsx';
 import { Timetable, type Diamond, type Stop } from '../timetable.tsx';
-import { Action, captured, Confirm, Countdown, Loading, Mark, MODES, Page, Problem, State, Time } from '../ui.tsx';
+import { Action, captured, Confirm, Countdown, Demo, Loading, Mark, MODES, Page, Problem, Standings, State, Time } from '../ui.tsx';
 
 export const stepName = (step: StepView): string => step.name ?? `Covered step ${step.ordinal}`;
 const point = (step: StepView, role: PointView['role']) => step.points.find((p) => p.role === role);
@@ -30,12 +31,24 @@ export default function Run() {
       above={<Link to="/app/runs">Runs</Link>}
       lead={
         <span role="status">
-          <State of="job" is={data.job.state} />
-          {data.job.errorCode !== null && <span className="under">{reason(data.job.errorCode)}</span>}
+          <State of="job" is={data.job.state} /> {data.job.demo && <Demo />}
         </span>
+      }
+      actions={
+        githubUrl(data.job.runUrl) !== null && (
+          <a className="button" href={githubUrl(data.job.runUrl)!} rel="noreferrer">
+            Run on GitHub
+          </a>
+        )
       }
     >
       {error !== null && <Problem error={error} retry={reload} />}
+      {data.job.errorCode !== null && (
+        <p className="notice bad">
+          <strong>{data.job.state === 'infra_error' ? 'This was not the job’s own failure.' : 'The job did not run to its end.'}</strong>{' '}
+          {reason(data.job.errorCode)}
+        </p>
+      )}
       <div className="halves">
         <div>
           <Kept run={data} />
@@ -52,7 +65,6 @@ export default function Run() {
 }
 
 function Facts({ run: { job } }: { run: JobDetail }) {
-  const url = githubUrl(job.runUrl);
   const ended = jobEnded(job.state);
   return (
     <>
@@ -112,16 +124,6 @@ function Facts({ run: { job } }: { run: JobDetail }) {
             )}
           </dd>
         </div>
-        {url !== null && (
-          <div>
-            <dt>Source</dt>
-            <dd>
-              <a href={url} rel="noreferrer">
-                Run on GitHub
-              </a>
-            </dd>
-          </div>
-        )}
       </dl>
     </>
   );
@@ -129,39 +131,42 @@ function Facts({ run: { job } }: { run: JobDetail }) {
 
 /** Whether anything of this run can still be opened, and for how long. */
 function Kept({ run }: { run: JobDetail }) {
-  if (!jobEnded(run.job.state)) return null;
   const points = run.steps.flatMap((step) => step.points);
+  const now = useNow(points.map((p) => p.expiresAt));
+  if (!jobEnded(run.job.state)) return null;
   if (points.length === 0) return null;
-  const usable = points.filter((p) => p.usable);
-  const ends = usable.flatMap((p) => p.expiresAt ?? []).sort((a, b) => a.localeCompare(b));
-  if (usable.length === 0) {
+  const left = points.filter((p) => usable(p, now));
+  const ends = left.flatMap((p) => p.expiresAt ?? []).sort((a, b) => a.localeCompare(b));
+  if (left.length === 0) {
     return (
-      <p>
-        <Mark tone="off">History only.</Mark> No point of this run is left, so no copy can be started from it.
+      <p className="standing">
+        <span>
+          <Mark tone="off">History only.</Mark> No point of this run is left, so no copy can be started from it. What follows stays.
+        </span>
       </p>
     );
   }
   return (
-    <p>
+    <p className="standing">
       <Mark tone="plain">
-        {usable.length} of {points.length} points can be used.
+        {left.length} of {points.length} points can be used.
       </Mark>
       {ends[0] !== undefined && (
         <>
-          {' '}
-          The first is deleted in <Countdown until={ends[0]} />, at <Time iso={ends[0]} date />.
+          <span className="muted">
+            The first is deleted in <Countdown until={ends[0]} />, at <Time iso={ends[0]} date />.
+          </span>
         </>
       )}
     </p>
   );
 }
 
-function PointCell({ point: p }: { point: PointView | undefined }) {
-  if (p === undefined) return <span className="muted">None</span>;
+function PointCell({ point: p, now }: { point: PointView | undefined; now: number }) {
   return (
     <>
-      <State of="point" is={p.state} />
-      {p.readyMs !== null && <span className="mono">{duration(p.readyMs)}</span>}
+      <Standings is={standing(p, now)} />
+      {p?.readyMs != null && <span className="mono muted">{duration(p.readyMs)}</span>}
     </>
   );
 }
@@ -169,6 +174,7 @@ function PointCell({ point: p }: { point: PointView | undefined }) {
 function Steps({ run }: { run: JobDetail }) {
   const inspect = useBlocker('inspect');
   const replay = useBlocker('replay');
+  const now = useNow(run.steps.flatMap((step) => step.points.map((p) => p.expiresAt)));
   if (run.steps.length === 0) {
     return (
       <section aria-labelledby="steps">
@@ -212,13 +218,16 @@ function Steps({ run }: { run: JobDetail }) {
             state: step.state,
             name: stepName(step),
             note: <State of="step" is={step.state} />,
-            before: <PointCell point={point(step, 'pre')} />,
+            before: <PointCell point={point(step, 'pre')} now={now} />,
             ran: step.durationMs === null ? null : <span className="mono">{duration(step.durationMs)}</span>,
             exit: step.exitCode === null ? null : <span className={step.exitCode === 0 ? 'mono' : 'mono bad'}>{step.exitCode}</span>,
-            after: <PointCell point={point(step, 'failure')} />,
+            after:
+              step.state === 'failed' || point(step, 'failure') !== undefined ? (
+                <PointCell point={point(step, 'failure')} now={now} />
+              ) : null,
             bar: share(step),
-            diamonds: { before: diamond(point(step, 'pre')), after: diamond(point(step, 'failure')) },
-            ...(sidings(run, step, { inspect, replay }) ?? {}),
+            diamonds: { before: diamond(point(step, 'pre'), now), after: diamond(point(step, 'failure'), now) },
+            ...(sidings(run, step, now, { inspect, replay }) ?? {}),
           };
         })}
       />
@@ -226,7 +235,8 @@ function Steps({ run }: { run: JobDetail }) {
   );
 }
 
-const diamond = (p: PointView | undefined): Diamond | undefined => (p === undefined ? undefined : p.usable ? 'kept' : 'gone');
+const diamond = (p: PointView | undefined, now: number): Diamond | undefined =>
+  p === undefined ? undefined : usable(p, now) ? 'kept' : 'gone';
 
 /** Where each step lies between the first start and the last end. Null for a step whose times are not known. */
 function spanOf(steps: readonly StepView[]): (step: StepView) => Stop['bar'] {
@@ -242,27 +252,30 @@ function spanOf(steps: readonly StepView[]): (step: StepView) => Stop['bar'] {
 function sidings(
   run: JobDetail,
   step: StepView,
+  now: number,
   blockers: { inspect: string | null; replay: string | null },
 ): Pick<Stop, 'sidings'> | null {
   if (step.points.length === 0) return null;
   const before = point(step, 'pre');
   const after = point(step, 'failure');
-  const offerReplay = step.state === 'failed' || before?.usable === true;
-  const why = (feature: string | null, p: PointView | undefined, missing: string) =>
-    feature ?? (p === undefined ? missing : p.unusableReason);
+  const offerReplay = step.state === 'failed' || usable(before, now);
   const base = `/app/runs/${run.job.id}`;
   return {
     sidings: (
       <>
         {step.state === 'failed' && (
-          <Action first to={`${base}/inspect?step=${step.id}`} blocked={why(blockers.inspect, after, 'There is no point after this step.')}>
+          <Action
+            first
+            to={`${base}/inspect?step=${step.id}`}
+            blocked={blockers.inspect ?? closed(after, now, 'There is no point after this step.')}
+          >
             Open the failed machine
           </Action>
         )}
         {offerReplay && (
           <Action
             to={`${base}/replays?step=${step.id}`}
-            blocked={why(blockers.replay, before, 'There is no point before this step, so it can be opened but not run again.')}
+            blocked={blockers.replay ?? closed(before, now, 'There is no point before this step, so it can be opened but not run again.')}
           >
             Run this step again
           </Action>
@@ -273,15 +286,15 @@ function sidings(
             {step.points.map((p) => (
               <div key={p.id}>
                 <dt>
-                  {p.role === 'pre' ? 'Before' : 'After'}: <State of="point" is={p.state} />
+                  {p.role === 'pre' ? 'Before' : 'After'}: <Standings is={standing(p, now)} />
                 </dt>
                 <dd>
                   Asked for at <Time iso={p.requestedAt} />
                   {p.acceptMs !== null && <>, accepted after {duration(p.acceptMs)}</>}
                   {p.readyMs !== null && <>, ready after {duration(p.readyMs)}</>}.
                 </dd>
-                {p.unusableReason !== null && <dd>{p.unusableReason}</dd>}
-                {p.usable && p.expiresAt !== null && (
+                {closed(p, now, '') !== null && <dd>{closed(p, now, '')}</dd>}
+                {usable(p, now) && p.expiresAt !== null && (
                   <dd>
                     Deleted at <Time iso={p.expiresAt} date />.
                   </dd>

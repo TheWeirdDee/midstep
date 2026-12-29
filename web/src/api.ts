@@ -1,5 +1,6 @@
 import type { ErrorBody } from '@midstep/contract';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isStale, nextEnd } from './points.ts';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -120,18 +121,46 @@ export function useLoad<T>(path: string | null, every: (data: T | null) => numbe
   return { data: stale ? null : state.data, error: stale ? null : state.error, loading: stale ? path !== null : state.loading, reload };
 }
 
-/** One change at a time, with its error kept for the page to show. */
-export function useAction(): { busy: boolean; error: ApiError | null; run: (work: () => Promise<void>) => void; clear: () => void } {
+/** The time, which moves on when the next of these moments has come. What a page offers can depend on nothing else. */
+export function useNow(times: readonly (string | null | undefined)[]): number {
+  const [now, setNow] = useState(() => Date.now());
+  const next = nextEnd(times, now);
+  useEffect(() => {
+    if (next === null) return undefined;
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.max(0, next - Date.now()) + 50);
+    return () => window.clearTimeout(timer);
+  }, [next]);
+  return now;
+}
+
+/**
+ * One change at a time, with its error kept for the page to show. `stale` is called when the server refused because
+ * things are not as the page showed them, so that the page can ask again.
+ */
+export function useAction(stale?: () => void): {
+  busy: boolean;
+  error: ApiError | null;
+  run: (work: () => Promise<void>) => void;
+  clear: () => void;
+} {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const running = useRef(false);
+  const again = useRef(stale);
+  useEffect(() => {
+    again.current = stale;
+  });
   const run = useCallback((work: () => Promise<void>) => {
     if (running.current) return;
     running.current = true;
     setBusy(true);
     setError(null);
     work()
-      .catch((caught: unknown) => setError(toApiError(caught)))
+      .catch((caught: unknown) => {
+        const refused = toApiError(caught);
+        setError(refused);
+        if (isStale(refused.status)) again.current?.();
+      })
       .finally(() => {
         running.current = false;
         setBusy(false);

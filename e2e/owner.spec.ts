@@ -1,4 +1,23 @@
+import type { JobDetail } from '@midstep/contract';
+import type { Page } from '@playwright/test';
 import { expect, menu, NOBODY, openRun, signIn, test } from './fixtures.ts';
+
+/** From now on the server says that every point of the job has run out. */
+async function runOut(page: Page): Promise<void> {
+  await page.route(/\/api\/jobs\/job_[0-9a-f]+$/, async (route) => {
+    const answer = await route.fetch();
+    const run = (await answer.json()) as JobDetail;
+    for (const step of run.steps) {
+      for (const point of step.points) {
+        Object.assign(point, { state: 'deleted', reason: 'expired', usable: false, unusableReason: 'The retention period ended.' });
+      }
+    }
+    await route.fulfill({ response: answer, json: run });
+  });
+}
+
+/** Longer than any retention time of the test server. */
+const THREE_DAYS_MS = 72 * 3_600_000;
 
 test('somebody who is not signed in sees how to, and why it did not work', async ({ page, quiet }) => {
   quiet.allow.push(NOBODY);
@@ -259,6 +278,107 @@ test('a run whose points have run out is history, and nothing offers to open it'
   await expect(page.getByRole('button', { name: 'Open the failed machine' })).toBeDisabled();
   await page.goto(`${run}/replays`);
   await expect(page.getByRole('button', { name: 'Run it unchanged' })).toBeDisabled();
+});
+
+test('a point that runs out while a page is open closes every way to it', async ({ page }) => {
+  await page.clock.install();
+  await signIn(page);
+  const failure = page.getByRole('article', { name: 'orders' });
+  await expect(failure.getByRole('link', { name: 'Open the failed machine' })).toBeVisible();
+  await page.clock.fastForward(THREE_DAYS_MS);
+  await expect(page.getByRole('heading', { name: 'No retained checkpoints' })).toBeVisible();
+  await expect(failure.getByRole('link', { name: 'Open the failed machine' })).toHaveCount(0);
+
+  await page.clock.setSystemTime(new Date());
+  await page.goto('/app');
+  const run = await openRun(page);
+  await expect(page.getByText('3 of 3 points can be used.')).toBeVisible();
+  await page.clock.fastForward(THREE_DAYS_MS);
+  await expect(page.getByText('History only.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open the failed machine' })).toBeDisabled();
+  await expect(page.getByRole('link', { name: 'Run this step again' })).toHaveCount(0);
+
+  for (const [path, name] of [
+    ['inspect', 'Open the failed machine'],
+    ['replays', 'Run it unchanged'],
+  ] as const) {
+    await page.clock.setSystemTime(new Date());
+    await page.goto(`${run}/${path}`);
+    await expect(page.getByRole('button', { name })).toBeEnabled();
+    await page.clock.fastForward(THREE_DAYS_MS);
+    await expect(page.getByRole('button', { name })).toBeDisabled();
+    await expect(page.getByText('The retention period ended.').first()).toBeVisible();
+  }
+});
+
+test('when a point ran out between the page and the click, the page says so and asks again', async ({ page, quiet }) => {
+  quiet.allow.push(/status of 409/);
+  await signIn(page);
+  const run = await openRun(page);
+  const refusal = { error: { code: 'point_evicted', message: 'The retention period ended.', correlationId: 'test', retryable: false } };
+  for (const [path, api, name] of [
+    ['inspect', '**/steps/*/inspect', 'Open the failed machine'],
+    ['replays', '**/steps/*/replays', 'Run it unchanged'],
+  ] as const) {
+    await page.goto(`${run}/${path}`);
+    const button = page.getByRole('button', { name });
+    await expect(button).toBeEnabled();
+    await page.route(api, (route) => route.fulfill({ status: 409, json: refusal }));
+    await runOut(page);
+    await button.click();
+    await expect(page.getByRole('alert')).toContainText('The retention period ended.');
+    await expect(button).toBeDisabled();
+    // What happened stays, and only the way to a copy is gone.
+    await expect(page.getByRole('link', { name: 'orders' })).toBeVisible();
+    await page.unrouteAll({ behavior: 'wait' });
+  }
+});
+
+test('after a copy has ended, another one is offered only while there is a point for it', async ({ page }) => {
+  await signIn(page);
+  await openRun(page);
+  await page.getByRole('link', { name: 'Open the failed machine' }).click();
+  await page.getByRole('button', { name: 'Open the failed machine' }).click();
+  await expect(page.getByText('Time left:')).toBeVisible({ timeout: 15_000 });
+  await runOut(page);
+  await page.getByRole('button', { name: 'End the session' }).click();
+  await page.getByRole('button', { name: 'Delete the copy' }).click();
+  const another = page.getByRole('button', { name: 'Open another copy' });
+  await expect(another).toBeDisabled({ timeout: 15_000 });
+  await expect(another).toHaveAccessibleDescription('The retention period ended.');
+});
+
+test('what is typed before the terminal is open reaches it, and a lost one can be opened again', async ({ page }) => {
+  await signIn(page);
+  await openRun(page);
+  await page.getByRole('link', { name: 'Open the failed machine' }).click();
+  await page.getByRole('button', { name: 'Open the failed machine' }).click();
+  await expect(page.getByText('Time left:')).toBeVisible({ timeout: 15_000 });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/terminal-ticket', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.getByRole('button', { name: 'Open a terminal' }).click();
+  await expect(page.getByLabel('Command')).toBeFocused();
+  await page.keyboard.type('echo early');
+  await page.keyboard.press('Enter');
+  release();
+  const screen = page.getByRole('log', { name: 'Terminal output' });
+  await expect(screen).toContainText('echo early');
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  const again = page.getByRole('button', { name: 'Connect again' });
+  await expect(again).toBeFocused();
+  await again.click();
+  await page.getByLabel('Command').fill('echo late');
+  await page.keyboard.press('Enter');
+  await expect(screen).toContainText('echo late');
+  // What was there before is still there.
+  await expect(screen).toContainText('echo early');
+  await page.getByRole('button', { name: 'End the session' }).click();
+  await page.getByRole('button', { name: 'Delete the copy' }).click();
+  await expect(page.getByRole('button', { name: 'Open another copy' })).toBeEnabled({ timeout: 15_000 });
 });
 
 test('points, cluster and evidence show what is there now', async ({ page }) => {

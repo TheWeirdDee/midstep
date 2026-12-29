@@ -79,7 +79,8 @@ export class Console {
   }
 
   jobsOf(user: User, key: string): JobsResponse {
-    return { jobs: this.#jobs(user, key).map((job) => this.#d.views.jobSummary(job)) };
+    const now = this.#d.clock.now();
+    return { jobs: this.#jobs(user, key).map((job) => this.#d.views.jobSummary(job, now)) };
   }
 
   #jobs(user: User, key: string): JobRow[] {
@@ -100,7 +101,7 @@ export class Console {
       outcome,
       jobs: jobs.length,
       states,
-      job: this.#d.views.jobSummary(jobs.find((job) => job.state === 'failed') ?? jobs[0]!),
+      job: this.#d.views.jobSummary(jobs.find((job) => job.state === 'failed') ?? jobs[0]!, this.#d.clock.now()),
       queuedAt: iso(jobs[0]!.queued_at),
       finishedAt: outcome === 'active' || ends.includes(null) ? null : iso(Math.max(...(ends as number[]))),
     };
@@ -139,7 +140,7 @@ export class Console {
     );
     return jobs.map((job) => {
       const row = step.get({ job: job.id, now: clock.now() }) as StepRow | undefined;
-      return { job: views.jobSummary(job), step: row === undefined ? null : views.step(row, clock.now()) };
+      return { job: views.jobSummary(job, clock.now()), step: row === undefined ? null : views.step(row, clock.now()) };
     });
   }
 
@@ -210,7 +211,7 @@ export class Console {
         const { id, ordinal, name, state } = views.step(step.get(row.step_id) as StepRow, clock.now());
         return {
           point: views.point(row, clock.now()),
-          job: views.jobSummary(job.get(row.job_id) as JobRow),
+          job: views.jobSummary(job.get(row.job_id) as JobRow, clock.now()),
           step: { id, ordinal, name, state },
         };
       }),

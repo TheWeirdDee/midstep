@@ -7,6 +7,7 @@ import {
   POINT_ROLES,
   POINT_STATES,
   RESOURCE_KINDS,
+  RUN_OUTCOMES,
   SESSION_STATES,
   STEP_STATES,
 } from './states.ts';
@@ -112,6 +113,10 @@ export const jobSummary = z.strictObject({
   effectiveMode: z.enum(CAPTURE_MODES),
   /** Steps that used the Midstep shell. An ended job with none captured nothing, whatever its mode was. */
   coveredSteps: z.number(),
+  /** Of the workflow that Midstep is shown with, or of the driver. Both fail on purpose. */
+  demo: z.boolean(),
+  /** Points that a copy can start from now, and when the first of them is deleted. */
+  kept: z.strictObject({ points: z.number(), until: z.string().nullable() }),
   queuedAt: z.string(),
   startedAt: z.string().nullable(),
   finishedAt: z.string().nullable(),
@@ -210,10 +215,6 @@ export const limitsView = z.strictObject({
   minutes: z.strictObject({ job: z.number(), queue: z.number(), session: z.number(), replay: z.number() }),
 });
 export type LimitsView = z.infer<typeof limitsView>;
-
-/** How a whole workflow run stands: `incomplete` is one that has jobs which neither passed nor failed. */
-export const RUN_OUTCOMES = ['active', 'failed', 'incomplete', 'passed'] as const;
-export type RunOutcome = (typeof RUN_OUTCOMES)[number];
 
 /** The jobs that one workflow run on GitHub sent here. A matrix of forty jobs is one of these. */
 export const runView = z.strictObject({

@@ -3,6 +3,7 @@ import { Component, Suspense, useEffect, useId, useRef, useState, type KeyboardE
 import { Link, useLocation } from 'react-router';
 import type { ApiError } from './api.ts';
 import { clock, countdown, day } from './format.ts';
+import type { Standing } from './points.ts';
 
 export const Brand = ({ to }: { to: string }) => (
   <Link to={to} className="brand">
@@ -387,7 +388,7 @@ export function Split({ parts }: { parts: readonly { tone: Tone; n: number }[] }
   );
 }
 
-type Tone = 'plain' | 'bad' | 'busy' | 'off';
+type Tone = 'plain' | 'good' | 'bad' | 'busy' | 'off';
 /** A state is a shape and a word. The colour only repeats what they say. */
 export function Mark({ tone, children }: { tone: Tone; children: ReactNode }) {
   return <span className={`mark ${tone}`}>{children}</span>;
@@ -398,7 +399,7 @@ const JOB: Record<JobState, [Tone, string]> = {
   provisioning: ['busy', 'Starting a machine'],
   running: ['busy', 'Running'],
   finishing: ['busy', 'Finishing'],
-  passed: ['plain', 'Passed'],
+  passed: ['good', 'Passed'],
   failed: ['bad', 'Failed'],
   canceled: ['off', 'Canceled'],
   expired: ['off', 'Expired in the queue'],
@@ -407,7 +408,7 @@ const JOB: Record<JobState, [Tone, string]> = {
 const STEP: Record<StepState, [Tone, string]> = {
   blocked: ['busy', 'Waiting for its point'],
   running: ['busy', 'Running'],
-  passed: ['plain', 'Passed'],
+  passed: ['good', 'Passed'],
   failed: ['bad', 'Failed'],
   canceled: ['off', 'Canceled'],
   unknown: ['off', 'Not known'],
@@ -416,7 +417,7 @@ const ATTEMPT: Record<AttemptState, [Tone, string]> = {
   queued: ['busy', 'Queued'],
   launching: ['busy', 'Starting'],
   running: ['busy', 'Running'],
-  passed: ['plain', 'Passed'],
+  passed: ['good', 'Passed'],
   command_failed: ['bad', 'Failed'],
   timed_out: ['bad', 'Timed out'],
   infra_failed: ['off', 'Could not be run'],
@@ -441,6 +442,24 @@ const POINT: Record<PointView['state'], [Tone, string]> = {
   deleting: ['off', 'Removed'],
   deleted: ['off', 'Removed'],
 };
+const STANDING: Record<Standing, [Tone, string]> = {
+  ready: ['plain', 'Ready'],
+  capturing: ['busy', 'Capturing'],
+  failed: ['bad', 'Capture failed'],
+  expired: ['off', 'Expired'],
+  removed: ['off', 'Removed'],
+  none: ['off', 'Not captured'],
+};
+/** What a point is good for now, which is more than the state it is stored with. */
+export const Standings = ({ is }: { is: Standing }) => <Mark tone={STANDING[is][0]}>{STANDING[is][1]}</Mark>;
+
+/** On everything that comes from the demo workflow, whose failure is meant. */
+export const Demo = () => (
+  <span className="tag" title="From the demo, which fails on purpose">
+    Demo
+  </span>
+);
+
 /** The same words for many jobs at once, in the order in which somebody wants to know. */
 export const JOB_ORDER = [
   'failed',

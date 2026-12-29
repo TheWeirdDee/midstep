@@ -2,8 +2,9 @@ import type { AttemptView, BatchView, JobDetail, PatchView, StepView } from '@mi
 import { summarize, together } from '@midstep/contract/outcome';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { send, useAction, useLoad } from '../api.ts';
+import { send, useAction, useLoad, useNow } from '../api.ts';
 import { brief, duration, reason, short } from '../format.ts';
+import { closed, usable } from '../points.ts';
 import { useBlocker, useOwner } from '../session.tsx';
 import { Confirm, Diff, Loading, Output, Page, Problem, Split, State, Table } from '../ui.tsx';
 import { Field } from './enroll.tsx';
@@ -12,7 +13,7 @@ import { stepName } from './run.tsx';
 export default function Replays() {
   const { jobId } = useParams();
   const [query, setQuery] = useSearchParams();
-  const run = useLoad<JobDetail>(`/api/jobs/${jobId}`);
+  const run = useLoad<JobDetail>(`/api/jobs/${jobId}`, () => 20_000);
   const batch = query.get('batch');
   return (
     <Page
@@ -25,7 +26,7 @@ export default function Replays() {
       <div className="halves">
         <div>
           {batch !== null && <Batch key={batch} id={batch} run={run.data} ended={run.reload} />}
-          {run.data !== null && <Compared run={run.data} current={batch} />}
+          {run.data !== null && <Compared run={run.data} current={batch} wanted={query.get('step')} />}
         </div>
         {run.data !== null && (
           <aside aria-label="Ask for attempts">
@@ -37,6 +38,7 @@ export default function Replays() {
                 setQuery({ batch: id });
                 run.reload();
               }}
+              reload={run.reload}
             />
           </aside>
         )}
@@ -47,10 +49,20 @@ export default function Replays() {
 
 const before = (step: StepView) => step.points.find((p) => p.role === 'pre');
 
-function Ask({ run, wanted, onAsked }: { run: JobDetail; wanted: string | null; onAsked: (id: string) => void }) {
+function Ask({
+  run,
+  wanted,
+  onAsked,
+  reload,
+}: {
+  run: JobDetail;
+  wanted: string | null;
+  onAsked: (id: string) => void;
+  reload: () => void;
+}) {
   const { me } = useOwner();
   const off = useBlocker('replay');
-  const { busy, error, run: act } = useAction();
+  const { busy, error, run: act } = useAction(reload);
   const steps = run.steps.filter((s) => before(s) !== undefined);
   const start = steps.find((s) => s.id === wanted) ?? steps.findLast((s) => s.state === 'failed') ?? steps.at(-1);
   const [stepId, setStepId] = useState(start?.id ?? '');
@@ -58,10 +70,11 @@ function Ask({ run, wanted, onAsked }: { run: JobDetail; wanted: string | null; 
   const [patch, setPatch] = useState<PatchView | null>(null);
   const [key, setKey] = useState(() => crypto.randomUUID());
   const step = steps.find((s) => s.id === stepId);
+  const now = useNow(steps.map((s) => before(s)?.expiresAt));
   if (step === undefined) {
     return <p className="notice">No covered step of this run has a point before it, so none can be run again.</p>;
   }
-  const blocked = off ?? before(step)?.unusableReason ?? null;
+  const blocked = off ?? closed(before(step), now, 'There is no point before this step.');
   return (
     <section aria-labelledby="ask">
       <h2 id="ask">New attempts</h2>
@@ -82,7 +95,7 @@ function Ask({ run, wanted, onAsked }: { run: JobDetail; wanted: string | null; 
               {steps.map((s) => (
                 <option key={s.id} value={s.id}>
                   {stepName(s)}
-                  {before(s)?.usable === true ? '' : ' (point not available)'}
+                  {usable(before(s), now) ? '' : ' (point not available)'}
                 </option>
               ))}
             </select>
@@ -285,14 +298,17 @@ function Attempt({ attempt }: { attempt: AttemptView }) {
 const middle = (values: readonly number[]): number | null => values.toSorted((a, b) => a - b)[Math.ceil(values.length / 2) - 1] ?? null;
 
 /** What the step did on GitHub, next to what it did in copies: as it was, and with each change that was tried. */
-function Compared({ run, current }: { run: JobDetail; current: string | null }) {
-  const steps = run.steps.filter((s) => run.batches.some((b) => b.stepId === s.id));
+function Compared({ run, current, wanted }: { run: JobDetail; current: string | null; wanted: string | null }) {
+  const tried = run.steps.filter((s) => run.batches.some((b) => b.stepId === s.id));
+  // Before anything has been run again, the original is there to be compared with.
+  const start = run.steps.find((s) => s.id === wanted) ?? run.steps.findLast((s) => s.coverage === 'observed' && s.state === 'failed');
+  const steps = tried.length > 0 || start === undefined ? tried : [start];
   if (steps.length === 0) return null;
   return (
     <section aria-labelledby="compared">
       <h2 id="compared">Next to the original</h2>
       {steps.map((step) => {
-        const tried = Map.groupBy(
+        const changes = Map.groupBy(
           run.batches.filter((b) => b.stepId === step.id),
           (b) => b.patch?.targetSha ?? '',
         );
@@ -307,7 +323,15 @@ function Compared({ run, current }: { run: JobDetail; current: string | null }) 
                 <State of="step" is={step.state} />
               </td>
             </tr>
-            {[...tried].map(([sha, batches]) => {
+            {changes.size === 0 && (
+              <tr>
+                <th scope="row">In copies</th>
+                <td colSpan={4} className="method">
+                  Not run again yet. What you ask for here is added to this table.
+                </td>
+              </tr>
+            )}
+            {[...changes].map(([sha, batches]) => {
               const attempts = batches.flatMap((b) => b.attempts);
               const counts = together(batches.map((b) => b.counts));
               const codes = [...new Set(attempts.flatMap((a) => a.exitCode ?? []))].sort((a, b) => a - b);
@@ -334,7 +358,7 @@ function Compared({ run, current }: { run: JobDetail; current: string | null }) 
                     <Split
                       parts={[
                         { tone: 'bad', n: bad },
-                        { tone: 'plain', n: counts.passed },
+                        { tone: 'good', n: counts.passed },
                         { tone: 'off', n: counts.infraFailed + counts.canceled },
                         { tone: 'busy', n: counts.pending },
                       ]}

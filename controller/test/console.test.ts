@@ -168,7 +168,12 @@ test('kept points are listed with the step they belong to until they are gone', 
     [job.id, 2, 'failed', 'pre', true],
     [job.id, 2, 'failed', 'failure', true],
   ]);
+  const listed = async () => (await read<RunsResponse>('/api/runs')).runs[0]!.job;
+  expect(await listed()).toMatchObject({ demo: false, kept: { points: 3, until: points[0]!.point.expiresAt } });
   h.clock.advance(25 * 3_600_000);
+  await h.signIn();
+  // Before anything has been deleted, a list may not promise what the clock has already ended.
+  expect((await listed()).kept).toEqual({ points: 0, until: null });
   await h.rounds();
   await h.signIn();
   expect(await read('/api/points')).toEqual({ points: [] });

@@ -1,13 +1,15 @@
 import type { PointsResponse } from '@midstep/contract';
 import { Link } from 'react-router';
-import { useLoad } from '../api.ts';
+import { useLoad, useNow } from '../api.ts';
 import { brief, duration } from '../format.ts';
+import { closed, standing } from '../points.ts';
 import { useBlocker } from '../session.tsx';
-import { Action, Countdown, Loading, Page, Problem, State, Table } from '../ui.tsx';
+import { Action, Countdown, Demo, Loading, Page, Problem, Standings, State, Table } from '../ui.tsx';
 
 export default function Points() {
   const { data, error, loading, reload } = useLoad<PointsResponse>('/api/points', () => 10_000);
   const off = { inspect: useBlocker('inspect'), replay: useBlocker('replay') };
+  const now = useNow(data?.points.map(({ point }) => point.expiresAt) ?? []);
   return (
     <Page
       title="Points"
@@ -37,11 +39,11 @@ export default function Points() {
                 <td>
                   {before ? 'Before it' : 'After it failed'}
                   <span className="under">
-                    <State of="point" is={point.state} />
+                    <Standings is={standing(point, now)} />
                   </span>
                 </td>
                 <td>
-                  <Link to={base}>{job.name}</Link>
+                  <Link to={base}>{job.name}</Link> {job.demo && <Demo />}
                   <span className="muted">{brief(job.queuedAt)}</span>
                 </td>
                 <td className="num">{point.readyMs === null ? '–' : duration(point.readyMs)}</td>
@@ -49,7 +51,7 @@ export default function Points() {
                 <td>
                   <Action
                     to={before ? `${base}/replays?step=${step.id}` : `${base}/inspect?step=${step.id}`}
-                    blocked={(before ? off.replay : off.inspect) ?? point.unusableReason}
+                    blocked={(before ? off.replay : off.inspect) ?? closed(point, now, '')}
                   >
                     {before ? 'Run the step again' : 'Open the machine'}
                   </Action>
