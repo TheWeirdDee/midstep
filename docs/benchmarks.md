@@ -57,7 +57,7 @@ The time in which GitHub finds a runner for a job is not in these numbers. A mac
 
 ## The same code on a busy server
 
-We ran the driver twice on 27 December with the same commit. The first time, others kept the computer below our server busy. We publish the second time, and these are the medians of both, in milliseconds:
+We ran the driver twice on 27 December with one commit (`4a0e682`). The first time, others kept the computer below our server busy. These are the medians of both, in milliseconds:
 
 | Timing            | Stock image, busy | Stock image, quiet | Runner image and broker, busy | Runner image and broker, quiet |
 | ----------------- | ----------------- | ------------------ | ----------------------------- | ------------------------------ |
@@ -66,7 +66,7 @@ We ran the driver twice on 27 December with the same commit. The first time, oth
 | Replay fork ready | 1122              | 486                | 1146                          | 447                            |
 | Replayed step     | 540               | 270                | 530                           | 210                            |
 
-All 29 checks passed all four times.
+All 29 checks passed all four times. They passed again on 29 December with commit `2c5fca1`, on a quiet server. Those two runs are the ones in `results`, and their timings are close to the quiet ones here.
 
 ## What the checks look at
 

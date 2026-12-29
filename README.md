@@ -29,7 +29,7 @@ The live site has no guest account and no public terminal, because a copy holds 
 | Part                                        | State                                                                                                                                                                                |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | A real GitHub Actions job from start to end | **Shown** on 27 December 2026 with [this job](https://github.com/TheWeirdDee/midstep/actions/runs/52164123811/job/161303676624): 17 of 17 checks. [Report](results/github/README.md) |
-| The mechanism on a real virtax cluster      | **Shown** on the same day: 29 of 29 checks, with a stock Postgres image and again with our runner image and host broker                                                              |
+| The mechanism on a real virtax cluster      | **Shown** again on 29 December 2026 with commit `2c5fca1`: 29 of 29 checks, with a stock Postgres image and with our runner image and host broker                                    |
 | Timings                                     | **Measured** on the same server. See [Results](#results)                                                                                                                             |
 | Web app on that cluster                     | Tried by hand: open a failed run, look at its processes, use the terminal, replay the step                                                                                           |
 | Live site                                   | [midstep.midstep-host.boxd.sh](https://midstep.midstep-host.boxd.sh), read-only for visitors. Its server is not kept on for ever. All that the site shows is in this repository too  |
@@ -148,15 +148,15 @@ One nested virtax server (a virtual machine with 8 CPUs), with the controller on
 
 | Timing                   | [Stock Postgres image](results/README.md) | [Runner image and host broker](results/broker/README.md) | [Real GitHub job](results/github/README.md) |
 | ------------------------ | ----------------------------------------- | -------------------------------------------------------- | ------------------------------------------- |
-| Capture ready            | 63                                        | 58                                                       | 296                                         |
-| Step held                | 421                                       | 194                                                      | 477                                         |
-| Empty step, captured     | 810                                       | 370                                                      | –                                           |
-| Empty step, not captured | 340                                       | 150                                                      | –                                           |
-| Inspection fork ready    | 390                                       | 372                                                      | 660                                         |
-| Replay fork ready        | 486                                       | 447                                                      | 835                                         |
-| Replayed step            | 270                                       | 210                                                      | 270                                         |
+| Capture ready            | 75                                        | 57                                                       | 296                                         |
+| Step held                | 423                                       | 196                                                      | 477                                         |
+| Empty step, captured     | 810                                       | 390                                                      | –                                           |
+| Empty step, not captured | 360                                       | 170                                                      | –                                           |
+| Inspection fork ready    | 496                                       | 419                                                      | 660                                         |
+| Replay fork ready        | 438                                       | 453                                                      | 835                                         |
+| Replayed step            | 260                                       | 200                                                      | 270                                         |
 
-"Capture ready" is virtax's time and "Step held" is how long the job stands still for it. For "Capture ready", the p95 of 43 was 88 ms and 83 ms, and none failed. The real job has only 3 captures and ran while others kept the computer below our server busy, which makes everything slower. [How results are measured](docs/benchmarks.md) has the driver's numbers from such a time too, and says what each timing means.
+"Capture ready" is virtax's time and "Step held" is how long the job stands still for it. For "Capture ready", the p95 of 43 was 114 ms and 86 ms, and none failed. The real job has only 3 captures and ran while others kept the computer below our server busy, which makes everything slower. [How results are measured](docs/benchmarks.md) has the driver's numbers from such a time too, and says what each timing means.
 
 `make test-live` takes them again on your own cluster.
 

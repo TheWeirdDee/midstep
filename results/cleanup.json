@@ -1,7 +1,7 @@
 {
   "schema": "midstep.evidence.v1",
-  "generatedAt": "2026-12-27T08:51:18.823Z",
-  "gitSha": "4a0e682e77e4926a9307ed237d58fe3c9f4c4d3f",
+  "generatedAt": "2026-12-29T17:48:54.444Z",
+  "gitSha": "2c5fca1c5fd48fb57ebb710717cec55d557ab7e0",
   "mode": "driver",
   "channel": "management",
   "host": {
@@ -10,7 +10,7 @@
     "architecture": "x86-64",
     "workers": 1,
     "virtualization": "nested",
-    "apiMs": 1
+    "apiMs": 1.7
   },
   "job": null,
   "notMeasured": null,
@@ -21,10 +21,10 @@
       "unit": "ms",
       "n": 1,
       "failures": 0,
-      "median": 315,
+      "median": 110,
       "p95": null,
-      "min": 315,
-      "max": 315,
+      "min": 110,
+      "max": 110,
       "method": "From the end of the run until the cluster listed nothing of ours.",
       "notMeasured": null
     }
@@ -46,7 +46,7 @@
       "id": "cleanup.all",
       "title": "At the end nothing that Midstep made is left on the cluster",
       "result": "pass",
-      "detail": "empty after 0.3 s"
+      "detail": "empty after 0.1 s"
     }
   ]
 }

@@ -1,7 +1,7 @@
 {
   "schema": "midstep.evidence.v1",
-  "generatedAt": "2026-12-27T08:48:02.364Z",
-  "gitSha": "4a0e682e77e4926a9307ed237d58fe3c9f4c4d3f",
+  "generatedAt": "2026-12-29T17:53:50.639Z",
+  "gitSha": "2c5fca1c5fd48fb57ebb710717cec55d557ab7e0",
   "mode": "driver",
   "channel": "broker",
   "host": {
@@ -10,7 +10,7 @@
     "architecture": "x86-64",
     "workers": 1,
     "virtualization": "nested",
-    "apiMs": 1.2
+    "apiMs": 1.9
   },
   "job": null,
   "notMeasured": null,
@@ -21,10 +21,10 @@
       "unit": "ms",
       "n": 1,
       "failures": 0,
-      "median": 26868,
+      "median": 26546,
       "p95": null,
-      "min": 26868,
-      "max": 26868,
+      "min": 26546,
+      "max": 26546,
       "method": "From the request until the machine runs, including the image import if it was not there.",
       "notMeasured": null
     },
@@ -34,10 +34,10 @@
       "unit": "ms",
       "n": 1,
       "failures": 0,
-      "median": 372,
+      "median": 419,
       "p95": null,
-      "min": 372,
-      "max": 372,
+      "min": 419,
+      "max": 419,
       "method": "Network, disk copies, start and quarantine of the fork.",
       "notMeasured": null
     },
@@ -47,10 +47,10 @@
       "unit": "ms",
       "n": 21,
       "failures": 0,
-      "median": 447,
-      "p95": 582,
-      "min": 328,
-      "max": 606,
+      "median": 453,
+      "p95": 515,
+      "min": 316,
+      "max": 532,
       "method": "Network, disk copies, start and quarantine of the fork, without the time in the queue.",
       "notMeasured": null
     },
@@ -60,10 +60,10 @@
       "unit": "ms",
       "n": 21,
       "failures": 0,
-      "median": 210,
-      "p95": 290,
+      "median": 200,
+      "p95": 270,
       "min": 150,
-      "max": 310,
+      "max": 270,
       "method": "The step itself, on the fork’s own uptime.",
       "notMeasured": null
     }
@@ -73,7 +73,7 @@
       "id": "replay.original_gone",
       "title": "After the original is gone, its failure point still opens for inspection",
       "result": "pass",
-      "detail": "point captured in 52 ms, opened with the same value in memory"
+      "detail": "point captured in 56 ms, opened with the same value in memory"
     },
     {
       "id": "replay.same",

@@ -1,8 +1,8 @@
 {
-  "id": "job_bb27b7c0ff47a0f92613bacd",
+  "id": "job_a3240bd8081eb099b0be9c78",
   "mode": "driver",
-  "publishedAt": "2026-12-27T08:51:18.812Z",
-  "startedAt": "2026-12-27T08:48:35.575Z",
+  "publishedAt": "2026-12-29T17:48:54.439Z",
+  "startedAt": "2026-12-29T17:46:11.888Z",
   "outcome": "failed",
   "captureMode": "rolling",
   "runUrl": null,
@@ -13,13 +13,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 0,
+      "durationMs": 10,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 8,
-          "readyMs": 519,
+          "acceptMs": 9,
+          "readyMs": 814,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -29,13 +29,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 10,
+      "durationMs": 0,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 5,
-          "readyMs": 58,
+          "acceptMs": 6,
+          "readyMs": 72,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -45,13 +45,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 0,
+      "durationMs": 10,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 5,
-          "readyMs": 78,
+          "acceptMs": 4,
+          "readyMs": 80,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -67,7 +67,7 @@
           "role": "pre",
           "state": "deleted",
           "acceptMs": 8,
-          "readyMs": 60,
+          "readyMs": 88,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -82,8 +82,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 4,
-          "readyMs": 61,
+          "acceptMs": 7,
+          "readyMs": 104,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -93,13 +93,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 0,
+      "durationMs": 20,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
           "acceptMs": 5,
-          "readyMs": 89,
+          "readyMs": 86,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -109,13 +109,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 0,
+      "durationMs": 10,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 5,
-          "readyMs": 65,
+          "acceptMs": 12,
+          "readyMs": 72,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -130,8 +130,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 6,
-          "readyMs": 66,
+          "acceptMs": 4,
+          "readyMs": 59,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -141,13 +141,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 0,
+      "durationMs": 10,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 4,
-          "readyMs": 65,
+          "acceptMs": 8,
+          "readyMs": 92,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -157,13 +157,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 10,
+      "durationMs": 0,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 4,
-          "readyMs": 88,
+          "acceptMs": 7,
+          "readyMs": 67,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -179,7 +179,7 @@
           "role": "pre",
           "state": "deleted",
           "acceptMs": 4,
-          "readyMs": 58,
+          "readyMs": 61,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -194,8 +194,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 11,
-          "readyMs": 65,
+          "acceptMs": 4,
+          "readyMs": 72,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -205,13 +205,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 0,
+      "durationMs": 10,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 5,
-          "readyMs": 78,
+          "acceptMs": 6,
+          "readyMs": 79,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -221,13 +221,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 10,
+      "durationMs": 0,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
           "acceptMs": 7,
-          "readyMs": 78,
+          "readyMs": 110,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -237,13 +237,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 10,
+      "durationMs": 0,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 4,
-          "readyMs": 75,
+          "acceptMs": 5,
+          "readyMs": 60,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -259,7 +259,7 @@
           "role": "pre",
           "state": "deleted",
           "acceptMs": 4,
-          "readyMs": 55,
+          "readyMs": 93,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -275,7 +275,7 @@
           "role": "pre",
           "state": "deleted",
           "acceptMs": 5,
-          "readyMs": 65,
+          "readyMs": 63,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -290,8 +290,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 3,
-          "readyMs": 51,
+          "acceptMs": 7,
+          "readyMs": 106,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -301,13 +301,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 10,
+      "durationMs": 20,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 5,
-          "readyMs": 87,
+          "acceptMs": 6,
+          "readyMs": 60,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -322,8 +322,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 4,
-          "readyMs": 66,
+          "acceptMs": 6,
+          "readyMs": 76,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -333,13 +333,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 0,
+      "durationMs": 10,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 6,
-          "readyMs": 57,
+          "acceptMs": 5,
+          "readyMs": 65,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -349,13 +349,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 0,
+      "durationMs": 10,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 14,
-          "readyMs": 78,
+          "acceptMs": 5,
+          "readyMs": 65,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -371,7 +371,7 @@
           "role": "pre",
           "state": "deleted",
           "acceptMs": 4,
-          "readyMs": 64,
+          "readyMs": 57,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -386,62 +386,14 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 6,
-          "readyMs": 60,
+          "acceptMs": 7,
+          "readyMs": 100,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
     },
     {
       "ordinal": 25,
-      "coverage": "observed",
-      "state": "passed",
-      "exitCode": 0,
-      "durationMs": 0,
-      "points": [
-        {
-          "role": "pre",
-          "state": "deleted",
-          "acceptMs": 7,
-          "readyMs": 57,
-          "expiresAt": "1970-01-01T00:00:00.000Z"
-        }
-      ]
-    },
-    {
-      "ordinal": 26,
-      "coverage": "observed",
-      "state": "passed",
-      "exitCode": 0,
-      "durationMs": 10,
-      "points": [
-        {
-          "role": "pre",
-          "state": "deleted",
-          "acceptMs": 4,
-          "readyMs": 63,
-          "expiresAt": "1970-01-01T00:00:00.000Z"
-        }
-      ]
-    },
-    {
-      "ordinal": 27,
-      "coverage": "observed",
-      "state": "passed",
-      "exitCode": 0,
-      "durationMs": 10,
-      "points": [
-        {
-          "role": "pre",
-          "state": "deleted",
-          "acceptMs": 6,
-          "readyMs": 78,
-          "expiresAt": "1970-01-01T00:00:00.000Z"
-        }
-      ]
-    },
-    {
-      "ordinal": 28,
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
@@ -457,6 +409,54 @@
       ]
     },
     {
+      "ordinal": 26,
+      "coverage": "observed",
+      "state": "passed",
+      "exitCode": 0,
+      "durationMs": 0,
+      "points": [
+        {
+          "role": "pre",
+          "state": "deleted",
+          "acceptMs": 5,
+          "readyMs": 47,
+          "expiresAt": "1970-01-01T00:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "ordinal": 27,
+      "coverage": "observed",
+      "state": "passed",
+      "exitCode": 0,
+      "durationMs": 0,
+      "points": [
+        {
+          "role": "pre",
+          "state": "deleted",
+          "acceptMs": 6,
+          "readyMs": 94,
+          "expiresAt": "1970-01-01T00:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "ordinal": 28,
+      "coverage": "observed",
+      "state": "passed",
+      "exitCode": 0,
+      "durationMs": 10,
+      "points": [
+        {
+          "role": "pre",
+          "state": "deleted",
+          "acceptMs": 9,
+          "readyMs": 116,
+          "expiresAt": "1970-01-01T00:00:00.000Z"
+        }
+      ]
+    },
+    {
       "ordinal": 29,
       "coverage": "observed",
       "state": "passed",
@@ -467,7 +467,7 @@
           "role": "pre",
           "state": "deleted",
           "acceptMs": 4,
-          "readyMs": 61,
+          "readyMs": 114,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -482,8 +482,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 6,
-          "readyMs": 50,
+          "acceptMs": 4,
+          "readyMs": 81,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -493,7 +493,7 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 10,
+      "durationMs": 0,
       "points": []
     },
     {
@@ -506,8 +506,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 4,
-          "readyMs": 63,
+          "acceptMs": 5,
+          "readyMs": 86,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -523,7 +523,7 @@
           "role": "pre",
           "state": "deleted",
           "acceptMs": 4,
-          "readyMs": 58,
+          "readyMs": 87,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -533,7 +533,7 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 0,
+      "durationMs": 10,
       "points": []
     },
     {
@@ -549,13 +549,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 10,
+      "durationMs": 0,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
           "acceptMs": 4,
-          "readyMs": 57,
+          "readyMs": 81,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -570,8 +570,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 4,
-          "readyMs": 63,
+          "acceptMs": 5,
+          "readyMs": 60,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -589,7 +589,7 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 0,
+      "durationMs": 10,
       "points": []
     },
     {
@@ -602,8 +602,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 7,
-          "readyMs": 56,
+          "acceptMs": 4,
+          "readyMs": 50,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -613,13 +613,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 0,
+      "durationMs": 10,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 3,
-          "readyMs": 59,
+          "acceptMs": 7,
+          "readyMs": 89,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -650,8 +650,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 6,
-          "readyMs": 52,
+          "acceptMs": 4,
+          "readyMs": 57,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -661,13 +661,13 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 10,
+      "durationMs": 0,
       "points": [
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 5,
-          "readyMs": 48,
+          "acceptMs": 4,
+          "readyMs": 51,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -677,7 +677,7 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 0,
+      "durationMs": 10,
       "points": []
     },
     {
@@ -699,7 +699,7 @@
           "role": "pre",
           "state": "deleted",
           "acceptMs": 5,
-          "readyMs": 63,
+          "readyMs": 75,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -714,8 +714,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 6,
-          "readyMs": 69,
+          "acceptMs": 3,
+          "readyMs": 48,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -725,7 +725,7 @@
       "coverage": "observed",
       "state": "passed",
       "exitCode": 0,
-      "durationMs": 10,
+      "durationMs": 0,
       "points": []
     },
     {
@@ -738,8 +738,8 @@
         {
           "role": "pre",
           "state": "deleted",
-          "acceptMs": 4,
-          "readyMs": 66,
+          "acceptMs": 6,
+          "readyMs": 86,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]
@@ -749,20 +749,20 @@
       "coverage": "observed",
       "state": "failed",
       "exitCode": 1,
-      "durationMs": 180,
+      "durationMs": 170,
       "points": [
         {
           "role": "pre",
           "state": "deleting",
-          "acceptMs": 4,
-          "readyMs": 54,
+          "acceptMs": 5,
+          "readyMs": 71,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         },
         {
           "role": "failure",
           "state": "deleting",
-          "acceptMs": 5,
-          "readyMs": 63,
+          "acceptMs": 7,
+          "readyMs": 73,
           "expiresAt": "1970-01-01T00:00:00.000Z"
         }
       ]

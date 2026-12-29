@@ -1,7 +1,7 @@
 {
   "schema": "midstep.evidence.v1",
-  "generatedAt": "2026-12-27T08:48:02.364Z",
-  "gitSha": "4a0e682e77e4926a9307ed237d58fe3c9f4c4d3f",
+  "generatedAt": "2026-12-29T17:53:50.639Z",
+  "gitSha": "2c5fca1c5fd48fb57ebb710717cec55d557ab7e0",
   "mode": "driver",
   "channel": "broker",
   "host": {
@@ -10,7 +10,7 @@
     "architecture": "x86-64",
     "workers": 1,
     "virtualization": "nested",
-    "apiMs": 1.2
+    "apiMs": 1.9
   },
   "job": null,
   "notMeasured": null,
@@ -22,9 +22,9 @@
       "n": 43,
       "failures": 0,
       "median": 5,
-      "p95": 8,
+      "p95": 9,
       "min": 3,
-      "max": 9,
+      "max": 10,
       "method": "From the capture request to its acceptance, on the controller’s monotonic clock.",
       "notMeasured": null
     },
@@ -34,10 +34,10 @@
       "unit": "ms",
       "n": 43,
       "failures": 0,
-      "median": 58,
-      "p95": 83,
-      "min": 37,
-      "max": 565,
+      "median": 57,
+      "p95": 86,
+      "min": 48,
+      "max": 423,
       "method": "From the capture request until the point was ready, on the controller’s monotonic clock.",
       "notMeasured": null
     },
@@ -47,10 +47,10 @@
       "unit": "ms",
       "n": 43,
       "failures": 0,
-      "median": 194,
-      "p95": 301,
-      "min": 155,
-      "max": 691,
+      "median": 196,
+      "p95": 269,
+      "min": 163,
+      "max": 506,
       "method": "From the first question of a step until it was told to go on, on the controller’s clock. This is what the job waits for a point.",
       "notMeasured": null
     },
@@ -60,10 +60,10 @@
       "unit": "ms",
       "n": 10,
       "failures": 0,
-      "median": 370,
+      "median": 390,
       "p95": null,
-      "min": 330,
-      "max": 450,
+      "min": 350,
+      "max": 460,
       "method": "A step that only prints a line, from before its shell starts until it has ended, on the guest’s uptime. Paired with the next row on one machine.",
       "notMeasured": null
     },
@@ -73,10 +73,10 @@
       "unit": "ms",
       "n": 10,
       "failures": 0,
-      "median": 150,
+      "median": 170,
       "p95": null,
-      "min": 100,
-      "max": 290,
+      "min": 150,
+      "max": 200,
       "method": "The same step on the same machine with capture off.",
       "notMeasured": null
     },
@@ -86,10 +86,10 @@
       "unit": "ms",
       "n": 1,
       "failures": 0,
-      "median": 26868,
+      "median": 26546,
       "p95": null,
-      "min": 26868,
-      "max": 26868,
+      "min": 26546,
+      "max": 26546,
       "method": "From the request until the machine runs, including the image import if it was not there.",
       "notMeasured": null
     },
@@ -99,10 +99,10 @@
       "unit": "ms",
       "n": 1,
       "failures": 0,
-      "median": 372,
+      "median": 419,
       "p95": null,
-      "min": 372,
-      "max": 372,
+      "min": 419,
+      "max": 419,
       "method": "Network, disk copies, start and quarantine of the fork.",
       "notMeasured": null
     },
@@ -112,10 +112,10 @@
       "unit": "ms",
       "n": 21,
       "failures": 0,
-      "median": 447,
-      "p95": 582,
-      "min": 328,
-      "max": 606,
+      "median": 453,
+      "p95": 515,
+      "min": 316,
+      "max": 532,
       "method": "Network, disk copies, start and quarantine of the fork, without the time in the queue.",
       "notMeasured": null
     },
@@ -125,10 +125,10 @@
       "unit": "ms",
       "n": 21,
       "failures": 0,
-      "median": 210,
-      "p95": 290,
+      "median": 200,
+      "p95": 270,
       "min": 150,
-      "max": 310,
+      "max": 270,
       "method": "The step itself, on the fork’s own uptime.",
       "notMeasured": null
     },
@@ -138,10 +138,10 @@
       "unit": "ms",
       "n": 1,
       "failures": 0,
-      "median": 207,
+      "median": 206,
       "p95": null,
-      "min": 207,
-      "max": 207,
+      "min": 206,
+      "max": 206,
       "method": "From the end of the run until the cluster listed nothing of ours.",
       "notMeasured": null
     }
@@ -163,7 +163,7 @@
       "id": "capture.points",
       "title": "The failed step has a ready point from before it and one from after it",
       "result": "pass",
-      "detail": "asked for through the host broker, ready after 65 ms and 52 ms"
+      "detail": "asked for through the host broker, ready after 57 ms and 56 ms"
     },
     {
       "id": "capture.once",
@@ -175,7 +175,7 @@
       "id": "survival.memory",
       "title": "A fork has the same process, with the same value in memory, still counting",
       "result": "pass",
-      "detail": "two forks: same value, same process, still counting (235 then 238)"
+      "detail": "two forks: same value, same process, still counting (226 then 229)"
     },
     {
       "id": "survival.postgres",
@@ -235,7 +235,7 @@
       "id": "replay.original_gone",
       "title": "After the original is gone, its failure point still opens for inspection",
       "result": "pass",
-      "detail": "point captured in 52 ms, opened with the same value in memory"
+      "detail": "point captured in 56 ms, opened with the same value in memory"
     },
     {
       "id": "replay.same",
@@ -265,13 +265,13 @@
       "id": "retention.full",
       "title": "In full-history mode points are kept, but never more than the limit",
       "result": "pass",
-      "detail": "5 steps, each with its point, and never more than 7 points at once with a limit of 8; when it was full the 2 oldest gave way, and a step waited at most 384 ms for the place"
+      "detail": "5 steps, each with its point, and never more than 7 points at once with a limit of 8; when it was full the 2 oldest gave way, and a step waited at most 362 ms for the place"
     },
     {
       "id": "limits.timeout",
       "title": "A replay that does not end is stopped at the time limit",
       "result": "pass",
-      "detail": "stopped after 20.0 s with a limit of 20 s, reported as out of time and not as failed"
+      "detail": "stopped after 22.0 s with a limit of 20 s, reported as out of time and not as failed"
     },
     {
       "id": "limits.machines",

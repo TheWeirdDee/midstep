@@ -1,7 +1,7 @@
 {
   "schema": "midstep.evidence.v1",
-  "generatedAt": "2026-12-27T08:51:18.823Z",
-  "gitSha": "4a0e682e77e4926a9307ed237d58fe3c9f4c4d3f",
+  "generatedAt": "2026-12-29T17:48:54.444Z",
+  "gitSha": "2c5fca1c5fd48fb57ebb710717cec55d557ab7e0",
   "mode": "driver",
   "channel": "management",
   "host": {
@@ -10,7 +10,7 @@
     "architecture": "x86-64",
     "workers": 1,
     "virtualization": "nested",
-    "apiMs": 1
+    "apiMs": 1.7
   },
   "job": null,
   "notMeasured": null,
@@ -22,9 +22,9 @@
       "n": 43,
       "failures": 0,
       "median": 5,
-      "p95": 8,
+      "p95": 9,
       "min": 3,
-      "max": 14,
+      "max": 12,
       "method": "From the capture request to its acceptance, on the controller’s monotonic clock.",
       "notMeasured": null
     },
@@ -34,10 +34,10 @@
       "unit": "ms",
       "n": 43,
       "failures": 0,
-      "median": 63,
-      "p95": 88,
-      "min": 48,
-      "max": 519,
+      "median": 75,
+      "p95": 114,
+      "min": 47,
+      "max": 814,
       "method": "From the capture request until the point was ready, on the controller’s monotonic clock.",
       "notMeasured": null
     },
@@ -47,10 +47,10 @@
       "unit": "ms",
       "n": 43,
       "failures": 0,
-      "median": 421,
-      "p95": 557,
-      "min": 345,
-      "max": 788,
+      "median": 423,
+      "p95": 539,
+      "min": 355,
+      "max": 1060,
       "method": "From the first question of a step until it was told to go on, on the controller’s clock. This is what the job waits for a point.",
       "notMeasured": null
     },
@@ -62,8 +62,8 @@
       "failures": 0,
       "median": 810,
       "p95": null,
-      "min": 660,
-      "max": 1120,
+      "min": 710,
+      "max": 960,
       "method": "A step that only prints a line, from before its shell starts until it has ended, on the guest’s uptime. Paired with the next row on one machine.",
       "notMeasured": null
     },
@@ -73,10 +73,10 @@
       "unit": "ms",
       "n": 10,
       "failures": 0,
-      "median": 340,
+      "median": 360,
       "p95": null,
-      "min": 270,
-      "max": 470,
+      "min": 290,
+      "max": 500,
       "method": "The same step on the same machine with capture off.",
       "notMeasured": null
     }
@@ -86,7 +86,7 @@
       "id": "capture.points",
       "title": "The failed step has a ready point from before it and one from after it",
       "result": "pass",
-      "detail": "ready after 54 ms and 63 ms"
+      "detail": "ready after 71 ms and 73 ms"
     },
     {
       "id": "capture.once",
