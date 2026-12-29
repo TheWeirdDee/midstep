@@ -644,6 +644,17 @@ describe('replays', () => {
       { state: 'infra_failed', error_code: 'quarantine_failed' },
     ]);
   });
+
+  test('an answer of the replay helper that says nothing is an ended attempt without a result', async () => {
+    h = await Harness.start();
+    const { job, failed } = await h.failedJob();
+    h.onExec = (exec) => (exec.command[0]!.endsWith('replay') ? { code: 1, errors: 'no such file' } : undefined);
+    await h.write('POST', `/api/jobs/${job.id}/steps/${failed.id}/replays`, { count: 1 });
+    await h.rounds();
+    expect(h.db.prepare('SELECT state, error_code, finished_at FROM replay_attempts').all()).toEqual([
+      { state: 'infra_failed', error_code: 'replay_helper_failed', finished_at: expect.any(Number) },
+    ]);
+  });
 });
 
 describe('inspection', () => {
@@ -677,6 +688,53 @@ describe('inspection', () => {
     expect((await h.get(`/api/sessions/${session.id}`)).json<SessionView>().state).toBe('expired');
     expect((await h.write('POST', `/api/sessions/${session.id}/probe`, { probe: 'processes' })).statusCode).toBe(409);
     expect(await machines()).toEqual([]);
+  });
+
+  test('has its whole time from when it opens, however long it waited for room', async () => {
+    h = await Harness.start({ env: { MIDSTEP_MAX_MACHINES: '1' } });
+    const { job, failed } = await h.failedJob();
+    const url = `/api/jobs/${job.id}/steps/${failed.id}/inspect`;
+    const first = (await h.write('POST', url)).json<SessionView>().id;
+    await h.rounds(1);
+    const second = (await h.write('POST', url)).json<SessionView>().id;
+    const look = async () => (await h.get(`/api/sessions/${second}`)).json<SessionView>();
+    h.clock.advance(9 * 60_000);
+    await h.rounds(1);
+    expect((await look()).state).toBe('queued');
+    await h.write('POST', `/api/sessions/${first}/close`);
+    await h.rounds();
+    const session = await look();
+    expect(session.state).toBe('ready');
+    expect(Date.parse(session.expiresAt) - h.clock.now()).toBeGreaterThan(9.9 * 60_000);
+    h.clock.advance(9 * 60_000);
+    await h.rounds(1);
+    expect((await look()).state).toBe('ready');
+    h.clock.advance(2 * 60_000);
+    await h.rounds();
+    expect((await look()).state).toBe('expired');
+  });
+
+  test('is given up when no room comes free, and never has a machine', async () => {
+    h = await Harness.start({ env: { MIDSTEP_MAX_MACHINES: '1' } });
+    const { job, failed } = await h.failedJob();
+    h.runtime.ledger.reserve('somebody', 'driver', 60 * 60_000);
+    const id = (await h.write('POST', `/api/jobs/${job.id}/steps/${failed.id}/inspect`)).json<SessionView>().id;
+    await h.rounds(1);
+    h.clock.advance(10 * 60_000 + 1000);
+    await h.rounds(1);
+    expect((await h.get(`/api/sessions/${id}`)).json<SessionView>().state).toBe('expired');
+    expect(await machines()).toEqual([]);
+  });
+
+  test('a repeated request is the same copy, and a reused key for another step is refused', async () => {
+    h = await Harness.start();
+    const { job, failed } = await h.failedJob();
+    const key = { 'idempotency-key': 'same-key-0002' };
+    const ask = (step: string) => h.write('POST', `/api/jobs/${job.id}/steps/${step}/inspect`, undefined, key);
+    const first = (await ask(failed.id)).json<SessionView>().id;
+    expect((await ask(failed.id)).json<SessionView>().id).toBe(first);
+    const { id: other } = h.db.prepare('SELECT id FROM steps WHERE id != ?').get(failed.id) as { id: string };
+    expect((await ask(other)).json()).toMatchObject({ error: { code: 'idempotency_mismatch' } });
   });
 });
 

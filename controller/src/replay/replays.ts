@@ -169,7 +169,7 @@ export class Replays {
       ]);
       const outcome = parseReplayResult(decode(result.stderr));
       if (outcome === null) {
-        this.#advance(attempt.id, 'infra_failed', { error_code: 'replay_helper_failed' });
+        this.#advance(attempt.id, 'infra_failed', { error_code: 'replay_helper_failed', finished_at: clock.now() });
         return;
       }
       const state: AttemptState = outcome.timedOut ? 'timed_out' : outcome.exitCode === 0 ? 'passed' : 'command_failed';

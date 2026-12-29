@@ -538,6 +538,7 @@ describe('the terminal', () => {
     const closed: true[] = [];
     let end: () => void = () => undefined;
     const ended = new Promise<void>((resolve) => (end = resolve));
+    let print: (text: string) => void = () => undefined;
     h = await Harness.start({
       wrapPort: (port) => ({
         ...port,
@@ -546,7 +547,11 @@ describe('the terminal', () => {
           return {
             output: (async function* () {
               yield new TextEncoder().encode('$ ');
-              await ended;
+              for (;;) {
+                const next = await Promise.race([ended, new Promise<string>((resolve) => (print = resolve))]);
+                if (next === undefined) return;
+                yield new TextEncoder().encode(next);
+              }
             })(),
             write: async (bytes: Uint8Array) => void written.push(Harness.text(bytes)),
             resize: async () => undefined,
@@ -577,7 +582,7 @@ describe('the terminal', () => {
         });
         ws.on('error', () => undefined);
       });
-    return { id, ticket, open, outcome, written, closed };
+    return { id, ticket, open, outcome, written, closed, print: (text: string) => print(text) };
   };
 
   test('opens once for a ticket, from our page, with the cookie', async () => {
@@ -610,6 +615,25 @@ describe('the terminal', () => {
     opens();
     await expect.poll(() => t.written).toEqual(['hostname\n']);
     await expect.poll(() => t.closed.length).toBeGreaterThan(0);
+  });
+
+  test('stays open while something is printed, and closes two minutes after the last sign of life', async () => {
+    const t = await ready();
+    const ws = t.open(['midstep.terminal', await t.ticket()]);
+    let seen = '';
+    ws.on('message', (data: Buffer) => (seen += data.toString()));
+    const closed = new Promise<string>((resolve) => ws.on('close', (_code, why) => resolve(why.toString())));
+    await expect.poll(() => seen).toBe('$ ');
+    for (const line of ['one', 'two', 'three']) {
+      h.clock.advance(90_000);
+      t.print(line);
+      await expect.poll(() => seen).toContain(line);
+    }
+    // Longer than the pause between two looks at the clock.
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    expect(ws.readyState).toBe(ws.OPEN);
+    h.clock.advance(121_000);
+    expect(await closed).toBe('idle');
   });
 
   test('a ticket goes stale', async () => {

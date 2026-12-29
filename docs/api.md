@@ -51,7 +51,7 @@ For a signed-in owner:
 | `POST` or `DELETE /api/jobs/ID/publish`                                          | Puts a run on the public page, or takes it off                                  |
 | `GET` or `POST /api/repos`, `PATCH /api/repos/ID`                                | Repositories and their policy                                                   |
 
-Every change needs the session cookie, the header `X-Midstep-CSRF` with the token from `/api/me`, and an `Origin` that is the controller's own. Opening a copy and asking for replays also need an `Idempotency-Key`; repeating a request with the same key returns the first result.
+Every change needs the session cookie, the header `X-Midstep-CSRF` with the token from `/api/me`, and an `Origin` that is the controller's own. Opening a copy and asking for replays also need an `Idempotency-Key`; repeating a request with the same key returns the first result, and using the key for something else is refused.
 
 Errors have one form:
 

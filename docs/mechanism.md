@@ -46,7 +46,7 @@ Hooks would do some things better. A copy would learn at once that it is one, an
 
 ## Opening the failed machine
 
-The copy starts from the point after the step. Each of its disks is copied first, because the disks of a point are read-only and belong to it. The process list, Postgres and open files are as they were at the failure. The copy ends when you end it or after ten minutes.
+The copy starts from the point after the step. Each of its disks is copied first, because the disks of a point are read-only and belong to it. The process list, Postgres and open files are as they were at the failure. The copy ends when you end it or after ten minutes, counted from when it opened. If there is no room for it, it waits for up to ten minutes first.
 
 ## Running a step again
 

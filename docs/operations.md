@@ -20,6 +20,8 @@ The controller reads its settings from the environment or from `.env`. [.env.exa
 
 These defaults suit a server with 8 processors and 32 GB of memory, which is what all our live runs used. Runners go before copies when there is not enough room for both.
 
+An open copy has its time from when it opens. Before that it waits for room for as long at most.
+
 The longest standstill is how long a job or a replay stays in the queue while no machine is at work. As long as machines run within their own time limits the queue moves, and nobody in it runs out of time. So the last job of a long matrix does not end only because the ones before it are still working.
 
 ## After a restart

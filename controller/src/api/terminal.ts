@@ -99,6 +99,7 @@ async function serve(ws: WebSocket, runtime: Runtime, sessionId: string, machine
   ws.resume();
   try {
     for await (const chunk of stream.output) {
+      last = runtime.clock.now();
       sent += chunk.length;
       if (sent > MAX_OUTPUT) {
         end(1009, 'output limit reached');

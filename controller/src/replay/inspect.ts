@@ -54,9 +54,16 @@ export class Inspections {
     return db
       .transaction((): string => {
         const before = db
-          .prepare('SELECT id FROM inspection_sessions WHERE actor_id = ? AND idempotency_key = ?')
-          .get(input.actor, input.key) as { id: string } | undefined;
-        if (before !== undefined) return before.id;
+          .prepare(
+            `SELECT s.id, s.job_id, p.step_id FROM inspection_sessions s JOIN points p ON p.id = s.point_id
+             WHERE s.actor_id = ? AND s.idempotency_key = ?`,
+          )
+          .get(input.actor, input.key) as { id: string; job_id: string; step_id: string } | undefined;
+        if (before !== undefined) {
+          const same = before.job_id === input.jobId && before.step_id === input.stepId;
+          if (!same) throw new AppError(409, 'idempotency_mismatch', 'This key was already used for a different copy.');
+          return before.id;
+        }
         const point = db
           .prepare(`SELECT * FROM points WHERE step_id = ? AND job_id = ? AND role = 'failure'`)
           .get(input.stepId, input.jobId) as PointRow | undefined;
@@ -75,13 +82,14 @@ export class Inspections {
       .immediate();
   }
 
+  /** A copy waits for room as long as it may be open. Its own time starts when it opens. */
   startQueued(): void {
-    const { db, ledger, limits } = this.#d;
+    const { db, ledger, clock, limits } = this.#d;
     for (const session of db
       .prepare(`SELECT * FROM inspection_sessions WHERE state = 'queued' ORDER BY created_at`)
       .all() as SessionRow[]) {
       if (!ledger.reserve(session.id, 'inspection', limits.sessionTtlMs + OPEN_MS + 60_000).admitted) break;
-      transition(db, 'session', session.id, 'opening');
+      transition(db, 'session', session.id, 'opening', { expires_at: clock.now() + OPEN_MS + limits.sessionTtlMs });
       const abort = new AbortController();
       const done = this.#open(session, abort).finally(() => this.#running.delete(session.id));
       this.#running.set(session.id, { abort, done });
@@ -89,13 +97,13 @@ export class Inspections {
   }
 
   async #open(session: SessionRow, abort: AbortController): Promise<void> {
-    const { db, clock, retention, forks } = this.#d;
+    const { db, clock, retention, forks, limits } = this.#d;
     const began = clock.monotonic();
     try {
       const point = retention.lease(session.point_id, session.id, OPEN_MS * 2);
       const { machine } = await forks.open(session.id, point, AbortSignal.any([abort.signal, AbortSignal.timeout(OPEN_MS)]));
       if (this.#get(session.id).state !== 'opening') return;
-      transition(db, 'session', session.id, 'ready', { machine_id: machine });
+      transition(db, 'session', session.id, 'ready', { machine_id: machine, expires_at: clock.now() + limits.sessionTtlMs });
       measure(db, clock, { metric: 'inspect_launch_ms', subject: session.id, value: Math.round(clock.monotonic() - began) });
     } catch (error) {
       const code = error instanceof AppError ? error.code : providerCode(error);
