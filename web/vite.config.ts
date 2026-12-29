@@ -1,4 +1,5 @@
 import { basename } from 'node:path';
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import react from '@vitejs/plugin-react';
 import { Marked } from 'marked';
 import { defineConfig, type Plugin } from 'vite';
@@ -57,9 +58,31 @@ function docs(): Plugin {
   };
 }
 
+/** Each text file also as brotli and gzip, so that the controller sends a quarter of the bytes and never compresses. */
+function compressed(): Plugin {
+  return {
+    name: 'midstep-compressed',
+    apply: 'build',
+    enforce: 'post',
+    // After Vite has written index.html, which is the last thing to go into the bundle.
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        for (const [name, file] of Object.entries(bundle)) {
+          if (!/\.(js|css|html|svg)$/.test(name)) continue;
+          const source = Buffer.from(file.type === 'chunk' ? file.code : file.source);
+          const params = { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: source.length };
+          this.emitFile({ type: 'asset', fileName: `${name}.br`, source: brotliCompressSync(source, { params }) });
+          this.emitFile({ type: 'asset', fileName: `${name}.gz`, source: gzipSync(source, { level: 9 }) });
+        }
+      },
+    },
+  };
+}
+
 export default defineConfig({
   root: import.meta.dirname,
-  plugins: [react(), docs()],
+  plugins: [react(), docs(), compressed()],
   // The page's policy allows no data: fonts or inline scripts, so nothing is inlined.
   build: { assetsInlineLimit: 0, modulePreload: { polyfill: false } },
   server: {

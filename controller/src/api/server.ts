@@ -340,6 +340,8 @@ export async function buildServer({ runtime, identity, commit = null, logger = f
     await app.register(fastifyStatic, {
       root: dist,
       wildcard: false,
+      // The build leaves a brotli and a gzip file next to each text file.
+      preCompressed: true,
       setHeaders: (reply, path) => {
         reply.header('cache-control', /[\\/]assets[\\/]/.test(path) ? 'public, max-age=31536000, immutable' : 'no-cache');
       },
