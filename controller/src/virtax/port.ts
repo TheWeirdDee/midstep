@@ -27,7 +27,6 @@ export interface VirtaxPort {
   capture(spec: Tagged & { machine: string }): Promise<string>;
   untilPointReady(id: string, signal: AbortSignal): Promise<PointFacts>;
   point(id: string): Promise<PointFacts>;
-  setPinned(point: string, pinned: boolean): Promise<void>;
 
   exec(machine: string, command: readonly string[], options: ExecSpec): Promise<ExecResult>;
   writeFile(machine: string, path: string, data: string | Uint8Array, options?: { mode?: number; user?: string }): Promise<void>;

@@ -55,7 +55,7 @@ async function retention({ runtime, checks, jobId, step, actor, patienceMs }: Li
   const onCluster = async () => new Set((await port.inventory()).filter((t) => t.kind === 'point').map((t) => t.id));
 
   await checks.run('retention.failure_only', async () => {
-    jobs.setMode(jobId, 'failure-only', 'check');
+    jobs.setMode(jobId, 'failure-only');
     expect((await run('after-only', NEVER_ENDS)) === 1, 'the step did not fail');
     const { id } = stepAt(runtime, jobId, 1);
     expect(point('after-only', 'pre') === undefined, 'there is a point from before the step');
@@ -66,7 +66,7 @@ async function retention({ runtime, checks, jobId, step, actor, patienceMs }: Li
   });
 
   await checks.run('retention.rolling', async () => {
-    jobs.setMode(jobId, 'rolling', 'check');
+    jobs.setMode(jobId, 'rolling');
     for (const name of ['roll-1', 'roll-2', 'roll-3']) await run(name);
     const old = ['roll-1', 'roll-2'];
     await until('the end of the replaced points', patienceMs, () => old.every((name) => point(name, 'pre')?.state === 'deleted'));
@@ -83,7 +83,7 @@ async function retention({ runtime, checks, jobId, step, actor, patienceMs }: Li
   });
 
   await checks.run('retention.full', async () => {
-    jobs.setMode(jobId, 'full-history', 'check');
+    jobs.setMode(jobId, 'full-history');
     const gaveWay = () =>
       db.prepare(`SELECT count(*) AS n, max(requested_at) AS latest FROM points WHERE reason = 'made_room'`).get() as {
         n: number;
@@ -113,7 +113,7 @@ async function retention({ runtime, checks, jobId, step, actor, patienceMs }: Li
     return `${ran} steps, each with its point, and never more than ${most} points at once with a limit of ${cap}; when it was full the ${n} oldest gave way, and a step waited at most ${waited} ms for the place`;
   });
   // Back in rolling mode, all but the newest make room for the two points that the next step needs.
-  jobs.setMode(jobId, 'rolling', 'check over');
+  jobs.setMode(jobId, 'rolling');
   await until('room for points', patienceMs, () => ledger.livePoints() + 3 <= cap);
 }
 

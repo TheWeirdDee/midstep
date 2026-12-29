@@ -69,12 +69,6 @@ export const CAPABILITIES = {
     baseline: 'documented',
     detail: 'Needs a GitHub App the owner has approved.',
   },
-  'point.pinning': {
-    title: 'Pinned warm runner template',
-    requiredFor: [],
-    baseline: 'compile_verified',
-    detail: 'point.pin and point.unpin.',
-  },
   'services.docker': {
     title: 'Docker service containers inside a captured machine',
     requiredFor: [],

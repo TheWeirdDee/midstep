@@ -68,12 +68,6 @@ export const statusResponse = z.strictObject({
 });
 export type StatusResponse = z.infer<typeof statusResponse>;
 
-export const healthResponse = z.strictObject({
-  status: z.enum(['ok', 'degraded']),
-  database: z.enum(['ok', 'error']),
-  infrastructure: z.enum(['connected', 'not_connected']),
-});
-
 export const pointView = z.strictObject({
   id: z.string(),
   role: z.enum(POINT_ROLES),
@@ -115,9 +109,7 @@ export const jobSummary = z.strictObject({
   runUrl: z.string().nullable(),
   state: z.enum(JOB_STATES),
   errorCode: z.string().nullable(),
-  requestedMode: z.enum(CAPTURE_MODES),
   effectiveMode: z.enum(CAPTURE_MODES),
-  modeReason: z.string().nullable(),
   /** Steps that used the Midstep shell. An ended job with none captured nothing, whatever its mode was. */
   coveredSteps: z.number(),
   queuedAt: z.string(),
@@ -281,7 +273,7 @@ export const clusterResponse = z.strictObject({
   limits: limitsView,
   machines: z.array(
     z.strictObject({
-      purpose: z.enum(['original', 'inspection', 'replay', 'template', 'driver']),
+      purpose: z.enum(['original', 'inspection', 'replay', 'driver']),
       since: z.string(),
       endsBy: z.string(),
       cpus: z.number(),
@@ -315,7 +307,7 @@ export const enrollRequest = z.strictObject({
   trustedWorkflow: z.string().regex(/^\.github\/workflows\/[A-Za-z0-9_.-]{1,100}\.ya?ml$/),
   captureMode: z.enum(CAPTURE_MODES).default('rolling'),
   retentionHours: z.number().int().min(1).max(72).default(24),
-  /** v2 only accepts jobs that need no secrets, and the owner has to say so. */
+  /** Midstep cannot see whether a workflow uses secrets, so the owner has to say that this one does not. */
   confirmsNoSecrets: z.literal(true),
 });
 export type EnrollRequest = z.input<typeof enrollRequest>;
@@ -331,7 +323,6 @@ export const replayRequest = z.strictObject({
   count: z.number().int().min(1).max(20),
   patchId: z.string().max(64).nullable().default(null),
 });
-export type ReplayRequest = z.input<typeof replayRequest>;
 
 const sha = z.string().regex(/^[0-9a-f]{40}$/);
 export const patchRequest = z.strictObject({ targetSha: sha });

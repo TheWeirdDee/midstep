@@ -231,12 +231,6 @@ export function sdkPort(client: Client, namespace: string): VirtaxPort {
 
     point: (value) => guard(async () => pointFacts(await client.point.get(id.point(value)))),
 
-    setPinned: (value, pinned) =>
-      guard(async () => {
-        await assertOurs('point', value);
-        await (pinned ? client.point.pin(id.point(value)) : client.point.unpin(id.point(value)));
-      }),
-
     exec: (value, command, options) => guard(() => run(client, value, command, options)),
 
     writeFile: (value, path, data, options) =>

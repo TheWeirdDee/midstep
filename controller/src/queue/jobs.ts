@@ -2,7 +2,7 @@ import type { CaptureMode, JobState } from '@midstep/contract';
 import type { Config } from '../config.ts';
 import type { Db } from '../db/open.ts';
 import type { Capabilities } from '../domain/capabilities.ts';
-import { AppError, audit, measure, newId, sha256, transition, type Clock } from '../domain/core.ts';
+import { AppError, measure, newId, sha256, transition, type Clock } from '../domain/core.ts';
 import type { Operations } from '../domain/operations.ts';
 import type { Resources } from '../domain/resources.ts';
 import type { BarrierRow, JobRow, RepoRow, StepRow } from '../domain/rows.ts';
@@ -386,15 +386,9 @@ export class Jobs {
     }
   }
 
-  setMode(jobId: string, mode: CaptureMode, reason: string): void {
-    this.#d.db.prepare('UPDATE jobs SET effective_mode = ?, mode_reason = ? WHERE id = ?').run(mode, reason, jobId);
-    audit(this.#d.db, this.#d.clock, {
-      actor: 'system',
-      action: 'capture.degrade',
-      target: jobId,
-      outcome: 'allowed',
-      detail: `${mode}: ${reason}`,
-    });
+  /** The driver shows every mode on one job. A job of GitHub keeps the mode that its repository had when it came. */
+  setMode(jobId: string, mode: CaptureMode): void {
+    this.#d.db.prepare('UPDATE jobs SET effective_mode = ? WHERE id = ?').run(mode, jobId);
   }
 
   isActive(slot: string): boolean {

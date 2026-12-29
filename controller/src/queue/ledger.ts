@@ -3,7 +3,7 @@ import type { Limits } from '../config.ts';
 import type { Db } from '../db/open.ts';
 import type { Clock } from '../domain/core.ts';
 
-export type Purpose = 'original' | 'inspection' | 'replay' | 'template' | 'driver';
+export type Purpose = 'original' | 'inspection' | 'replay' | 'driver';
 export type Admission = { readonly admitted: true } | { readonly admitted: false; readonly code: string };
 
 /**

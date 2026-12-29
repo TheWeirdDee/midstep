@@ -54,9 +54,7 @@ export class Views {
       runUrl: job.run_url,
       state: job.state,
       errorCode: job.error_code,
-      requestedMode: job.requested_mode,
       effectiveMode: job.effective_mode,
-      modeReason: job.mode_reason,
       coveredSteps: (
         this.#db.prepare(`SELECT COUNT(*) AS n FROM steps WHERE job_id = ? AND coverage = 'observed'`).get(job.id) as { n: number }
       ).n,

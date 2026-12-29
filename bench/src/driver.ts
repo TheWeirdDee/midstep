@@ -410,7 +410,7 @@ class Driver {
     if (this.#o.captures + this.#o.pairs === 0) return;
     this.#o.log(`      timing ${this.#o.captures} captures and ${this.#o.pairs} pairs`);
     const timed = async (mode: 'rolling' | 'disabled', name: string) => {
-      jobs.setMode(this.jobId!, mode, 'benchmark');
+      jobs.setMode(this.jobId!, mode);
       const { ms } = await this.#step(original, name, `echo ${name}\n`);
       measure(db, clock, { metric: `step_wall_ms:${mode}`, subject: `${this.jobId}:${name}`, value: ms });
     };
@@ -420,7 +420,7 @@ class Driver {
       const order = i % 2 === 0 ? (['rolling', 'disabled'] as const) : (['disabled', 'rolling'] as const);
       for (const mode of order) await timed(mode, `pair-${i}-${mode}`);
     }
-    jobs.setMode(this.jobId!, 'rolling', 'benchmark over');
+    jobs.setMode(this.jobId!, 'rolling');
   }
 
   async #step(guest: DriverGuest, name: string, script: string): Promise<{ code: number; ms: number }> {

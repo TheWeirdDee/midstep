@@ -46,9 +46,7 @@ export interface JobRow {
   state: JobState;
   conclusion: string | null;
   error_code: string | null;
-  requested_mode: CaptureMode;
   effective_mode: CaptureMode;
-  mode_reason: string | null;
   queued_at: number;
   started_at: number | null;
   finished_at: number | null;

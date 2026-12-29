@@ -48,7 +48,6 @@ export type CheckpointRequest = z.infer<typeof checkpointRequest>;
  * `uncaptured` go on without a point; the reason is recorded against the step
  */
 export const VERDICTS = ['registered', 'release', 'wait', 'hold', 'uncaptured', 'ok'] as const;
-export type Verdict = (typeof VERDICTS)[number];
 export const checkpointResponse = z.strictObject({
   verdict: z.enum(VERDICTS),
   barrier: z.string().optional(),

@@ -26,7 +26,6 @@ export function unavailablePort(why: Unavailable): VirtaxPort {
     capture: refuse,
     untilPointReady: refuse,
     point: refuse,
-    setPinned: refuse,
     exec: refuse,
     writeFile: refuse,
     openTerminal: refuse,

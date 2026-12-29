@@ -110,11 +110,6 @@ function Facts({ run: { job } }: { run: JobDetail }) {
             ) : (
               MODES[job.effectiveMode]
             )}
-            {job.modeReason !== null && (
-              <span className="muted">
-                {job.requestedMode} was asked for. {reason(job.modeReason)}
-              </span>
-            )}
           </dd>
         </div>
         {url !== null && (

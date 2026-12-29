@@ -62,9 +62,6 @@ export type ResourceState = (typeof RESOURCE_STATES)[number];
 export const MACHINE_ROLES = ['original', 'fork', 'template', 'driver'] as const;
 export type MachineRole = (typeof MACHINE_ROLES)[number];
 
-export const OPERATION_STATES = ['intent', 'in_flight', 'unknown', 'succeeded', 'failed'] as const;
-export type OperationState = (typeof OPERATION_STATES)[number];
-
 type Edges<S extends string> = Readonly<Record<S, readonly S[]>>;
 
 export const JOB_EDGES: Edges<JobState> = {

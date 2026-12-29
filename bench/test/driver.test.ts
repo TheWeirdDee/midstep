@@ -231,7 +231,7 @@ test('with nothing recorded the report says that nothing was measured', () => {
 });
 
 test('without an approval no command contacts or makes anything, and each says what is missing', async () => {
-  const run = (command: string) =>
+  const run = (...args: string[]) =>
     new Promise<{ status: number | string | null | undefined; stdout: string; stderr: string }>((resolve) => {
       // Credentials alone are not an approval.
       const env = {
@@ -240,13 +240,21 @@ test('without an approval no command contacts or makes anything, and each says w
         VIRTAX_API: '10.0.0.1',
         VIRTAX_API_KEY: 'secret-value',
       };
-      execFile(process.execPath, ['bench/src/cli.ts', command], { env }, (error, stdout, stderr) =>
+      execFile(process.execPath, ['bench/src/cli.ts', ...args], { env }, (error, stdout, stderr) =>
         resolve({ status: error === null ? 0 : error.code, stdout, stderr }),
       );
     });
   const commands = ['capabilities', 'judge', 'test-live', 'judge-full', 'cleanup-plan', 'cleanup-owned'];
-  const [unknown, ...known] = await Promise.all(['nonsense', ...commands].map(run));
-  expect(unknown!.status).toBe(2);
+  const wrong = [
+    ['nonsense'],
+    ['judge', '--replays', '99'],
+    ['judge-full', '--replays', 'two'],
+    ['judge', '--nonsense'],
+    ['judge', '--open', '--broker'],
+  ];
+  const [known, unknown] = await Promise.all([Promise.all(commands.map((c) => run(c))), Promise.all(wrong.map((args) => run(...args)))]);
+  expect(unknown.map((ran) => ran.status)).toEqual(wrong.map(() => 2));
+  for (const ran of unknown) expect(ran.stderr + ran.stdout).not.toMatch(/\n\s+at /);
   expect(known.map((ran) => ran.status)).toEqual(commands.map(() => 3));
   for (const ran of known) {
     expect(ran.stderr).toContain('LIVE_INFRA_APPROVED=true');

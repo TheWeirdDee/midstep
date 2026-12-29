@@ -20,7 +20,6 @@ import { examine } from './github.ts';
 import { DRIVER_IMAGE } from './guest.ts';
 import { build, buildGitHub, load, write, writeGitHub, type Recorded } from './report.ts';
 
-/** Official image, by digest, so that a judge's cluster needs nothing of ours in a registry. */
 const RECORDED = 'results/raw/driver.json';
 const DRIVER_DB = 'var/driver.db';
 const BROKER_DB = 'var/broker.db';
@@ -48,9 +47,10 @@ const USAGE = `usage: node bench/src/cli.ts COMMAND [options]
 Exit codes: 0 all right, 1 a check failed, 2 wrong usage, 3 something is missing or not approved.`;
 
 class Missing extends Error {}
+class Usage extends Error {}
 const say = (line = '') => console.log(line);
 
-const { positionals, values } = parseArgs({
+const OPTIONS = {
   allowPositionals: true,
   options: {
     replays: { type: 'string' },
@@ -64,10 +64,20 @@ const { positionals, values } = parseArgs({
     yes: { type: 'boolean', default: false },
     help: { type: 'boolean', short: 'h', default: false },
   },
-});
+} as const;
+/** Wrong usage is told in one line and with an exit code of its own, not as a crash. */
+const given = () => {
+  try {
+    return parseArgs(OPTIONS);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : 'wrong usage');
+    process.exit(2);
+  }
+};
+const { positionals, values } = given();
 const count = (name: 'replays' | 'captures' | 'pairs', fallback: number, max: number): number => {
   const value = values[name] === undefined ? fallback : Number(values[name]);
-  if (!Number.isInteger(value) || value < 0 || value > max) throw new Missing(`--${name} must be a whole number up to ${max}`);
+  if (!Number.isInteger(value) || value < 0 || value > max) throw new Usage(`--${name} must be a whole number up to ${max}`);
   return value;
 };
 
@@ -182,7 +192,7 @@ async function capabilities(): Promise<number> {
 async function judge(defaults: { captures: number; pairs: number }): Promise<number> {
   const { broker, open } = values;
   const base = loadConfig(process.env);
-  if (open && broker) throw new Missing('--open is for this computer only, and --broker listens on an address. Choose one.');
+  if (open && broker) throw new Usage('--open is for this computer only, and --broker listens on an address. Choose one.');
   if (open && !existsSync(join(base.webDist, 'index.html'))) throw new Missing('The web app is not built. Run: npm run build');
   // The host service knows one controller and one namespace. With --broker this run takes the place of that controller.
   const config = broker ? sooner({ ...base, database: BROKER_DB }) : open ? onlyHere(forDriver(base)) : sooner(forDriver(base));
@@ -270,6 +280,7 @@ async function judge(defaults: { captures: number; pairs: number }): Promise<num
 
 /** Works next to a running controller. It asks for copies the way the web app does and lets the controller make them. */
 async function judgeFull(): Promise<number> {
+  const replays = Math.max(1, count('replays', 3, 20));
   const config = loadConfig(process.env);
   const port = await cluster(config);
   const { app } = config.github;
@@ -300,7 +311,7 @@ async function judgeFull(): Promise<number> {
   const startedAt = new Date().toISOString();
   const github = GitHubClient.fromFile({ appId: app.id, privateKeyFile: app.privateKeyFile, clock: systemClock });
   const examined = await examine(runtime, github, job, {
-    replays: Math.max(1, count('replays', 3, 20)),
+    replays,
     packets: values.packets,
     log: say,
   });
@@ -393,11 +404,11 @@ if (values.help || command === undefined || positionals.length !== 1) {
 try {
   process.exitCode = await command();
 } catch (error) {
-  const explained = error instanceof Missing || error instanceof ConfigError;
+  const explained = error instanceof Missing || error instanceof Usage || error instanceof ConfigError;
   console.error(
     explained
       ? error.message
       : `failed: ${error instanceof Error ? `${error.name} ${'code' in error ? String(error.code) : ''}` : 'unknown error'}`,
   );
-  process.exitCode = explained ? 3 : 1;
+  process.exitCode = error instanceof Usage ? 2 : explained ? 3 : 1;
 }

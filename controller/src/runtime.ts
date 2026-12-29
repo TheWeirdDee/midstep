@@ -278,8 +278,6 @@ export class Runtime {
           Pick<SessionRow, 'state'> | undefined;
         return row !== undefined && ['queued', 'opening', 'ready'].includes(row.state);
       }
-      case 'template':
-        return false;
       // The driver gives its own back. If it dies, the lease runs out.
       case 'driver':
         return true;

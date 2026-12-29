@@ -17,7 +17,6 @@ The mechanism was shown live on one server on 26 December 2026, on virtax build 
 | Interactive terminal over the management channel       | Compiles                  | Yes        | A command typed into a fork was run                                                                                                                       | Terminal                     |
 | The step shell keeps GitHub semantics                  | Tested against a stand-in | Yes        | In the real job the step ran once, and GitHub got its own exit code. Signals and the environment are tested with real processes outside a cluster         | –                            |
 | Just-in-time runner registration                       | Documented                | Yes        | GitHub gave the job to the runner that was registered for it, and to no other                                                                             | –                            |
-| Pinned warm runner template                            | Compiles                  | No         | Not used yet                                                                                                                                              | –                            |
 | Docker service containers inside a captured machine    | Not tried                 | No         | –                                                                                                                                                         | –                            |
 
 "Without a cluster" says what our own tests establish:

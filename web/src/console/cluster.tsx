@@ -11,7 +11,6 @@ const PURPOSE = {
   original: 'Runs a job',
   inspection: 'An open copy',
   replay: 'Runs a step again',
-  template: 'Template',
   driver: 'Driver, without GitHub',
 } as const;
 const CLEANUP: Record<CleanupView['state'], readonly ['busy' | 'bad' | 'off', string]> = {
