@@ -5,6 +5,7 @@ import NotFound from './not-found.tsx';
 const files = import.meta.glob<{ title: string; html: string }>('../../../docs/*.md', { eager: true, import: 'default' });
 const ORDER = [
   'mechanism',
+  'virtax',
   'install',
   'github-app',
   'coverage',

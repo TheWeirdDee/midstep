@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseEnv } from 'node:util';
 import { expect, test } from 'vitest';
+import { workflowFile } from '@midstep/contract/workflow';
 import { comparison, evidenceReport, SCENES, walkthrough, type EvidenceReport } from '@midstep/contract';
 import { SHOWN_BY, SHOWN_BY_GITHUB } from '../bench/src/checks.ts';
 import { loadConfig, VARIABLES } from '../controller/src/config.ts';
@@ -73,7 +74,7 @@ test('the cost of capture in the README is the recorded one', () => {
   const recorded = comparison.parse(JSON.parse(read('results/workflow/summary.json')));
   const of = (metric: string) => recorded.stats.find((s) => s.metric === metric)!;
   const page = read('README.md');
-  const text = page.slice(page.indexOf('### What capture costs'), page.indexOf('## Security'));
+  const text = page.slice(page.indexOf('### What capture costs'), page.indexOf('## Reproduce it'));
   const rows = [...text.matchAll(/^\| ([^|]+?) +\| ([\d,]+) +\| ([\d,]+) +\| (−?[\d,]+) +\|$/gm)].map((m) => m.slice(1));
   const said = (value: number | null) =>
     String(value)
@@ -117,6 +118,28 @@ test('every promise in the code map names a test that is there', () => {
   for (const [, file = '', name = ''] of named) expect([file, name, read(file).includes(`'${name}'`)]).toEqual([file, name, true]);
 });
 
+test('for each part of virtax the page names a call that is in the code, a check of a live run that passed, and a test', () => {
+  const calls = read('controller/src/virtax/sdk.ts') + read('services/host/src/main.ts');
+  const passed = REPORTS.flatMap((path) => report(path).checks).filter((check) => check.result === 'pass');
+  const sections = read('docs/virtax.md')
+    .split(/^## /m)
+    .filter((section) => section.includes('**How we know.**') && section.includes('```'));
+  expect(sections.length).toBe(7);
+  for (const section of sections) {
+    const [title] = section.split('\n');
+    const made = [...section.matchAll(/(?:client|runtime)\.([a-z]+(?:\.[a-z]+)*)\(/gi)].map((m) => m[1]!);
+    expect(made.length, title).toBeGreaterThan(0);
+    // `list` is called with the kind as a variable.
+    for (const call of made) expect([title, call, calls.includes(`.${call}(`) || call === 'machine.list']).toEqual([title, call, true]);
+    const live = [...section.slice(section.indexOf('Live:'), section.indexOf('Tests:')).matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    expect(live.length, title).toBeGreaterThan(0);
+    for (const name of live) expect([title, name, passed.some((check) => check.title === name)]).toEqual([title, name, true]);
+    const tests = [...section.matchAll(/\]\(\.\.\/([^)]+\.test\.ts)\): "([^"]+)"/g)];
+    expect(tests.length, title).toBeGreaterThan(0);
+    for (const [, file = '', name = ''] of tests) expect([file, name, read(file).includes(`'${name}'`)]).toEqual([file, name, true]);
+  }
+});
+
 test('every command in the documents exists', () => {
   const targets = new Set([...read('Makefile').matchAll(/^([a-z-]+):.*##/gm)].map((m) => m[1]));
   const { scripts } = JSON.parse(read('package.json')) as { scripts: Record<string, string> };
@@ -130,4 +153,8 @@ test('every command in the documents exists', () => {
   expect(missing).toEqual([]);
   // What a target runs has to exist too.
   for (const [, name = ''] of read('Makefile').matchAll(/npm run --silent ([a-z-]+)/g)) expect(scripts).toHaveProperty([name]);
+});
+
+test('the workflow in the documents is the one that the web app offers', () => {
+  expect(read('docs/github-app.md')).toContain(`\`\`\`yaml\n${workflowFile('main')}\`\`\``);
 });

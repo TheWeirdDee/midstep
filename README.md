@@ -2,27 +2,19 @@
 
 **Inspect a failed GitHub Actions step where it failed, then replay it in an isolated copy.**
 
-[**Recorded walkthrough**](https://midstep.midstep-host.boxd.sh/walkthrough) · [Video](https://github.com/TheWeirdDee/midstep/releases/download/v0.2.0/midstep-demo.mp4) (2 minutes 25 seconds, captions, no sound; it shows an earlier look of the web app) · [Evidence](#what-was-checked) · [For judges](#for-judges)
+[Recorded walkthrough](https://midstep.midstep-host.boxd.sh/walkthrough) · [Video](https://github.com/TheWeirdDee/midstep/releases/download/v0.2.0/midstep-demo.mp4) · [How to run it](#self-hosting) · [What is new](#what-was-built-during-the-hackathon) · [How it uses virtax](docs/virtax.md) · [Evidence](#real-verification-results)
 
-Midstep runs a GitHub Actions job in a [virtax](https://docs.virtax.dev) microVM. It captures the machine, with its memory, before each step and again when a step fails. From a capture it starts a copy with no network. There you can look at the processes, the database and the files as the failure left them, or run only that step again, up to 20 times. The original job is not touched, and GitHub gets the step's own result.
+Built for the Virtax Holiday Hackathon, December 2026.
+
+## What it does
+
+Midstep runs a GitHub Actions job in a [virtax](https://docs.virtax.dev) microVM. It captures the machine, with its memory, before each step and again when a step fails. From a capture it starts a copy with no network. There you can look at the processes, the database and the files as the failure left them, or run only that step again, up to 20 times, also with a source change. The original job is not touched, and GitHub gets the step's own result.
+
+It has three parts: a **virtax host service** that knows which machine is asking, a **controller** that captures, copies and cleans up through virtax's SDK, and a small **shell** that a job's steps run in.
 
 <img src="docs/images/recorded-run.png" width="760" alt="The recorded job as a line. Start Postgres ended with exit 0. A point was taken in 296 ms. Check the orders ended with exit 1. A second point was taken in 114 ms, and GitHub got exit 1. From the point before, the step ran again: 20 of 20 ended with exit 1 unchanged, and 1 of 1 with exit 0 after one file was changed. From the point after, a copy shows Postgres up since 20:05:16, order 4 as a refund of -1250, and no network.">
 
 _The recorded job, as the start page of the web app shows it. Every value in the picture is read from [results/github](results/github/README.md)._
-
-Built for the Virtax Holiday Hackathon, December 2026.
-
-## For judges
-
-| Time   | What to do                                                                                                                                                                                                                                                                                |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2 min  | **Look inside a failed job.** The [walkthrough](https://midstep.midstep-host.boxd.sh/walkthrough) shows what was in the machine of a real GitHub job after it had failed, and what the failed step did when it ran again. No sign-in. It is a recording                                   |
-| 1 min  | **Compare it with GitHub.** [This job](https://github.com/TheWeirdDee/midstep/actions/runs/52164123811/job/161303676624) failed on purpose. The hash, the process and the start time in its log are the ones in the walkthrough. GitHub shows logs only to people who are signed in there |
-| 3 min  | **Read what was checked.** The [report of that job](results/github/README.md), the [promises with their code and tests](docs/architecture.md#what-is-promised-and-where-to-check-it), and [Reliability](docs/reliability.md) for crashes, reboots and repeated events                     |
-| 5 min  | **Run the same pages yourself**, from the evidence in this repository and [without a cluster](#look-at-it-without-a-cluster). This also works when the live site is off                                                                                                                   |
-| 10 min | **Repeat it on your own virtax server** with [`make judge`](#run-it-on-a-cluster)                                                                                                                                                                                                         |
-
-The live site has no guest account and no public terminal, because a copy holds everything that the job's machine held. Its server is not kept on for ever, and all that the site shows is in this repository too.
 
 ## The problem
 
@@ -43,6 +35,17 @@ This is all that GitHub keeps of the failed step.
 _The same database afterwards, in a copy of the failed machine. From the [recorded walkthrough](results/github/walkthrough.json)._
 
 After the machine of the recorded job was deleted, a copy of it still had the same Postgres server, not restarted, with all five orders in it. The failed step ran again 20 times in copies from before it and failed each time. With a change to one file it passed. A refund may be negative, and the check was wrong.
+
+## Product demonstration
+
+| Time   | What to do                                                                                                                                                                                                                                                                                |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2 min  | **Look inside a failed job.** The [walkthrough](https://midstep.midstep-host.boxd.sh/walkthrough) shows what was in the machine of a real GitHub job after it had failed, and what the failed step did when it ran again. No sign-in. It is a recording                                   |
+| 1 min  | **Compare it with GitHub.** [This job](https://github.com/TheWeirdDee/midstep/actions/runs/52164123811/job/161303676624) failed on purpose. The hash, the process and the start time in its log are the ones in the walkthrough. GitHub shows logs only to people who are signed in there |
+| 3 min  | **Watch the [video](https://github.com/TheWeirdDee/midstep/releases/download/v0.2.0/midstep-demo.mp4)**: 2 minutes 25 seconds, captions, no sound. It shows an earlier look of the web app                                                                                                |
+| 5 min  | **Read [how it uses virtax](docs/virtax.md)**: each call, what it is for, what happens when it fails, and the check that shows it                                                                                                                                                         |
+| 5 min  | **Run the same pages yourself**, from the evidence in this repository and [without a cluster](#look-at-it-without-a-cluster). This also works when the live site is off                                                                                                                   |
+| 10 min | **Repeat it on your own virtax server** with [`make judge`](#prove-the-mechanism-on-your-own-cluster)                                                                                                                                                                                     |
 
 ## How it works
 
@@ -73,42 +76,168 @@ sequenceDiagram
 - **The original** goes on once and ends as it would have. Its machine is deleted with the job.
 - **A copy** has disks and a network of its own, no way out, and a time limit. One is for one inspection or one attempt.
 
-[How it works](docs/mechanism.md) has all of it, with what happens when something fails on the way. [Architecture](docs/architecture.md) has the parts and how they talk to each other.
+[How it works](docs/mechanism.md) has all of it, with what happens when something fails on the way.
 
-## What is hard, and what is new
+## Technical difficulty and novelty
 
-A capture holds a CI runner in the middle of its job. So a copy wakes up believing that it is that runner, with its session on GitHub. If it went on, the step would run twice and GitHub would hear from two machines.
+A capture holds a CI runner in the middle of its job. So a copy wakes up believing that it is that runner, with its session on GitHub and the next line of a script to run. If it went on, the step would run twice, and GitHub would hear from two machines. Nothing in the copy's memory tells it that it is one.
 
-The new part is the pause around a step that rules this out. The step's shell waits while its machine is captured, and asks whether it may go on. The answer depends on which machine is asking, and the virtax worker says which one that is, not the machine. If nobody answers, a machine whose name or address has changed stays where it is. [A set of scripts](fixtures/negative) tries to get past the network limits from inside a copy, and [tests](docs/architecture.md#what-is-promised-and-where-to-check-it) stand behind each promise.
+The new part is the pause around a step that rules this out:
 
-Everything in this repository was written during the hackathon, from 25 December 2026 on: the pause, the runner machines, the copies, the replays, the limits, the clean-up after a crash, the web app, and two programs that check all of this on a real cluster.
+- **The step's shell asks for permission, and its machine is captured while it asks.** Every machine that is later made from that point wakes up asking, not running.
+- **The answer depends on which machine asks, and the virtax worker says which one that is.** The broker is a host service. It never takes the machine's word for it. A copy is told to hold.
+- **The original goes on only when the point is ready**, not when the capture was accepted, so there is never a step without a way back that claims to have one.
+- **A copy is created with every way out denied, in the same request**, is read back and compared before use, and has the copied runner ended before anybody gets in.
+- **If nobody answers**, a machine whose name or address has changed stays where it is.
+- **Every request to virtax is written down before it is sent**, and its number travels as a label. After a lost answer or a crash the controller finds what it made, and does not make it twice.
 
-## How it uses virtax
+[A set of scripts](fixtures/negative) tries to get past the network limits from inside a copy, and [tests](docs/architecture.md#what-is-promised-and-where-to-check-it) stand behind each promise. [The hard part](docs/virtax.md#the-hard-part) has the reasons one by one.
 
-Midstep is not a website that runs on a virtual machine. It works on the machines themselves, through virtax's SDK 0.1.21, and without these parts of virtax there would be nothing to show:
+## How Midstep uses virtax
 
-| Part of virtax                                            | What Midstep does with it                                                                                                                                    | Where                                                      |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| Points of a running machine                               | Takes one before each step and one after a failure, memory included, and lets the step go on only when the point is ready                                    | [checkpoints.ts](controller/src/checkpoint/checkpoints.ts) |
-| Machines from a point                                     | Starts each copy with disks and a network of its own, and denies egress in the same request, so that no instruction runs with a way out                      | [forks.ts](controller/src/replay/forks.ts)                 |
-| Host services                                             | Runs the broker next to the machines. It asks the worker which machine is calling, so a copy cannot pass for the original                                    | [broker.ts](services/host/src/broker.ts)                   |
-| Machines from OCI images                                  | Boots GitHub's runner, one new machine for each job, from a copy of the imported image                                                                       | [jobs.ts](controller/src/queue/jobs.ts)                    |
-| Commands, files and terminals over the management channel | Looks into copies that have no network                                                                                                                       | [inspect.ts](controller/src/replay/inspect.ts)             |
-| Labels                                                    | Marks each thing with the request that made it. If an answer is lost or the controller dies, the thing is found by its label, and nothing foreign is deleted | [operations.ts](controller/src/domain/operations.ts)       |
+Midstep is not an application that happens to run on a virtual machine. It works on the machines themselves, through virtax's SDK 0.1.21, and without these parts of virtax there would be nothing to show:
 
-## What was checked
+| Part of virtax                                                        | What Midstep does with it                                                                                                 | Where                                                      |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| [Points of a running machine](docs/virtax.md#points)                  | Takes one before each step and one after a failure, and lets the step go on only when the point is ready                  | [checkpoints.ts](controller/src/checkpoint/checkpoints.ts) |
+| [Memory in a point](docs/virtax.md#memory-in-a-point)                 | Has the same Postgres server and the same processes in the copy, not restarted                                            | [driver.ts](bench/src/driver.ts) checks it                 |
+| [Machines from a point](docs/virtax.md#machines-from-a-point)         | Starts each copy with disks and a network of its own                                                                      | [forks.ts](controller/src/replay/forks.ts)                 |
+| [Machines from OCI images](docs/virtax.md#machines-from-an-oci-image) | Boots GitHub's runner, one new machine for each job, from a copy of the imported image                                    | [jobs.ts](controller/src/queue/jobs.ts)                    |
+| [Host services](docs/virtax.md#host-services)                         | Runs the broker next to the machines. It asks the worker which machine is calling, so a copy cannot pass for the original | [broker.ts](services/host/src/broker.ts)                   |
+| [Egress rules](docs/virtax.md#egress-rules)                           | Gives a copy no way out from its first instruction, and keeps a job out of private networks                               | [egress.ts](controller/src/virtax/egress.ts)               |
+| [The management channel](docs/virtax.md#the-management-channel)       | Runs commands and terminals in copies that have no network                                                                | [inspect.ts](controller/src/replay/inspect.ts)             |
+| [Labels](docs/virtax.md#labels)                                       | Marks each thing with the request that made it, so that it is found after a crash, and nothing foreign is deleted         | [operations.ts](controller/src/domain/operations.ts)       |
+
+## Architecture
+
+```
+GitHub ── webhook ──▶ controller ── SDK ──▶ virtax control API
+                        ▲    │                    │
+                        │    └── web app          ▼
+                        │                  machine (runner)
+                   signed HTTP                    │
+                        │                         │ asks before each step
+                   host broker ◀──────────────────┘
+                 (on each worker, asks the worker who is calling)
+```
+
+The controller is one Node.js process with one SQLite file. It is the only part that talks to virtax's API and to GitHub.
+
+| Question                                          | Where                                                                                                                          |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| How is a step held while its machine is captured? | [shim/bin/midstep-shell](shim/bin/midstep-shell), [controller/src/checkpoint](controller/src/checkpoint)                       |
+| What stops a copy from going on?                  | [services/host/src/broker.ts](services/host/src/broker.ts), [shim/bin/midstep-quarantine](shim/bin/midstep-quarantine)         |
+| How are virtax calls made safe against a crash?   | [controller/src/domain/operations.ts](controller/src/domain/operations.ts), [resources.ts](controller/src/domain/resources.ts) |
+| Where is virtax used?                             | Only in [controller/src/virtax](controller/src/virtax) and the broker                                                          |
+| What does `make judge` check?                     | [bench/src/driver.ts](bench/src/driver.ts), [bench/src/checks.ts](bench/src/checks.ts)                                         |
+| What does `make judge-full` check?                | [bench/src/github.ts](bench/src/github.ts)                                                                                     |
+| Do the judges notice when something is wrong?     | [bench/test/driver.test.ts](bench/test/driver.test.ts), [bench/test/github.test.ts](bench/test/github.test.ts)                 |
+
+The [code map](docs/architecture.md) covers the rest.
+
+## Hosted access and its limits
+
+The live site at [midstep.midstep-host.boxd.sh](https://midstep.midstep-host.boxd.sh) shows recordings to everybody. Its console, with real machines, is for people whom its owner has named, because whoever connects a repository there runs code on that server.
+
+- **It is one small server**, with room for three machines and eight points at a time. Jobs of several repositories take turns.
+- **A named guest** can connect up to three repositories of their own, and sees and uses nothing else. They have one open copy at a time and half of the places for points. The owner adds them by hand.
+- **It is not a hosting service**, and it is not kept on for ever. All that the site shows is in this repository too, and you can run all of it yourself.
+
+## Self-hosting
+
+### Look at it without a cluster
+
+You need Node.js 24, on Linux, macOS or Windows.
+
+```sh
+git clone https://github.com/TheWeirdDee/midstep.git
+cd midstep
+npm ci
+npm run build
+npm start          # http://127.0.0.1:8787
+```
+
+This contacts nothing outside your computer. You get the start page, the recorded walkthrough under `/walkthrough`, all evidence under `/report` and the documents. The console stays closed, because there is no cluster to connect it to.
+
+### Prove the mechanism on your own cluster
+
+You need a server with virtax: x86-64 Linux with `/dev/kvm` and a kernel of 6.17 or later. Everything here was run with virtax 0.1.21 (build `8c7846ee18fee6db`) on Ubuntu 24.04, with 8 processors and 32 GB of memory. Your own computer only needs Node.js 24. On Windows, use `npm run judge` where this page says `make judge`.
+
+This is the quickest way to judge the mechanism. It needs four values in `.env`, no GitHub App and no image of ours:
+
+```sh
+cp .env.example .env
+make judge
+```
+
+It starts Postgres and a process that keeps a random value in memory only, captures the machine before and after a failing step, opens a copy, and checks that the value, the process and the database are the same ones. It then replays the step, tries to reach the network from a copy, and removes everything it made. It prints its limits first and ends with an error if a check fails.
+
+`make demo` does the same, and then keeps the failed run open in the web app on your computer. Open the copy, use its terminal and replay the step. Ctrl+C removes everything.
+
+### Run it for real jobs
+
+This adds the runner image, the host broker, a controller with a public address, and a GitHub App of your own. [Install](docs/install.md) has every step. [Operations](docs/operations.md) has the settings, how to stop the server and start it again, how to back it up, and what to do when something does not work.
+
+`make cleanup-plan` lists what Midstep has on the cluster, and `make cleanup-owned CONFIRM=yes` deletes exactly that. No command here buys, starts or deletes a server.
+
+## Connecting a GitHub repository
+
+1. Make the GitHub App once: `npm run github-app -- --origin https://YOUR-CONTROLLER`.
+2. Sign in to the console and open **Repositories → Connect a repository**.
+3. Install the App on the repository, choose it from the list that GitHub gives, and choose the branch and the workflow file that Midstep may take jobs of.
+4. The page of the repository says what is still missing, with the line in the file, and later why each job was taken or refused.
+
+[Connect GitHub](docs/github-app.md) has the whole way, with the App's permissions, what to do when a job does not come, and how to let somebody else in.
+
+## Configuring GitHub Actions
+
+Two things opt a job in, the runner and the shell:
+
+```yaml
+runs-on: [self-hosted, midstep]
+defaults:
+  run:
+    shell: /opt/midstep/bin/midstep-shell {0}
+```
+
+If the repository has no workflow yet, the console writes one that meets every condition and opens it as a new file on GitHub's own page. The [demo workflow](.github/workflows/midstep-demo.yml) is a full example. [What is covered](docs/coverage.md) has the rules.
+
+## Inspection and replay
+
+- **Open the failed machine** starts a copy from the point after the failure. Fixed questions show the processes, the script and directory of the step, the changed files and the open ports, and a terminal in the browser is there for the rest. Closing the terminal leaves the copy running. Deleting the copy removes the machine, and another one can be opened as long as the point is kept.
+- **Run this step again** starts a new copy for each attempt, from the point before the step. Run it unchanged to see whether the failure comes back, or choose a later commit of the same branch to see whether it fixes the step.
+- **What it says about the outcome:** "Failure reproduced" is a good result of a replay, and not an error of Midstep. An attempt that Midstep could not carry out is counted apart from one that failed. A replayed step that passes is not a passed workflow, so the page leads to the full workflow on GitHub.
+- **What ends when:** a copy after ten minutes, the points of a failed job after 24 hours unless you set another time. The run then stays as history. To look into it again, start the workflow again.
+
+## Security model
+
+A capture holds everything the job's machine held, so treat it as a secret.
+
+- Use Midstep for branches that you control, never for pull requests from strangers. Midstep refuses all pull requests.
+- Do not use it for a job with secrets.
+- A copy is created without a network, checked before use, and held by the broker.
+- A job's own machine reaches the internet, and no private network, metadata address or mail server.
+- Only people named by whoever runs the server can sign in. Each sees the repositories that they connected, and only GitHub's list of what they administer decides which those can be.
+- Nothing is contacted until the owner has approved one cluster by its address.
+- Whoever runs the server can read everything on it, and a fault in the hypervisor is outside what Midstep can catch.
+
+[Security](docs/security.md) has the limits and the reasons.
+
+## Real verification results
 
 Real runs and tests against a stand-in are different things, so they are listed apart.
 
-| What                                            | Where it ran                                                                                                                                  | Result                                                                                                                                                                      |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A real GitHub Actions job from start to end     | The live server, 27 December 2026, commit `140223d`                                                                                           | **Shown** with [this job](https://github.com/TheWeirdDee/midstep/actions/runs/52164123811/job/161303676624): 17 of 17 checks. [Report](results/github/README.md)            |
-| The mechanism, without GitHub                   | The live server, 29 December 2026, commit `2c5fca1`                                                                                           | **Shown** twice: 29 of 29 checks, with a stock Postgres image and with our runner image and host broker. Reports: [one](results/README.md), [two](results/broker/README.md) |
-| What points cost a whole job                    | The live server, 27 December 2026, 40 real jobs                                                                                               | **Measured**. See [below](#what-capture-costs-a-whole-job)                                                                                                                  |
-| Crashes, a reboot, full limits, repeated events | The live server, 26 and 27 December 2026                                                                                                      | **Tried** with real jobs, most of it once. See [Reliability](docs/reliability.md)                                                                                           |
-| The console, signed in with GitHub              | The live server, 29 December 2026, by hand, with [this job](https://github.com/TheWeirdDee/midstep/actions/runs/52576613444/job/162682358848) | **Tried**: a copy opened, its terminal answered, and 3 of 3 replays failed as on GitHub. The console has got a new look since, which was only tested in a browser           |
-| Naming a commit as the source change            | Tests only                                                                                                                                    | **Not shown live**. The change in our live runs is a [patch from this repository](fixtures/demo)                                                                            |
-| Controller, step shell, broker, web app         | `npm test` and `npm run test:e2e`, on every push                                                                                              | **Tested** against a stand-in for the cluster. This shows our side only, and nothing about virtax                                                                           |
+| What                                                                       | Where it ran                                                                                                                                  | Result                                                                                                                                                                                                                                                                                 |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A real GitHub Actions job from start to end                                | The live server, 27 December 2026, commit `140223d`                                                                                           | **Shown** with [this job](https://github.com/TheWeirdDee/midstep/actions/runs/52164123811/job/161303676624): 17 of 17 checks. [Report](results/github/README.md). Shown again on 30 December with commit `fc13421`: [report](results/history/2026-12-30-0903-fc13421-github/README.md) |
+| The mechanism, without GitHub                                              | The live server, 29 December 2026, commit `2c5fca1`                                                                                           | **Shown** twice: 29 of 29 checks, with a stock Postgres image and with our runner image and host broker. Reports: [one](results/README.md), [two](results/broker/README.md)                                                                                                            |
+| What points cost a whole job                                               | The live server, 27 December 2026, 40 real jobs                                                                                               | **Measured**. See [below](#what-capture-costs-a-whole-job)                                                                                                                                                                                                                             |
+| Crashes, a reboot, full limits, repeated events                            | The live server, 26 and 27 December 2026                                                                                                      | **Tried** with real jobs, most of it once. See [Reliability](docs/reliability.md)                                                                                                                                                                                                      |
+| The console, signed in with GitHub                                         | The live server, 29 December 2026, by hand, with [this job](https://github.com/TheWeirdDee/midstep/actions/runs/52576613444/job/162682358848) | **Tried**: a copy opened, its terminal answered, and 3 of 3 replays failed as on GitHub                                                                                                                                                                                                |
+| Connecting a repository in the console, guests, turns between repositories | Tests only                                                                                                                                    | **Not shown live yet**. All live jobs so far are of this repository                                                                                                                                                                                                                    |
+| Keeping a job out of private networks                                      | Tests only                                                                                                                                    | **Not shown live yet**. `make judge` has a check for it, which is newer than the recorded runs                                                                                                                                                                                         |
+| Naming a commit as the source change                                       | Tests only                                                                                                                                    | **Not shown live yet**. The change in our live runs is a [patch from this repository](fixtures/demo)                                                                                                                                                                                   |
+| Controller, step shell, broker, web app                                    | `npm test` and `npm run test:e2e`, on every push                                                                                              | **Tested** against a stand-in for the cluster. This shows our side only, and nothing about virtax                                                                                                                                                                                      |
 
 The demo job fails on purpose. Its red cross on GitHub is the failure that Midstep is shown with, and not a failed check of this repository, which has a workflow of its own named CI.
 
@@ -119,9 +248,9 @@ In the real job, with its machine gone:
 - of 67 packets that copies sent, none left the server;
 - GitHub's record of the job was the same as before.
 
-[Evidence](docs/capabilities.md) lists each part and how we know that it works. The controller uses the same list: inspection and replay stay off until they have been shown on the cluster it is connected to.
+A new record never replaces an old one. Earlier ones are kept in [results/history](results/history). [Evidence](docs/capabilities.md) lists each part and how we know that it works. The controller uses the same list: inspection and replay stay off until they have been shown on the cluster it is connected to.
 
-## Results
+## Performance benchmarks
 
 One nested virtax server (a virtual machine with 8 CPUs), with the controller on the same server. Medians, in milliseconds:
 
@@ -155,98 +284,46 @@ So four points made a job of about a minute about 8 seconds longer. Some of that
 
 Our server is a virtual machine on a computer that it shares with others. Most of the later rounds were slower for both kinds of job, and single rounds differ by −16,402 to 22,920 ms. The [report](results/workflow/README.md) has all 40 jobs, so you can judge that for yourself.
 
-## Look at it without a cluster
+## Reproduce it
 
-You need Node.js 24, on Linux, macOS or Windows.
+| To repeat                                                                          | Run                                                                                                        | Needs            |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------- |
+| The checks that need no cluster: secret scan, format, lint, types, build and tests | `npm run check`                                                                                            | Node.js 24       |
+| The browser tests, at three sizes, with accessibility checks                       | `npx playwright install chromium`, then `npm run test:e2e`                                                 | Node.js 24       |
+| The mechanism, with a stock Postgres image                                         | `make judge`                                                                                               | A virtax cluster |
+| The timings                                                                        | `make test-live`                                                                                           | A virtax cluster |
+| The same with the runner image and the host broker                                 | `npm run judge -- --broker`, on the server                                                                 | The two images   |
+| The checks of a real GitHub job                                                    | Start the [demo workflow](.github/workflows/midstep-demo.yml), wait until it fails, then `make judge-full` | A GitHub App     |
 
-```sh
-git clone https://github.com/TheWeirdDee/midstep.git
-cd midstep
-npm ci
-npm run build
-npm start          # http://127.0.0.1:8787
-```
+`make judge-full` compares copies of the job's machine with what the job printed into its log on GitHub, replays the failed step, and checks that GitHub's record has not changed. The CI of this repository runs the first two rows on every push. It has no access to a cluster, so the live runs were started by hand.
 
-This contacts nothing outside your computer. You get the start page, the recorded walkthrough under `/walkthrough`, all evidence under `/report` and the documents. The console stays closed, because there is no cluster to connect it to.
+Every report under `results/` is written by the command that ran, and names the commit, the virtax build, the server and the date. [How results are measured](docs/benchmarks.md) explains each number.
 
-`npm run check` runs the checks that need neither a cluster nor a browser: secret scan, format, lint, types, build and tests. The browser tests are `npm run test:e2e`, after `npx playwright install chromium`. The CI of this repository runs both, looks for vulnerable packages, and builds and tests the two images when they change. It has no access to a cluster, so the live runs were started by hand.
+## Known limitations
 
-## Run it on a cluster
+|                           |                                                                                                                                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Works                     | `run:` steps on Linux x86-64, every capture mode, inspection, the terminal, replays, replays with a source change, several jobs at once, recovery after a crash or a restart of the server |
+| Runs, but is not captured | Steps that use an action, `run:` with another shell or inside a composite action                                                                                                           |
+| Does not work             | Container jobs and service containers, steps that need `sudo` or Docker, Windows, macOS and arm64 runners                                                                                  |
+| Refused on purpose        | Pull requests, forks, and branches and workflows that were not connected                                                                                                                   |
+| Not tried                 | More than one server, bare metal, jobs that run for longer than a few minutes                                                                                                              |
 
-You need a server with virtax: x86-64 Linux with `/dev/kvm` and a kernel of 6.17 or later. Everything here was run with virtax 0.1.21 (build `8c7846ee18fee6db`) on Ubuntu 24.04, with 8 processors and 32 GB of memory. Keys stay in your own `.env`. [Install](docs/install.md) has every step, and [Operations](docs/operations.md) the limits, which are 3 machines and 8 points at a time unless you change them.
+A replayed step has no network, so a step that needs one fails in a copy. Two copies of one point share a machine id and the state of random number generators. [What does not survive](docs/mechanism.md#what-does-not-survive) has the rest.
 
-Your own computer only needs Node.js 24. On Windows the commands run in PowerShell or in WSL, because they only talk to virtax's API: use `npm run judge` where this page says `make judge`. virtax itself does not run on Windows, and we have not tried it inside WSL.
+## What was built during the hackathon
 
-**Without GitHub.** This is the quickest way to judge the mechanism. It needs four values in `.env` and no image of ours.
+Everything in this repository. The first commit is of 25 December 2026, and no earlier code was used:
 
-```sh
-cp .env.example .env
-make judge
-```
+- the pause around a step, and the step shell that waits in it;
+- the host broker, which is a virtax host service;
+- the controller: runner machines, points, copies, replays, source changes, limits, retention, and the clean-up after a crash;
+- the GitHub App, the reading of workflow files, and the way to connect a repository;
+- the web app, with the public pages and the console;
+- the two programs that check all of this on a real cluster, and the records that they wrote.
 
-It starts Postgres and a process that keeps a random value in memory only, captures the machine before and after a failing step, opens a copy, and checks that the value, the process and the database are the same ones. It then replays the step, tries to reach the network from a copy, and removes everything it made. It prints its limits first and ends with an error if a check fails.
+It stands on work of others: virtax and its SDK, GitHub's own runner, Postgres in the demo, and the npm packages in [package.json](package.json).
 
-To see it for yourself, run `make demo`. It does the same, and then keeps the failed run open in the web app on your computer. Open the copy, use its terminal and replay the step. In the terminal, `psql -h /tmp/midstep-fixture -U midstep postgres` opens the job's database. Ctrl+C removes everything.
-
-**With GitHub.** This needs a GitHub App of your own, the runner image and the host broker, and you enrol the repository, branch and workflow. See [Connect GitHub](docs/github-app.md). Start the [demo workflow](.github/workflows/midstep-demo.yml), wait until it fails, and then:
-
-```sh
-make judge-full
-```
-
-It compares copies of the job's machine with what the job printed into its log on GitHub, replays the failed step, and checks that GitHub's record has not changed.
-
-`make cleanup-plan` lists what is left on the cluster, and `make cleanup-owned CONFIRM=yes` deletes exactly that. No command here buys or sets up a server.
-
-**What ends when.** Midstep starts and deletes the machines, copies and points on your server. It never starts, stops or deletes the server itself. If you stop the server, its disk keeps the database and the points, and what was running is lost. The points of a failed job are deleted after 24 hours, unless you set another time. The run then stays in the console as history, and there is nothing to open. To look into it again, start the workflow again. [Operations](docs/operations.md#stop-the-server-and-start-it-again) has the steps.
-
-## Security
-
-A capture holds everything the job's machine held, so treat it as a secret.
-
-- Use Midstep for your own trusted branch, never for pull requests from strangers. Midstep refuses all pull requests.
-- Do not use it for a job with secrets.
-- A copy is created without a network, checked before use, and held by the broker.
-- Only an owner can open a copy or a terminal. There is no guest account.
-- Nothing is contacted until the owner has approved one cluster by its address.
-- Whoever runs the server can read everything on it, and a fault in the hypervisor is outside what Midstep can catch.
-
-[Security](docs/security.md) has the limits and the reasons.
-
-## What is supported
-
-| State                   | What                                                                                                                                                                                               |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Shown on a real cluster | `run:` steps on Linux x86-64, every capture mode, inspection, the terminal, replays, replays with a source change, several jobs at once, recovery after a crash or a restart of the server         |
-| Built, but tried less   | Two things that a person does: the buttons on GitHub's check, and naming a commit of the branch as the source change. The change in our live runs is a patch from this repository. Both have tests |
-| Not supported           | Steps that use an action, container jobs, service containers, Windows, macOS and arm64 runners, more than one server                                                                               |
-| Refused on purpose      | Pull requests, forks, branches and workflows that were not enrolled, and jobs with secrets, as far as the owner says so: Midstep cannot see whether a workflow uses one                            |
-
-Two things opt a job in, the runner and the shell:
-
-```yaml
-runs-on: [self-hosted, midstep]
-defaults:
-  run:
-    shell: /opt/midstep/bin/midstep-shell {0}
-```
-
-Steps that use an action, container jobs, service containers and `run:` inside composite actions still run, but are not captured. [What is covered](docs/coverage.md) has the full table.
-
-## Where to look in the code
-
-| Question                                          | Where                                                                                                                          |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| How is a step held while its machine is captured? | [shim/bin/midstep-shell](shim/bin/midstep-shell), [controller/src/checkpoint](controller/src/checkpoint)                       |
-| What stops a copy from going on?                  | [services/host/src/broker.ts](services/host/src/broker.ts), [shim/bin/midstep-quarantine](shim/bin/midstep-quarantine)         |
-| How are virtax calls made safe against a crash?   | [controller/src/domain/operations.ts](controller/src/domain/operations.ts), [resources.ts](controller/src/domain/resources.ts) |
-| Where is virtax used?                             | Only in [controller/src/virtax](controller/src/virtax) and the broker                                                          |
-| What does `make judge` check?                     | [bench/src/driver.ts](bench/src/driver.ts), [bench/src/checks.ts](bench/src/checks.ts)                                         |
-| What does `make judge-full` check?                | [bench/src/github.ts](bench/src/github.ts)                                                                                     |
-| Do the judges notice when something is wrong?     | [bench/test/driver.test.ts](bench/test/driver.test.ts), [bench/test/github.test.ts](bench/test/github.test.ts)                 |
-
-The [code map](docs/architecture.md) covers the rest, and [Operations](docs/operations.md) has settings, recovery and troubleshooting.
-
-## Licence
+## License
 
 [Apache-2.0](LICENSE). virtax has a licence of its own, and whoever runs a cluster has to accept it. See [NOTICE](NOTICE).

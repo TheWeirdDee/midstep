@@ -99,4 +99,4 @@ Run one controller for each database. A second one on the same database waits un
 
 ## 5. Connect GitHub
 
-Continue with [Connect GitHub](github-app.md).
+Continue with [Connect GitHub](github-app.md). It ends with a first job of your own repository.

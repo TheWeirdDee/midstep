@@ -185,6 +185,12 @@ test('a source change is checked before it can be used', async ({ page }) => {
   await page.getByLabel('Its hash').fill('b'.repeat(40));
   await check.click();
   await expect(page.getByText('It can be used. It changes 1 file: src/check.sh')).toBeVisible();
+  // The change is shown inside the form, however long its lines are.
+  const inside = await commits.evaluate((select) => {
+    const [field, form] = [select.closest('fieldset')!, select.closest('form')!];
+    return field.getBoundingClientRect().right <= form.getBoundingClientRect().right;
+  });
+  expect(inside).toBe(true);
   await page.getByRole('spinbutton', { name: 'Attempts' }).fill('1');
   await page.getByRole('button', { name: 'Run it with bbbbbbb' }).click();
   await expect(page.getByRole('heading', { name: /Check the orders with bbbbbbb/ })).toBeVisible();

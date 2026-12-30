@@ -12,6 +12,7 @@ const PUBLIC = [
   '/report',
   ...[
     'mechanism',
+    'virtax',
     'install',
     'github-app',
     'coverage',

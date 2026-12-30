@@ -37,13 +37,14 @@ GitHub's step names are matched to covered steps by time after the job has ended
 
 Only jobs that meet all of these are taken:
 
-- The repository, branch and workflow file are the ones the owner enrolled.
+- The repository, branch and workflow file are the ones that were [connected](github-app.md#connect-a-repository).
 - The run was started by `workflow_dispatch`, `push` or `schedule`. Pull requests are refused, from forks and from the same repository.
-- The job uses no secrets. The owner confirms this when enrolling. Midstep cannot check it.
+- The job uses no secrets. Whoever connects the repository confirms this. Midstep warns if the workflow file names one, and cannot see one that a script fetches.
 
 GitHub gives a waiting runner to any queued job with the same labels. The runner therefore checks the event itself before the first step and gives up a job started in any other way. The controller also removes the machine when it hears of such a job.
 
 ## Differences from `shell: bash`
 
 - Each covered step waits for its point.
+- The job runs as the user `runner`, without `sudo` and without Docker, and reaches [no private network](security.md#what-a-jobs-own-machine-can-reach).
 - When a run is canceled, no point is taken after the step.

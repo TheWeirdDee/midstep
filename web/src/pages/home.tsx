@@ -346,7 +346,7 @@ function Add() {
             A GitHub App of your own. It registers a runner for each job and removes it. <Link to="/docs/github-app">Connect GitHub</Link>
           </li>
           <li>
-            The repository, branch and workflow, enrolled by you. The job may use no secrets.{' '}
+            Your repository, connected in the console. It reads your workflow file and says what is missing. The job may use no secrets.{' '}
             <Link to="/docs/coverage">What is covered</Link>
           </li>
         </ol>
@@ -376,14 +376,17 @@ function Add() {
 const ENFORCED = [
   ['No way out', 'The request that creates a copy denies all egress, and the machine is read back before it is used.'],
   ['No permission', 'Who is asking is decided by the virtax worker, and a copy is told to hold.'],
-  ['No runner', 'Every program of the copied runner is ended before an owner gets in.'],
-  ['Owners only', 'There is no public terminal and no guest account. What this site shows is recorded.'],
+  ['No runner', 'Every program of the copied runner is ended before anybody gets in.'],
+  [
+    'By name only',
+    'Whoever runs the server names who may sign in, and each sees their own repositories. What this site shows is recorded.',
+  ],
   ['An end', 'Copies, points and queues have limits and a time to live. The controller looks for leftovers once a minute.'],
 ] as const;
 const SUPPORTED = [
   ['Steps', 'run: with the Midstep shell', 'uses: actions, and run: with another shell. They run, without points'],
   ['Jobs', 'Linux x86-64, on a runner of Midstep’s', 'Container jobs, service containers, Windows, macOS, arm64'],
-  ['Started by', 'Hand, push or schedule, on the enrolled branch', 'Pull requests'],
+  ['Started by', 'Hand, push or schedule, on the connected branch', 'Pull requests'],
   ['Secrets', 'Jobs that need none', 'Jobs with secrets'],
   [
     'Replay',

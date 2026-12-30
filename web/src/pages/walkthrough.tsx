@@ -156,8 +156,8 @@ function Recording({ recorded, report, runs }: { recorded: Recorded; report: Evi
           <h2 id="live">Why this is not live</h2>
         </header>
         <p className="muted">
-          A copy holds everything that the job’s machine held, so only the owner can start one. There is no public terminal and no guest
-          account. <Link to="/docs/install">Set up your own</Link> to do this with your own job.
+          A copy holds everything that the job’s machine held, so only whoever connected the repository can start one, after signing in.
+          There is no public terminal. <Link to="/docs/install">Set up your own</Link> to do this with your own job.
         </p>
       </section>
     </>
