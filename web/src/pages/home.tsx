@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { startTransition, useEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router';
 import workflow from '../../../.github/workflows/midstep-demo.yml?raw';
 import { Pairs } from '../charts.tsx';
 import { brief, SOURCE } from '../format.ts';
@@ -14,9 +14,34 @@ const { stock, broker, comparison, checks } = recording;
 const whole = (n: number) => n.toLocaleString('en-GB');
 const day = (iso: string) => brief(iso).replace(/,.*/, '');
 
+/** Whether this visit has shown the page before. */
+let shown = false;
+
+/**
+ * Whether to draw what is below the first screen. On a slow phone that takes as long as everything before it, so on the
+ * first page of a visit it comes right after the first paint. Who comes for one place on the page, or comes back to the
+ * page, gets all of it at once, because the browser has to scroll there.
+ */
+function useRest(): boolean {
+  const { hash } = useLocation();
+  const [rest, setRest] = useState(shown);
+  useEffect(() => {
+    shown = true;
+    let timer = 0;
+    // A frame is drawn after this callback, and the timer comes after that.
+    const frame = requestAnimationFrame(() => (timer = window.setTimeout(() => startTransition(() => setRest(true)))));
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+  }, []);
+  return rest || hash !== '';
+}
+
 /** Every part answers one question, in the order in which somebody asks who has not heard of Midstep. */
 export default function Home() {
   const heading = useTitle('Debug the failure, not the entire pipeline');
+  const rest = useRest();
   return (
     <main id="main" className="home">
       <header className="hero">
@@ -43,6 +68,14 @@ export default function Home() {
         </div>
       </header>
 
+      {rest && <Rest />}
+    </main>
+  );
+}
+
+function Rest() {
+  return (
+    <>
       <Lost />
 
       <section aria-labelledby="workflow" className="wrap">
@@ -106,7 +139,7 @@ export default function Home() {
           </a>
         </div>
       </section>
-    </main>
+    </>
   );
 }
 

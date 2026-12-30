@@ -321,6 +321,20 @@ test('the start page opens with the recorded job, whole and still', async ({ pag
   expect(asked).toEqual([]);
 });
 
+test('the start page is whole a moment later, and whoever comes back finds their place', async ({ page }) => {
+  await page.goto(BARE);
+  // Without these two, a slow phone lays the page out in a font of its own first, which takes it seconds.
+  await expect(page.locator('link[rel=preload][as=font]')).toHaveCount(2);
+  const last = page.getByRole('region', { name: 'See what a failed job leaves behind.' });
+  await last.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  expect(before).toBeGreaterThan(1000);
+  await last.getByRole('link', { name: 'Explore a recorded run' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Inside a failed job' })).toBeVisible();
+  await page.goBack();
+  await expect(last).toBeInViewport();
+});
+
 test('each step of the mechanism can be reached at once, and says where it is written', async ({ page }) => {
   await page.goto(`${BARE}/#how-it-works`);
   const flow = page.locator('.flow');

@@ -107,6 +107,30 @@ function recording(): Plugin {
   };
 }
 
+/**
+ * Asks for the two fonts of every page together with the script. Otherwise a browser learns of them when the page is
+ * laid out, does that once with a font of the system and then again, and a slow phone needs seconds for the first.
+ */
+function fonts(): Plugin {
+  return {
+    name: 'midstep-fonts',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler: (_html, { bundle = {} }) =>
+        [/host-grotesk-latin-wght-normal-.*\.woff2$/, /red-hat-mono-latin-400-normal-.*\.woff2$/].map((font) => {
+          const file = Object.keys(bundle).find((name) => font.test(name));
+          if (file === undefined) throw new Error(`no file for ${String(font)}`);
+          return {
+            tag: 'link',
+            attrs: { rel: 'preload', href: `/${file}`, as: 'font', type: 'font/woff2', crossorigin: true },
+            injectTo: 'head',
+          };
+        }),
+    },
+  };
+}
+
 /** Each text file also as brotli and gzip, so that the controller sends a quarter of the bytes and never compresses. */
 function compressed(): Plugin {
   return {
@@ -131,7 +155,7 @@ function compressed(): Plugin {
 
 export default defineConfig({
   root: import.meta.dirname,
-  plugins: [react(), docs(), recording(), compressed()],
+  plugins: [react(), docs(), recording(), fonts(), compressed()],
   // The page's policy allows no data: fonts or inline scripts, so nothing is inlined.
   build: { assetsInlineLimit: 0, modulePreload: { polyfill: false } },
   server: {
