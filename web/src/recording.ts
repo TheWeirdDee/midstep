@@ -39,5 +39,5 @@ export const orders: readonly Order[] = lines('copy.postgres').flatMap((line) =>
   return id === undefined || kind === undefined || cents === undefined ? [] : [{ id, kind, cents }];
 });
 export const bad = orders.find((order) => order.kind === 'refund')!;
-/** Of 67 packets that the copies sent, how many got out. */
+/** How many packets the copies sent, as seen from the server. */
 export const packets = /of (\d+) packets/.exec(check('copy.packets').detail)?.[1] ?? '';

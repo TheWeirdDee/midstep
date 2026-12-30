@@ -1,0 +1,996 @@
+{
+  "startedAt": "2026-12-29T17:45:49.123Z",
+  "finishedAt": "2026-12-29T17:48:54.444Z",
+  "gitSha": "2c5fca1c5fd48fb57ebb710717cec55d557ab7e0",
+  "image": "docker.io/library/postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57",
+  "channel": "management",
+  "host": {
+    "virtaxBuild": "8c7846ee18fee6db",
+    "sdkVersion": "0.1.21",
+    "architecture": "x86-64",
+    "workers": 1,
+    "virtualization": "nested",
+    "apiMs": 1.7
+  },
+  "checks": [
+    {
+      "id": "boot.machine",
+      "title": "A machine boots from the image and takes commands",
+      "result": "pass",
+      "detail": "running, guest kernel 6.18.66, steps run as postgres"
+    },
+    {
+      "id": "boot.fixture",
+      "title": "Postgres and a process with a value held only in memory are running in it",
+      "result": "pass",
+      "detail": "5 orders, one of them bad on purpose"
+    },
+    {
+      "id": "capture.points",
+      "title": "The failed step has a ready point from before it and one from after it",
+      "result": "pass",
+      "detail": "ready after 71 ms and 73 ms"
+    },
+    {
+      "id": "capture.once",
+      "title": "The step ran exactly once in the original and its exit code came through",
+      "result": "pass",
+      "detail": "one run, exit code 1"
+    },
+    {
+      "id": "survival.memory",
+      "title": "A fork has the same process, with the same value in memory, still counting",
+      "result": "pass",
+      "detail": "two forks: same value, same process, still counting (413 then 416)"
+    },
+    {
+      "id": "survival.postgres",
+      "title": "A fork has the same Postgres server, not restarted, with the bad row in it",
+      "result": "pass",
+      "detail": "server start time unchanged, bad row present"
+    },
+    {
+      "id": "survival.before",
+      "title": "A fork of the before-point has the state from before the step ran",
+      "result": "pass",
+      "detail": "no trace of the step: check runs 0"
+    },
+    {
+      "id": "survival.network",
+      "title": "Limit, as documented: a step that needs the internet does not work in a fork",
+      "result": "pass",
+      "detail": "the original passed, the fork ended with 1"
+    },
+    {
+      "id": "fork.isolation",
+      "title": "A fork reaches nothing: IPv4, IPv6, DNS, metadata, its gateway or the original",
+      "result": "pass",
+      "detail": "the original reached ipv4, dns; two forks tried 16 ways out and reached nothing"
+    },
+    {
+      "id": "fork.packets",
+      "title": "Seen from the server: packets of the original leave it, and no packet of a fork does",
+      "result": "pass",
+      "detail": "6 packets left on behalf of the original; of 40 that the forks sent, none got past the server"
+    },
+    {
+      "id": "fork.role",
+      "title": "A copied step shell asks for permission and is held; the step does not run in the copy",
+      "result": "pass",
+      "detail": "the copy asked, was told to hold, and ran nothing; its runner was ended"
+    },
+    {
+      "id": "fork.divergence",
+      "title": "Forks and the original do not see each other’s writes",
+      "result": "pass",
+      "detail": "check runs: original 1, first fork 2, second fork 4; no disk is shared"
+    },
+    {
+      "id": "fork.terminal",
+      "title": "A terminal opens in a fork over the management channel",
+      "result": "pass",
+      "detail": "a command typed into it was run"
+    },
+    {
+      "id": "fork.cleanup",
+      "title": "Closing a fork removes its machine, network and disks",
+      "result": "pass",
+      "detail": "nothing of the closed forks is left"
+    },
+    {
+      "id": "replay.original_gone",
+      "title": "After the original is gone, its failure point still opens for inspection",
+      "result": "pass",
+      "detail": "point captured in 73 ms, opened with the same value in memory"
+    },
+    {
+      "id": "replay.same",
+      "title": "Every replay of the unchanged step gives the original exit code",
+      "result": "pass",
+      "detail": "20 of 20 replays ended with exit code 1"
+    },
+    {
+      "id": "replay.patch",
+      "title": "With the source fix applied, the replay passes",
+      "result": "pass",
+      "detail": "exit code 0 with the change, from the same before-point"
+    },
+    {
+      "id": "retention.failure_only",
+      "title": "In failure-only mode a failed step has a point after it and none before, so it cannot be replayed",
+      "result": "pass",
+      "detail": "a point after the failure only; a replay was refused because there is none from before"
+    },
+    {
+      "id": "retention.rolling",
+      "title": "In rolling mode a newer point replaces the last one, and a note says why it went",
+      "result": "pass",
+      "detail": "of three points two were replaced and are gone from the cluster; the newest and the failed step’s are there"
+    },
+    {
+      "id": "retention.full",
+      "title": "In full-history mode points are kept, but never more than the limit",
+      "result": "pass",
+      "detail": "5 steps, each with its point, and never more than 7 points at once with a limit of 8; when it was full the 2 oldest gave way, and a step waited at most 548 ms for the place"
+    },
+    {
+      "id": "limits.timeout",
+      "title": "A replay that does not end is stopped at the time limit",
+      "result": "pass",
+      "detail": "stopped after 20.0 s with a limit of 20 s, reported as out of time and not as failed"
+    },
+    {
+      "id": "limits.machines",
+      "title": "More replays than there is room for wait their turn, and the limit on machines holds",
+      "result": "pass",
+      "detail": "5 asked for: 3 ran, 2 waited, never more than 3 machines on the cluster"
+    },
+    {
+      "id": "limits.cancel",
+      "title": "Canceling ends the running copies and gives their room back",
+      "result": "pass",
+      "detail": "5 of 5 canceled; the copies were gone and their room free after 0.8 s"
+    },
+    {
+      "id": "limits.session",
+      "title": "An open copy whose time is up is closed and removed",
+      "result": "pass",
+      "detail": "closed as expired, its machine is gone, and it answers no more questions"
+    },
+    {
+      "id": "cleanup.lost",
+      "title": "A copy whose creation was never confirmed is found by its label and removed",
+      "result": "pass",
+      "detail": "found by its label and not made twice; with its record gone too, all 3 things of it were found and removed"
+    },
+    {
+      "id": "cleanup.foreign",
+      "title": "A thing that nobody recorded is set aside, not deleted",
+      "result": "pass",
+      "detail": "a network with our label that no record explains was set aside and still there after the next clean-ups"
+    },
+    {
+      "id": "refusal.no_room",
+      "title": "A machine that the server has no room for is refused, and nothing is left of it",
+      "result": "pass",
+      "detail": "refused as no room, and its network and disk were removed"
+    },
+    {
+      "id": "refusal.point_gone",
+      "title": "If a point is gone from the cluster, the replay says so instead of giving a result",
+      "result": "pass",
+      "detail": "reported as missing from the cluster, with no exit code, and nothing is left of the try"
+    },
+    {
+      "id": "cleanup.all",
+      "title": "At the end nothing that Midstep made is left on the cluster",
+      "result": "pass",
+      "detail": "empty after 0.1 s"
+    }
+  ],
+  "run": {
+    "id": "job_a3240bd8081eb099b0be9c78",
+    "mode": "driver",
+    "publishedAt": "2026-12-29T17:48:54.439Z",
+    "startedAt": "2026-12-29T17:46:11.888Z",
+    "outcome": "failed",
+    "captureMode": "rolling",
+    "runUrl": null,
+    "headSha": null,
+    "steps": [
+      {
+        "ordinal": 1,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 9,
+            "readyMs": 814,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 2,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 0,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 6,
+            "readyMs": 72,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 3,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 4,
+            "readyMs": 80,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 4,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 0,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 8,
+            "readyMs": 88,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 5,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 7,
+            "readyMs": 104,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 6,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 20,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 5,
+            "readyMs": 86,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 7,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 12,
+            "readyMs": 72,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 8,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 4,
+            "readyMs": 59,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 9,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 8,
+            "readyMs": 92,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 10,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 0,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 7,
+            "readyMs": 67,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 11,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 4,
+            "readyMs": 61,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 12,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 4,
+            "readyMs": 72,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 13,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 6,
+            "readyMs": 79,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 14,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 0,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 7,
+            "readyMs": 110,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 15,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 0,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 5,
+            "readyMs": 60,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 16,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 0,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 4,
+            "readyMs": 93,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 17,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 5,
+            "readyMs": 63,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 18,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 7,
+            "readyMs": 106,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 19,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 20,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 6,
+            "readyMs": 60,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 20,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 0,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 6,
+            "readyMs": 76,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 21,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 5,
+            "readyMs": 65,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 22,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 5,
+            "readyMs": 65,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 23,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 0,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 4,
+            "readyMs": 57,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 24,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 0,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 7,
+            "readyMs": 100,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 25,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 5,
+            "readyMs": 62,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 26,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 0,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 5,
+            "readyMs": 47,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 27,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 0,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 6,
+            "readyMs": 94,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 28,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 9,
+            "readyMs": 116,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 29,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 4,
+            "readyMs": 114,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 30,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 4,
+            "readyMs": 81,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 31,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 0,
+        "points": []
+      },
+      {
+        "ordinal": 32,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 5,
+            "readyMs": 86,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 33,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 4,
+            "readyMs": 87,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 34,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": []
+      },
+      {
+        "ordinal": 35,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 0,
+        "points": []
+      },
+      {
+        "ordinal": 36,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 0,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 4,
+            "readyMs": 81,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 37,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 5,
+            "readyMs": 60,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 38,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 0,
+        "points": []
+      },
+      {
+        "ordinal": 39,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": []
+      },
+      {
+        "ordinal": 40,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 0,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 4,
+            "readyMs": 50,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 41,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 7,
+            "readyMs": 89,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 42,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 0,
+        "points": []
+      },
+      {
+        "ordinal": 43,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 0,
+        "points": []
+      },
+      {
+        "ordinal": 44,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 4,
+            "readyMs": 57,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 45,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 0,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 4,
+            "readyMs": 51,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 46,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": []
+      },
+      {
+        "ordinal": 47,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": []
+      },
+      {
+        "ordinal": 48,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 5,
+            "readyMs": 75,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 49,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 3,
+            "readyMs": 48,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 50,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 0,
+        "points": []
+      },
+      {
+        "ordinal": 51,
+        "coverage": "observed",
+        "state": "passed",
+        "exitCode": 0,
+        "durationMs": 10,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleted",
+            "acceptMs": 6,
+            "readyMs": 86,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "ordinal": 52,
+        "coverage": "observed",
+        "state": "failed",
+        "exitCode": 1,
+        "durationMs": 170,
+        "points": [
+          {
+            "role": "pre",
+            "state": "deleting",
+            "acceptMs": 5,
+            "readyMs": 71,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          },
+          {
+            "role": "failure",
+            "state": "deleting",
+            "acceptMs": 7,
+            "readyMs": 73,
+            "expiresAt": "1970-01-01T00:00:00.000Z"
+          }
+        ]
+      }
+    ],
+    "replays": [
+      {
+        "stepOrdinal": 52,
+        "patched": false,
+        "counts": {
+          "requested": 20,
+          "launched": 20,
+          "completed": 20,
+          "passed": 0,
+          "commandFailed": 20,
+          "timedOut": 0,
+          "infraFailed": 0,
+          "canceled": 0,
+          "pending": 0
+        },
+        "summary": "The failure was reproduced in all 20 completed replays."
+      },
+      {
+        "stepOrdinal": 52,
+        "patched": true,
+        "counts": {
+          "requested": 1,
+          "launched": 1,
+          "completed": 1,
+          "passed": 1,
+          "commandFailed": 0,
+          "timedOut": 0,
+          "infraFailed": 0,
+          "canceled": 0,
+          "pending": 0
+        },
+        "summary": "The step passed in the only completed replay."
+      }
+    ]
+  }
+}

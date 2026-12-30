@@ -66,7 +66,7 @@ We ran the driver twice on 27 December with one commit (`4a0e682`). The first ti
 | Replay fork ready | 1122              | 486                | 1146                          | 447                            |
 | Replayed step     | 540               | 270                | 530                           | 210                            |
 
-All 29 checks passed all four times. They passed again on 29 December with commit `2c5fca1`, on a quiet server. Those two runs are the ones in `results`, and their timings are close to the quiet ones here.
+All 29 checks that there were then passed all four times. The two runs in `results` are newer: the one with the stock image is of 30 December, with commit `7006934` and 30 checks, and the one with the runner image is of 29 December, with commit `2c5fca1` and 29 checks. Their timings are close to the quiet ones here. Older reports are in [results/history](../results/history).
 
 ## What the checks look at
 
@@ -84,4 +84,4 @@ For a real job there is a third witness: GitHub. The job's first step prints a h
 - Why copies of the real job take longer to be ready than the driver's. They also hold GitHub's runner, which has to be ended first, but that part was not timed on its own.
 - Timings with many jobs at once. One job ran at a time while these were taken. That two jobs at once do not disturb each other is a [separate test](reliability.md).
 - Other servers. A nested machine is slower than bare metal.
-- A quiet server. Ours is a virtual machine on a computer that others use too. Linux counts the processor time that they take from it ("steal"). On the morning of 27 December that was over 1,100 processor seconds within 23 minutes, and then almost none. The comparison of whole jobs ended just before we began to count. Most of its later rounds took almost twice as long as the first ones, captured or not, which looks like the same thing. That is why each captured job is compared with the other one of its round. The real job ran at the end of the busy time.
+- A quiet server. Ours is a virtual machine on a computer that others use too. Linux counts the processor time that they take from it ("steal"). On the morning of 27 December that was over 1,100 processor seconds within 23 minutes, and then almost none. The comparison of whole jobs ended just before we began to count. Most of its later rounds took almost twice as long as the first ones, captured or not, which looks like the same thing. That is why each captured job is compared with the other one of its round. An [older record of the real job](../results/history/2026-12-27-2006-140223d-github/README.md) is of the end of that time, and its timings are higher than those of the present one.

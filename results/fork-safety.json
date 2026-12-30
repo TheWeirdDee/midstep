@@ -1,7 +1,7 @@
 {
   "schema": "midstep.evidence.v1",
-  "generatedAt": "2026-12-29T17:48:54.444Z",
-  "gitSha": "2c5fca1c5fd48fb57ebb710717cec55d557ab7e0",
+  "generatedAt": "2026-12-30T15:24:44.759Z",
+  "gitSha": "70069349fa6cbb5952cd57b311a725875b2343f9",
   "mode": "driver",
   "channel": "management",
   "host": {
@@ -10,7 +10,7 @@
     "architecture": "x86-64",
     "workers": 1,
     "virtualization": "nested",
-    "apiMs": 1.7
+    "apiMs": 1.2
   },
   "job": null,
   "notMeasured": null,

@@ -1,0 +1,98 @@
+{
+  "schema": "midstep.evidence.v1",
+  "generatedAt": "2026-12-29T17:48:54.444Z",
+  "gitSha": "2c5fca1c5fd48fb57ebb710717cec55d557ab7e0",
+  "mode": "driver",
+  "channel": "management",
+  "host": {
+    "virtaxBuild": "8c7846ee18fee6db",
+    "sdkVersion": "0.1.21",
+    "architecture": "x86-64",
+    "workers": 1,
+    "virtualization": "nested",
+    "apiMs": 1.7
+  },
+  "job": null,
+  "notMeasured": null,
+  "stats": [
+    {
+      "metric": "capture_accept_ms",
+      "title": "Capture accepted",
+      "unit": "ms",
+      "n": 43,
+      "failures": 0,
+      "median": 5,
+      "p95": 9,
+      "min": 3,
+      "max": 12,
+      "method": "From the capture request to its acceptance, on the controller’s monotonic clock.",
+      "notMeasured": null
+    },
+    {
+      "metric": "capture_ready_ms",
+      "title": "Capture ready",
+      "unit": "ms",
+      "n": 43,
+      "failures": 0,
+      "median": 75,
+      "p95": 114,
+      "min": 47,
+      "max": 814,
+      "method": "From the capture request until the point was ready, on the controller’s monotonic clock.",
+      "notMeasured": null
+    },
+    {
+      "metric": "step_held_ms",
+      "title": "Step held",
+      "unit": "ms",
+      "n": 43,
+      "failures": 0,
+      "median": 423,
+      "p95": 539,
+      "min": 355,
+      "max": 1060,
+      "method": "From the first question of a step until it was told to go on, on the controller’s clock. This is what the job waits for a point.",
+      "notMeasured": null
+    },
+    {
+      "metric": "step_wall_ms:rolling",
+      "title": "Empty step, captured",
+      "unit": "ms",
+      "n": 10,
+      "failures": 0,
+      "median": 810,
+      "p95": null,
+      "min": 710,
+      "max": 960,
+      "method": "A step that only prints a line, from before its shell starts until it has ended, on the guest’s uptime. Paired with the next row on one machine.",
+      "notMeasured": null
+    },
+    {
+      "metric": "step_wall_ms:disabled",
+      "title": "Empty step, not captured",
+      "unit": "ms",
+      "n": 10,
+      "failures": 0,
+      "median": 360,
+      "p95": null,
+      "min": 290,
+      "max": 500,
+      "method": "The same step on the same machine with capture off.",
+      "notMeasured": null
+    }
+  ],
+  "checks": [
+    {
+      "id": "capture.points",
+      "title": "The failed step has a ready point from before it and one from after it",
+      "result": "pass",
+      "detail": "ready after 71 ms and 73 ms"
+    },
+    {
+      "id": "capture.once",
+      "title": "The step ran exactly once in the original and its exit code came through",
+      "result": "pass",
+      "detail": "one run, exit code 1"
+    }
+  ]
+}

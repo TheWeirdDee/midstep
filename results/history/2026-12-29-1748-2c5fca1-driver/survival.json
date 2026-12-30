@@ -1,0 +1,44 @@
+{
+  "schema": "midstep.evidence.v1",
+  "generatedAt": "2026-12-29T17:48:54.444Z",
+  "gitSha": "2c5fca1c5fd48fb57ebb710717cec55d557ab7e0",
+  "mode": "driver",
+  "channel": "management",
+  "host": {
+    "virtaxBuild": "8c7846ee18fee6db",
+    "sdkVersion": "0.1.21",
+    "architecture": "x86-64",
+    "workers": 1,
+    "virtualization": "nested",
+    "apiMs": 1.7
+  },
+  "job": null,
+  "notMeasured": null,
+  "stats": [],
+  "checks": [
+    {
+      "id": "survival.memory",
+      "title": "A fork has the same process, with the same value in memory, still counting",
+      "result": "pass",
+      "detail": "two forks: same value, same process, still counting (413 then 416)"
+    },
+    {
+      "id": "survival.postgres",
+      "title": "A fork has the same Postgres server, not restarted, with the bad row in it",
+      "result": "pass",
+      "detail": "server start time unchanged, bad row present"
+    },
+    {
+      "id": "survival.before",
+      "title": "A fork of the before-point has the state from before the step ran",
+      "result": "pass",
+      "detail": "no trace of the step: check runs 0"
+    },
+    {
+      "id": "survival.network",
+      "title": "Limit, as documented: a step that needs the internet does not work in a fork",
+      "result": "pass",
+      "detail": "the original passed, the fork ended with 1"
+    }
+  ]
+}

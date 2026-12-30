@@ -64,7 +64,8 @@ test('the timings in the README are the recorded ones', () => {
   expect(page).toContain(`the p95 of ${a?.n} was ${a?.p95} ms and ${b?.p95} ms`);
   for (const { checks } of [stock, broker, real]) expect(checks.filter((c) => c.result !== 'pass')).toEqual([]);
   // What the page says in words about the runs.
-  for (const { checks } of [stock, broker]) expect(page).toContain(`${checks.length} of ${checks.length} checks, with a stock`);
+  expect(page).toContain(`${stock.checks.length} of ${stock.checks.length} checks, with a stock`);
+  expect(page).toContain(`${broker.checks.length} of ${broker.checks.length} checks, with our runner image`);
   expect(page).toContain(`[this job](${real.job?.url}): ${real.checks.length} of ${real.checks.length} checks`);
   expect(page).toContain(`of ${/of (\d+) packets/.exec(real.checks.find((c) => c.id === 'copy.packets')?.detail ?? '')?.[1]} packets`);
   expect(page).toContain(`The real job has only ${stat(real, 'Capture ready')?.n} captures`);

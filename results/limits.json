@@ -1,7 +1,7 @@
 {
   "schema": "midstep.evidence.v1",
-  "generatedAt": "2026-12-29T17:48:54.444Z",
-  "gitSha": "2c5fca1c5fd48fb57ebb710717cec55d557ab7e0",
+  "generatedAt": "2026-12-30T15:24:44.759Z",
+  "gitSha": "70069349fa6cbb5952cd57b311a725875b2343f9",
   "mode": "driver",
   "channel": "management",
   "host": {
@@ -10,7 +10,7 @@
     "architecture": "x86-64",
     "workers": 1,
     "virtualization": "nested",
-    "apiMs": 1.7
+    "apiMs": 1.2
   },
   "job": null,
   "notMeasured": null,
@@ -32,13 +32,13 @@
       "id": "retention.full",
       "title": "In full-history mode points are kept, but never more than the limit",
       "result": "pass",
-      "detail": "5 steps, each with its point, and never more than 7 points at once with a limit of 8; when it was full the 2 oldest gave way, and a step waited at most 548 ms for the place"
+      "detail": "5 steps, each with its point, and never more than 7 points at once with a limit of 8; when it was full the 2 oldest gave way, and a step waited at most 659 ms for the place"
     },
     {
       "id": "limits.timeout",
       "title": "A replay that does not end is stopped at the time limit",
       "result": "pass",
-      "detail": "stopped after 20.0 s with a limit of 20 s, reported as out of time and not as failed"
+      "detail": "stopped after 22.0 s with a limit of 20 s, reported as out of time and not as failed"
     },
     {
       "id": "limits.machines",
@@ -50,7 +50,7 @@
       "id": "limits.cancel",
       "title": "Canceling ends the running copies and gives their room back",
       "result": "pass",
-      "detail": "5 of 5 canceled; the copies were gone and their room free after 0.8 s"
+      "detail": "5 of 5 canceled; the copies were gone and their room free after 0.9 s"
     },
     {
       "id": "limits.session",

@@ -1,0 +1,74 @@
+{
+  "schema": "midstep.evidence.v1",
+  "generatedAt": "2026-12-29T17:48:54.444Z",
+  "gitSha": "2c5fca1c5fd48fb57ebb710717cec55d557ab7e0",
+  "mode": "driver",
+  "channel": "management",
+  "host": {
+    "virtaxBuild": "8c7846ee18fee6db",
+    "sdkVersion": "0.1.21",
+    "architecture": "x86-64",
+    "workers": 1,
+    "virtualization": "nested",
+    "apiMs": 1.7
+  },
+  "job": null,
+  "notMeasured": null,
+  "stats": [],
+  "checks": [
+    {
+      "id": "retention.failure_only",
+      "title": "In failure-only mode a failed step has a point after it and none before, so it cannot be replayed",
+      "result": "pass",
+      "detail": "a point after the failure only; a replay was refused because there is none from before"
+    },
+    {
+      "id": "retention.rolling",
+      "title": "In rolling mode a newer point replaces the last one, and a note says why it went",
+      "result": "pass",
+      "detail": "of three points two were replaced and are gone from the cluster; the newest and the failed step’s are there"
+    },
+    {
+      "id": "retention.full",
+      "title": "In full-history mode points are kept, but never more than the limit",
+      "result": "pass",
+      "detail": "5 steps, each with its point, and never more than 7 points at once with a limit of 8; when it was full the 2 oldest gave way, and a step waited at most 548 ms for the place"
+    },
+    {
+      "id": "limits.timeout",
+      "title": "A replay that does not end is stopped at the time limit",
+      "result": "pass",
+      "detail": "stopped after 20.0 s with a limit of 20 s, reported as out of time and not as failed"
+    },
+    {
+      "id": "limits.machines",
+      "title": "More replays than there is room for wait their turn, and the limit on machines holds",
+      "result": "pass",
+      "detail": "5 asked for: 3 ran, 2 waited, never more than 3 machines on the cluster"
+    },
+    {
+      "id": "limits.cancel",
+      "title": "Canceling ends the running copies and gives their room back",
+      "result": "pass",
+      "detail": "5 of 5 canceled; the copies were gone and their room free after 0.8 s"
+    },
+    {
+      "id": "limits.session",
+      "title": "An open copy whose time is up is closed and removed",
+      "result": "pass",
+      "detail": "closed as expired, its machine is gone, and it answers no more questions"
+    },
+    {
+      "id": "refusal.no_room",
+      "title": "A machine that the server has no room for is refused, and nothing is left of it",
+      "result": "pass",
+      "detail": "refused as no room, and its network and disk were removed"
+    },
+    {
+      "id": "refusal.point_gone",
+      "title": "If a point is gone from the cluster, the replay says so instead of giving a result",
+      "result": "pass",
+      "detail": "reported as missing from the cluster, with no exit code, and nothing is left of the try"
+    }
+  ]
+}

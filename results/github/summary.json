@@ -1,7 +1,7 @@
 {
   "schema": "midstep.evidence.v1",
-  "generatedAt": "2026-12-27T20:06:48.496Z",
-  "gitSha": "140223d0ab95887e2db3e7deab12cf019a18f947",
+  "generatedAt": "2026-12-30T15:26:27.606Z",
+  "gitSha": "70069349fa6cbb5952cd57b311a725875b2343f9",
   "mode": "github",
   "channel": "broker",
   "host": {
@@ -13,10 +13,10 @@
     "apiMs": 1.1
   },
   "job": {
-    "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52164123811/job/161303676624",
-    "sha": "140223d0ab95887e2db3e7deab12cf019a18f947",
+    "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52780285988/job/163367164075",
+    "sha": "70069349fa6cbb5952cd57b311a725875b2343f9",
     "attempt": 1,
-    "seconds": 10
+    "seconds": 9
   },
   "notMeasured": null,
   "stats": [
@@ -26,10 +26,10 @@
       "unit": "ms",
       "n": 3,
       "failures": 0,
-      "median": 6,
+      "median": 5,
       "p95": null,
-      "min": 4,
-      "max": 7,
+      "min": 5,
+      "max": 9,
       "method": "From the capture request to its acceptance, on the controller’s monotonic clock.",
       "notMeasured": null
     },
@@ -39,10 +39,10 @@
       "unit": "ms",
       "n": 3,
       "failures": 0,
-      "median": 296,
+      "median": 202,
       "p95": null,
-      "min": 114,
-      "max": 880,
+      "min": 69,
+      "max": 576,
       "method": "From the capture request until the point was ready, on the controller’s monotonic clock.",
       "notMeasured": null
     },
@@ -52,10 +52,10 @@
       "unit": "ms",
       "n": 3,
       "failures": 0,
-      "median": 477,
+      "median": 266,
       "p95": null,
-      "min": 198,
-      "max": 961,
+      "min": 207,
+      "max": 666,
       "method": "From the first question of a step until it was told to go on, on the controller’s clock. This is what the job waits for a point.",
       "notMeasured": null
     },
@@ -65,10 +65,10 @@
       "unit": "ms",
       "n": 1,
       "failures": 0,
-      "median": 4647,
+      "median": 4806,
       "p95": null,
-      "min": 4647,
-      "max": 4647,
+      "min": 4806,
+      "max": 4806,
       "method": "From the request until the runner had its registration.",
       "notMeasured": null
     },
@@ -78,10 +78,10 @@
       "unit": "ms",
       "n": 3,
       "failures": 0,
-      "median": 660,
+      "median": 612,
       "p95": null,
-      "min": 485,
-      "max": 709,
+      "min": 598,
+      "max": 686,
       "method": "Network, disk copies, start and quarantine of the fork.",
       "notMeasured": null
     },
@@ -91,10 +91,10 @@
       "unit": "ms",
       "n": 21,
       "failures": 0,
-      "median": 835,
-      "p95": 959,
-      "min": 671,
-      "max": 988,
+      "median": 765,
+      "p95": 882,
+      "min": 465,
+      "max": 898,
       "method": "Network, disk copies, start and quarantine of the fork, without the time in the queue.",
       "notMeasured": null
     },
@@ -104,10 +104,10 @@
       "unit": "ms",
       "n": 21,
       "failures": 0,
-      "median": 270,
-      "p95": 340,
-      "min": 180,
-      "max": 350,
+      "median": 230,
+      "p95": 300,
+      "min": 150,
+      "max": 310,
       "method": "The step itself, on the fork’s own uptime.",
       "notMeasured": null
     },
@@ -117,10 +117,10 @@
       "unit": "ms",
       "n": 1,
       "failures": 0,
-      "median": 10000,
+      "median": 9000,
       "p95": null,
-      "min": 10000,
-      "max": 10000,
+      "min": 9000,
+      "max": 9000,
       "method": "From the start of its first step to the end of its last, by GitHub’s clock, which counts whole seconds.",
       "notMeasured": null
     }
@@ -142,7 +142,7 @@
       "id": "github.points",
       "title": "The failed step has a ready point from before it and one from after it",
       "result": "pass",
-      "detail": "ready after 296 ms and 114 ms"
+      "detail": "ready after 202 ms and 69 ms"
     },
     {
       "id": "github.once",
@@ -166,7 +166,7 @@
       "id": "inspect.workspace",
       "title": "The copy’s workspace is at the commit that GitHub ran",
       "result": "pass",
-      "detail": "at 140223d0ab95"
+      "detail": "at 70069349fa6c"
     },
     {
       "id": "inspect.terminal",
@@ -178,7 +178,7 @@
       "id": "copy.runner",
       "title": "No program of GitHub’s runner is alive in the copy, and no step shell",
       "result": "pass",
-      "detail": "none among 14 processes; what the job started is there: Postgres and the keeper"
+      "detail": "none among 13 processes; what the job started is there: Postgres and the keeper"
     },
     {
       "id": "copy.registration",
@@ -196,7 +196,7 @@
       "id": "copy.packets",
       "title": "Seen from the server: no packet of a copy leaves it",
       "result": "pass",
-      "detail": "of 67 packets that the copies sent, none got past the server"
+      "detail": "of 59 packets that the copies sent, none got past the server"
     },
     {
       "id": "copy.apart",
@@ -226,7 +226,7 @@
       "id": "github.unchanged",
       "title": "GitHub’s record of the job is the same as before all of this",
       "result": "pass",
-      "detail": "conclusion, attempt, runner and all 8 steps are the same, as are the 4 checks on the commit that had ended; the one that Midstep adds is neutral"
+      "detail": "conclusion, attempt, runner and all 8 steps are the same, as are the 5 checks on the commit that had ended; the one that Midstep adds is neutral"
     }
   ]
 }
