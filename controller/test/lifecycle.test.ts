@@ -767,6 +767,24 @@ describe('when things go wrong', () => {
     expect(h.runtime.ledger.used().machines).toBe(0);
   });
 
+  test('a machine whose answer was lost is found by its label and used, not made again', async () => {
+    let asked = 0;
+    h = await Harness.start({
+      wrapPort: (port): VirtaxPort => ({
+        ...port,
+        bootMachine: async (spec) => {
+          asked += 1;
+          await port.bootMachine(spec);
+          throw new ProviderError('outcome_unknown', 'deadline', 'the answer did not arrive');
+        },
+      }),
+    });
+    const { machine } = await h.running();
+    expect((await machines()).map(({ id }) => id)).toEqual([machine]);
+    expect(asked).toBe(1);
+    expect(h.job().state).toBe('running');
+  });
+
   test('a restart in the middle of a capture resumes it, with one point', async () => {
     h = await Harness.start();
     const { machine } = await h.running();

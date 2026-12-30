@@ -109,6 +109,14 @@ test.each(pages)('every link in %s leads somewhere', (page) => {
   expect(broken).toEqual([]);
 });
 
+test('every promise in the code map names a test that is there', () => {
+  const page = read('docs/architecture.md');
+  const table = page.slice(page.indexOf('## What is promised'), page.indexOf('## Tests'));
+  const named = [...table.matchAll(/\]\(\.\.\/([^)]+\.test\.ts)\): "([^"]+)"/g)];
+  expect(named.length).toBeGreaterThan(12);
+  for (const [, file = '', name = ''] of named) expect([file, name, read(file).includes(`'${name}'`)]).toEqual([file, name, true]);
+});
+
 test('every command in the documents exists', () => {
   const targets = new Set([...read('Makefile').matchAll(/^([a-z-]+):.*##/gm)].map((m) => m[1]));
   const { scripts } = JSON.parse(read('package.json')) as { scripts: Record<string, string> };
