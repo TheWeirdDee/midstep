@@ -654,17 +654,6 @@ th .muted > a {
   display: block;
   padding: 0.1rem 0;
 }
-.policy {
-  max-width: 44rem;
-  padding: 1rem 1.1rem 1.1rem;
-  margin: 0 0 1rem;
-  border: 1px solid var(--line);
-  border-radius: var(--box);
-  background: var(--panel);
-}
-.policy .facts {
-  margin: 0.75rem 0 1.25rem;
-}
 .console td.short {
   white-space: nowrap;
 }
@@ -674,24 +663,91 @@ th .muted > a {
 .console section > h2 + h3 {
   margin-top: 0;
 }
-.enroll {
-  max-width: 56rem;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: 1.1rem 2rem;
-  align-items: start;
-  justify-items: start;
+
+/* A repository: the way to it, and what stands in the way of its next job. */
+.stages {
+  max-width: 48rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: stage;
 }
-.enroll > * {
-  width: 100%;
+.stages > li {
+  position: relative;
+  padding: 0 0 2rem 2.75rem;
+  counter-increment: stage;
+}
+.stages > li::before {
+  content: counter(stage);
+  position: absolute;
+  left: 0;
+  top: -0.1rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  display: grid;
+  place-content: center;
+  border: 1px solid var(--edge);
+  border-radius: 99px;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+}
+.stages > li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 0.875rem;
+  top: 2rem;
+  bottom: 0.4rem;
+  border-left: 1px solid var(--line);
+}
+.stages > li > p + .button {
+  margin-top: 0.75rem;
+}
+.console .yaml {
+  margin: 0.75rem 0 1rem;
+}
+.yaml > .does {
+  max-width: none;
+  margin: 0;
+  padding: 0.75rem 1.1rem;
+  border-top: 1px solid var(--line);
+}
+.yaml > .does > .muted {
+  flex: 1 1 14rem;
+  font-size: 0.875rem;
+}
+.setup {
+  margin: 0 0 2rem;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--line);
+}
+.setup > li {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  gap: 0.35rem 1.5rem;
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--line);
+}
+.setup h3 {
   margin: 0;
 }
-.enroll > .check,
-.enroll > [role] {
-  grid-column: 1 / -1;
+.setup > li > div {
+  grid-column: 2;
 }
-.enroll > button {
-  width: auto;
+.setup p {
+  margin: 0 0 0.4rem;
+}
+.covers,
+.findings {
+  margin: 0.25rem 0;
+  padding: 0;
+  list-style: none;
+}
+.findings > li {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  gap: 0 0.75rem;
+  padding: 0.35rem 0;
 }
 
 /* Before anybody is signed in. */

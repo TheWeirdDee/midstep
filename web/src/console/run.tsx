@@ -362,7 +362,9 @@ function Publishing({ run, reload }: { run: JobDetail; reload: () => void }) {
   const { me } = useOwner();
   const { busy, error, run: act } = useAction();
   const path = `/api/jobs/${run.job.id}/publish`;
-  if (!jobEnded(run.job.state)) return null;
+  // The public page speaks for the whole installation, so somebody who runs it decides what is on it.
+  const decides = me.user.role === 'owner';
+  if (!jobEnded(run.job.state) || (!decides && !run.published)) return null;
   return (
     <section aria-labelledby="publish">
       <h2 id="publish">Public page</h2>
@@ -372,19 +374,21 @@ function Publishing({ run, reload }: { run: JobDetail; reload: () => void }) {
           : 'The public page would show the state, times, exit codes and commit of this run. It leaves out step names, logs and anything else the job wrote.'}
       </p>
       {error !== null && <Problem error={error} />}
-      <Confirm
-        label={run.published ? 'Take it off the public page' : 'Publish this run'}
-        question={run.published ? 'Remove it for everybody?' : 'Show it to everybody?'}
-        yes={run.published ? 'Remove it' : 'Publish it'}
-        no={run.published ? 'Keep it' : 'Do not publish'}
-        busy={busy}
-        onYes={() =>
-          act(async () => {
-            await send(me.csrfToken, run.published ? 'DELETE' : 'POST', path);
-            reload();
-          })
-        }
-      />
+      {decides && (
+        <Confirm
+          label={run.published ? 'Take it off the public page' : 'Publish this run'}
+          question={run.published ? 'Remove it for everybody?' : 'Show it to everybody?'}
+          yes={run.published ? 'Remove it' : 'Publish it'}
+          no={run.published ? 'Keep it' : 'Do not publish'}
+          busy={busy}
+          onYes={() =>
+            act(async () => {
+              await send(me.csrfToken, run.published ? 'DELETE' : 'POST', path);
+              reload();
+            })
+          }
+        />
+      )}
     </section>
   );
 }

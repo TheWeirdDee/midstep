@@ -52,7 +52,8 @@ export default function Shell() {
 }
 
 const SIGN_IN_ERRORS: Record<string, string> = {
-  not_an_owner: 'That GitHub account is not an owner of this installation.',
+  not_approved:
+    'That GitHub account has not been approved for this installation. Its operator can add it. With a server of your own you need nobody’s approval.',
   sign_in_expired: 'That sign-in expired or was started in another browser. Try again.',
   sign_in_canceled: 'Sign-in was not finished.',
   github_sign_in_failed: 'GitHub did not confirm the sign-in. Try again.',
@@ -63,7 +64,7 @@ function SignIn() {
   const [query] = useSearchParams();
   const code = query.get('sign-in');
   return (
-    <Page title="Sign in" lead="Runs, points and copies can only be seen by the owners of this installation.">
+    <Page title="Sign in" lead="Runs, points and copies can only be seen by people whom the operator of this installation has approved.">
       {code !== null && (
         <p className="notice bad" role="alert">
           {SIGN_IN_ERRORS[code] ?? 'Sign-in did not work. Try again.'}
@@ -76,7 +77,10 @@ function SignIn() {
           <a className="button first" href="/auth/github/start">
             Sign in with GitHub
           </a>
-          <p className="muted">GitHub is only asked who you are. Midstep asks for no access to your repositories here.</p>
+          <p className="muted">
+            GitHub is asked who you are, and which repositories you administer that have the App. Midstep does not keep the access that
+            GitHub gives it for that.
+          </p>
         </>
       )}
       {status?.signIn === 'local' && (
@@ -105,6 +109,7 @@ function SignIn() {
 const PAGES = [
   ['/app', 'Overview'],
   ['/app/runs', 'Runs'],
+  ['/app/repositories', 'Repositories'],
   ['/app/points', 'Points'],
   ['/app/cluster', 'Cluster'],
   ['/app/evidence', 'Evidence'],

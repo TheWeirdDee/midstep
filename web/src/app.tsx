@@ -16,12 +16,15 @@ const Runs = lazy(() => import('./console/runs.tsx'));
 const Run = lazy(() => import('./console/run.tsx'));
 const Inspect = lazy(() => import('./console/inspect.tsx'));
 const Replays = lazy(() => import('./console/replays.tsx'));
+const Repositories = lazy(() => import('./console/repositories.tsx'));
+const Connect = lazy(() => import('./console/connect.tsx'));
+const Repository = lazy(() => import('./console/repository.tsx'));
 const Points = lazy(() => import('./console/points.tsx'));
 const Cluster = lazy(() => import('./console/cluster.tsx'));
 const Evidence = lazy(() => import('./console/evidence.tsx'));
 const Settings = lazy(() => import('./console/settings.tsx'));
 
-/** Two places: a site for everybody, which shows recordings, and a console for the owner, which reaches machines. */
+/** Two places: a site for everybody, which shows recordings, and a console for whoever is approved, which reaches machines. */
 export function App() {
   return (
     <StatusProvider>
@@ -42,6 +45,9 @@ export function App() {
           <Route path="runs/:jobId" element={<Run />} />
           <Route path="runs/:jobId/inspect" element={<Inspect />} />
           <Route path="runs/:jobId/replays" element={<Replays />} />
+          <Route path="repositories" element={<Repositories />} />
+          <Route path="repositories/connect" element={<Connect />} />
+          <Route path="repositories/:id" element={<Repository />} />
           <Route path="points" element={<Points />} />
           <Route path="cluster" element={<Cluster />} />
           <Route path="evidence" element={<Evidence />} />

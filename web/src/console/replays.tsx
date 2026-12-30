@@ -7,7 +7,7 @@ import { brief, duration, reason, short } from '../format.ts';
 import { closed, usable } from '../points.ts';
 import { useBlocker, useOwner } from '../session.tsx';
 import { Confirm, Diff, Loading, Output, Page, Problem, Split, State, Table } from '../ui.tsx';
-import { Field } from './enroll.tsx';
+import { Field } from './fields.tsx';
 import { stepName } from './run.tsx';
 
 export default function Replays() {

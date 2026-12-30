@@ -235,6 +235,29 @@ export function Output({
   );
 }
 
+/** Copies a text, and says whether that worked. */
+export function Copy({ text }: { text: string }) {
+  const [said, setSaid] = useState('');
+  const timer = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const copy = () => {
+    navigator.clipboard.writeText(text).then(
+      () => setSaid('Copied'),
+      () => setSaid('The browser did not allow it. Select the text instead.'),
+    );
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setSaid(''), 4000);
+  };
+  return (
+    <>
+      <span role="status">{said}</span>
+      <button type="button" onClick={copy}>
+        Copy
+      </button>
+    </>
+  );
+}
+
 /** A button that asks once more in its own place before it does something that cannot be taken back. */
 export function Confirm({
   label,

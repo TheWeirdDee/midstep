@@ -181,17 +181,23 @@ export async function buildServer({ runtime, identity, commit = null, logger = f
 
   // Sign-in.
   const strict = { config: { rateLimit: { max: 20, timeWindow: 60_000 } } };
-  app.get('/auth/github/start', strict, async (_request, reply) => {
+  /** Whoever signs in again to have GitHub's list read once more goes back to where it is shown. Nothing else is a target. */
+  const backTo = z.object({ to: z.literal('connect') });
+  app.get('/auth/github/start', strict, async (request, reply) => {
     const { url, state } = auth.begin();
-    return reply.setCookie(stateCookie, state, { ...cookieOptions, maxAge: 300 }).redirect(url);
+    const value = backTo.safeParse(request.query).success ? `${state}.connect` : state;
+    return reply.setCookie(stateCookie, value, { ...cookieOptions, maxAge: 300 }).redirect(url);
   });
   app.get('/auth/github/callback', strict, async (request, reply) => {
     reply.clearCookie(stateCookie, cookieOptions);
     const query = z.object({ code: z.string().max(200), state: z.string().max(200) }).safeParse(request.query);
     try {
       if (!query.success) throw new AppError(400, 'sign_in_canceled', 'Sign-in was not finished.');
-      const token = await auth.complete({ ...query.data, browserState: request.cookies[stateCookie] });
-      return await reply.setCookie(sessionCookie, token, cookieOptions).redirect('/app');
+      const [browserState, connect] = request.cookies[stateCookie]?.split('.') ?? [];
+      const token = await auth.complete({ ...query.data, browserState });
+      return await reply
+        .setCookie(sessionCookie, token, cookieOptions)
+        .redirect(connect === undefined ? '/app' : '/app/repositories/connect');
     } catch (error) {
       return reply.redirect(`/app?sign-in=${encodeURIComponent(toAppError(error).code)}`);
     }

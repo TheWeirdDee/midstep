@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useRef, useState } from 'react';
+import { startTransition, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import workflow from '../../../.github/workflows/midstep-demo.yml?raw';
 import { Pairs } from '../charts.tsx';
@@ -7,7 +7,7 @@ import { Flow } from '../home/flow.tsx';
 import { Moments } from '../home/moments.tsx';
 import { Specimen } from '../home/specimen.tsx';
 import { bad, check, compared, median, orders, packets, passed, recording, stat } from '../recording.ts';
-import { Output, Source, Table, useTitle } from '../ui.tsx';
+import { Copy, Output, Source, Table, useTitle } from '../ui.tsx';
 import '../styles/home.css';
 
 const { stock, broker, comparison, checks } = recording;
@@ -333,17 +333,6 @@ const EXCERPT = workflow.slice(workflow.indexOf('jobs:')).trimEnd();
 const OURS = /^\s+(runs-on:|defaults:|run:$|shell:)/;
 
 function Add() {
-  const [said, setSaid] = useState('');
-  const timer = useRef(0);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  const copy = () => {
-    navigator.clipboard.writeText(`${EXCERPT}\n`).then(
-      () => setSaid('Copied'),
-      () => setSaid('The browser did not allow it. Select the text instead.'),
-    );
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setSaid(''), 4000);
-  };
   return (
     <section aria-labelledby="add" className="wrap aside">
       <header>
@@ -371,10 +360,7 @@ function Add() {
           <a className="mono" href={`${SOURCE}/blob/main/.github/workflows/midstep-demo.yml`}>
             .github/workflows/midstep-demo.yml
           </a>
-          <span role="status">{said}</span>
-          <button type="button" onClick={copy}>
-            Copy
-          </button>
+          <Copy text={`${EXCERPT}\n`} />
         </div>
         <Output label="The job in the workflow file">
           {EXCERPT.split('\n').map((line, n) => {

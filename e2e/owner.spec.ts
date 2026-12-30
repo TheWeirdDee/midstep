@@ -1,4 +1,4 @@
-import type { JobDetail } from '@midstep/contract';
+import type { JobDetail, MeResponse } from '@midstep/contract';
 import type { Page } from '@playwright/test';
 import { expect, menu, NOBODY, openRun, signIn, test } from './fixtures.ts';
 
@@ -25,7 +25,7 @@ test('somebody who is not signed in sees how to, and why it did not work', async
   await expect(page.getByRole('link', { name: 'Sign in with GitHub' })).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
   const reasons = {
-    not_an_owner: 'not an owner',
+    not_approved: 'has not been approved',
     sign_in_expired: 'expired',
     sign_in_canceled: 'not finished',
     github_sign_in_failed: 'did not confirm',
@@ -223,27 +223,117 @@ test('a run is public only after the owner says so, and without the names of its
   await expect(page.getByText('No run has been published yet.')).toBeVisible();
 });
 
-test('settings are saved, and a refused form keeps what was typed', async ({ page, quiet }) => {
+test('a repository is connected from the list that GitHub gave, and its page says what is still missing', async ({ page }, info) => {
+  const mine = `owner/shop-${info.project.name}`;
   await signIn(page);
-  await (await menu(page)).getByRole('link', { name: 'Settings' }).click();
-  const policy = page.getByRole('form', { name: 'owner/fixture' });
-  await expect(policy.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await (await menu(page)).getByRole('link', { name: 'Repositories' }).click();
+  await page.getByRole('link', { name: 'Connect a repository' }).click();
+  await expect(page.getByRole('link', { name: /^Install .+ on GitHub$/ })).toHaveAttribute('href', /^https:\/\/github\.com\/apps\//);
+
+  // Signing in once more is how the list is read again, and it leads back here.
+  await page.getByRole('link', { name: 'Read the list again' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Connect a repository' })).toBeVisible();
+  const list = page.getByLabel('Repository', { exact: true });
+  await expect(list.getByRole('option', { name: 'owner/fixture (connected already)' })).toBeDisabled();
+  await list.selectOption({ label: `${mine}, private` });
+
+  // A branch that GitHub does not know cannot be connected.
+  const connect = page.getByRole('button', { name: `Connect ${mine}` });
+  await page.getByLabel('Branch').fill('nowhere');
+  await expect(page.getByText('GitHub knows no branch “nowhere”')).toBeVisible();
+  await expect(connect).toBeDisabled();
+  await page.getByLabel('Branch').fill('main');
+  const file = page.getByLabel('Workflow file', { exact: true });
+  await expect(file.getByRole('option')).toHaveText(['ci.yml', 'lint.yml', 'A new file for Midstep']);
+
+  // With no file yet, there is one to commit. The link carries it to GitHub's own page.
+  await file.selectOption('A new file for Midstep');
+  await expect(page.getByRole('group', { name: 'The workflow file' })).toContainText('midstep-shell {0}');
+  const url = await page.getByRole('link', { name: 'Open it as a new file on GitHub' }).getAttribute('href');
+  expect(url).toMatch(new RegExp(`^https://github\\.com/${mine}/new/main\\?filename=`));
+  expect(new URL(url!).searchParams.get('value')).toContain('runs-on: [self-hosted, midstep]');
+
+  // Nothing is connected without the word that no secret is in it.
+  await connect.click();
+  await expect(page.getByRole('checkbox')).toBeFocused();
+  await page.getByRole('checkbox').check();
+  await connect.click();
+  await expect(page.getByRole('heading', { level: 1, name: mine })).toBeVisible();
+  await expect(page.getByText('Takes jobs')).toBeVisible();
+  const setup = page.getByRole('region', { name: 'From a push to a captured job' });
+  await expect(setup.getByRole('listitem').filter({ hasText: 'Workflow file' })).toContainText('Not there');
+  await expect(setup.getByRole('link', { name: 'Start the workflow on GitHub' })).toHaveAttribute(
+    'href',
+    `https://github.com/${mine}/actions/workflows/midstep.yml`,
+  );
+  await expect(page.getByText('Nothing about a job for Midstep.')).toBeVisible();
+
+  // Another file of it, which is there but is not one for Midstep, and what is wrong with it.
+  const policy = page.getByRole('form', { name: 'What is trusted and kept' });
+  await policy.getByLabel('Workflow file').fill('lint.yml');
+  await policy.getByRole('button', { name: 'Save' }).click();
+  await expect(setup.getByText('To fix').first()).toBeVisible();
+  await expect(setup.getByRole('link', { name: /^Line \d+$/ }).first()).toHaveAttribute('href', /lint\.yml\?plain=1#L\d+$/);
+});
+
+test('the page of a repository shows what GitHub reported, saves its settings and turns it off and on', async ({ page, quiet }) => {
+  await signIn(page);
+  await (await menu(page)).getByRole('link', { name: 'Repositories' }).click();
+  await page.getByRole('link', { name: 'owner/fixture' }).click();
+  const setup = page.getByRole('region', { name: 'From a push to a captured job' });
+  await expect(setup.getByText('In order', { exact: true })).toHaveCount(2);
+  await expect(setup.getByText('1 of 2 steps covered')).toBeVisible();
+  await expect(setup.getByRole('link', { name: 'orders' })).toBeVisible();
+  const events = page.getByRole('region', { name: 'Events from GitHub' });
+  await expect(events.getByRole('row')).not.toHaveCount(1);
+  await expect(events.getByText('Taken').first()).toBeVisible();
+
+  const policy = page.getByRole('form', { name: 'What is trusted and kept' });
+  const save = policy.getByRole('button', { name: 'Save' });
+  await expect(save).toBeDisabled();
   const hours = (await policy.getByLabel('Keep points for').inputValue()) === '48' ? '36' : '48';
   await policy.getByLabel('Keep points for').fill(hours);
-  await policy.getByRole('button', { name: 'Save' }).click();
-  await expect(policy.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await save.click();
+  await expect(save).toBeDisabled();
   await page.reload();
   await expect(policy.getByLabel('Keep points for')).toHaveValue(hours);
 
-  quiet.allow.push(/status of 4\d\d/);
-  const add = page.getByRole('region', { name: 'Add a repository' });
-  await add.getByLabel('Repository', { exact: true }).fill('owner/fixture');
-  await add.getByLabel('Repository id').fill('1001');
-  await add.getByLabel('Workflow file').fill('ci.yml');
-  await add.getByRole('checkbox').check();
-  await add.getByRole('button', { name: 'Add the repository' }).click();
-  await expect(add.getByRole('alert')).toBeVisible();
-  await expect(add.getByLabel('Workflow file')).toHaveValue('ci.yml');
+  await page.getByRole('button', { name: 'Stop taking its jobs' }).click();
+  await page.getByRole('button', { name: 'Refuse them' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'You turned it off.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Take jobs again' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Takes jobs' })).toBeVisible();
+
+  // Somebody else has changed the settings meanwhile. What was typed stays, and nothing is overwritten.
+  quiet.allow.push(/status of 409/);
+  await page.route('**/api/repos/*', async (route) => {
+    const body = route.request().postDataJSON() as { policyVersion: number };
+    await route.continue({ postData: JSON.stringify({ ...body, policyVersion: body.policyVersion - 1 }) });
+  });
+  await policy.getByLabel('Keep points for').fill('12');
+  await save.click();
+  await expect(policy.getByRole('alert')).toContainText('changed somewhere else');
+  await expect(policy.getByLabel('Keep points for')).toHaveValue('12');
+});
+
+test('somebody with no repository is told how to start, and a guest cannot publish', async ({ page }) => {
+  await page.route('**/api/repos', (route) => route.fulfill({ json: { repos: [] } }));
+  await signIn(page);
+  await expect(page.getByText('No repository is connected yet.')).toBeVisible();
+  await page.getByRole('link', { name: 'Connect a repository' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Connect a repository' })).toBeVisible();
+  await page.unroute('**/api/repos');
+
+  await page.route('**/api/me', async (route) => {
+    const answer = await route.fetch();
+    const me = (await answer.json()) as MeResponse;
+    await route.fulfill({ response: answer, json: { ...me, user: { ...me.user, role: 'guest' } } });
+  });
+  await page.goto('/app/settings');
+  await expect(page.getByText('Guest', { exact: true })).toBeVisible();
+  await page.goto('/app');
+  await openRun(page);
+  await expect(page.getByRole('button', { name: 'Publish this run' })).toHaveCount(0);
 });
 
 test('when the controller does not answer, the page says so and can try again', async ({ page, quiet }) => {
@@ -454,7 +544,9 @@ test('each page of the console says so when its data does not come, and loads it
     ['/app/runs', '**/api/runs?*'],
     ['/app/points', '**/api/points'],
     ['/app/cluster', '**/api/cluster'],
-    ['/app/settings', '**/api/repos'],
+    ['/app/repositories', '**/api/repos'],
+    ['/app/repositories/connect', '**/api/github'],
+    ['/app/settings', '**/api/overview'],
   ] as const) {
     await page.route(api, (route) => route.abort());
     await page.goto(path);

@@ -48,6 +48,9 @@ export const manifest = (origin: string, name: string, redirectUrl: string) => (
   public: false,
   redirect_url: redirectUrl,
   callback_urls: [`${origin}/auth/github/callback`],
+  // Where GitHub sends somebody who has installed the App: to the list of repositories, which is read again on the way.
+  setup_url: `${origin}/auth/github/start?to=connect`,
+  setup_on_update: true,
   hook_attributes: { url: `${origin}/webhooks/github`, active: true },
   default_permissions: PERMISSIONS,
   default_events: ['workflow_job', 'check_run'],

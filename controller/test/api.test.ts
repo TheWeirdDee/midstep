@@ -71,6 +71,23 @@ describe('sign-in', () => {
     expect((await h.app.inject('/auth/github/callback?error=access_denied')).headers.location).toBe('/app?sign-in=sign_in_canceled');
   });
 
+  test('signing in to have the list of repositories read again leads back to it, and to no other place', async () => {
+    h = await Harness.start();
+    const cookieOf = (value: unknown) => String(value).split(';')[0]!;
+    for (const [query, target] of [
+      ['?to=connect', '/app/repositories/connect'],
+      ['?to=https://elsewhere.example', '/app'],
+      ['', '/app'],
+    ] as const) {
+      const begin = await h.app.inject(`/auth/github/start${query}`);
+      const state = new URL(begin.headers.location as string).searchParams.get('state')!;
+      const cookie = cookieOf(begin.headers['set-cookie']);
+      expect((await h.app.inject({ url: `/auth/github/callback?code=x&state=${state}`, headers: { cookie } })).headers.location).toBe(
+        target,
+      );
+    }
+  });
+
   test('sessions end after eight hours and at sign-out', async () => {
     h = await Harness.start();
     await h.signIn();

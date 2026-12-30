@@ -5,9 +5,9 @@ import { brief, duration, githubUrl, reason, short } from '../format.ts';
 import { closed, standing, usable } from '../points.ts';
 import { useBlocker, useStatus } from '../session.tsx';
 import { Action, Countdown, Demo, Loading, Mark, Page, Problem, Standings, State } from '../ui.tsx';
-import { EnrollForm } from './enroll.tsx';
 import { Heads, RunLine } from './lines.tsx';
 import { CleanupNotice, Meters } from './meters.tsx';
+import { NothingConnected } from './repositories.tsx';
 
 export default function Overview() {
   const { data, error, loading, reload } = useLoad<OverviewResponse>('/api/overview', (known) =>
@@ -22,11 +22,7 @@ export default function Overview() {
       {repos.error !== null && <Problem error={repos.error} retry={repos.reload} />}
       {data !== null && <CleanupNotice cleanup={data.cleanup} />}
       {repos.data?.repos.length === 0 ? (
-        <section aria-labelledby="enroll">
-          <h2 id="enroll">Add a repository</h2>
-          <p>Midstep only takes jobs from a repository, branch and workflow that you name here.</p>
-          <EnrollForm onDone={repos.reload} />
-        </section>
+        <NothingConnected />
       ) : (
         data !== null &&
         repos.data !== null &&
@@ -36,8 +32,17 @@ export default function Overview() {
               <strong>No job has arrived yet.</strong>
             </p>
             <p>
-              Start the enrolled workflow by hand on GitHub. Its job has to ask for a runner with the label <code>midstep</code>. Until
-              then, <Link to="/walkthrough">a recorded job</Link> shows what a failed one looks like.
+              Start the connected workflow by hand on GitHub. Whether its jobs can be taken, and what GitHub reported last, is on the page
+              of{' '}
+              {repos.data.repos.length === 1 ? (
+                <Link to={`/app/repositories/${repos.data.repos[0]!.id}`}>{repos.data.repos[0]!.fullName}</Link>
+              ) : (
+                <Link to="/app/repositories">each repository</Link>
+              )}
+              .
+            </p>
+            <p>
+              <Link to="/walkthrough">See a recorded job</Link>
             </p>
           </div>
         ) : (

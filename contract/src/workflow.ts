@@ -9,7 +9,7 @@ export const NEW_WORKFLOW = 'midstep.yml';
 
 /** A workflow that meets every condition. The two last lines are for the owner to replace. */
 export const workflowFile = (branch: string): string => `name: Midstep
-# By hand, with "Run workflow" on GitHub. \`push\` and \`schedule\` work as well; a pull request is refused.
+# Started by hand. push and schedule work too, a pull request does not.
 on: workflow_dispatch
 permissions:
   contents: read
@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        # This line opts the job in. Every step with \`run:\` is covered, and a step with \`uses:\` is not.
+        # This opts the job in. Steps with "run" are covered.
         shell: ${STEP_SHELL}
     steps:
       - uses: actions/checkout@v7

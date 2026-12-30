@@ -70,6 +70,7 @@ test('the App asks GitHub for what the documents say, and for nothing else', asy
     public: false,
     redirect_url: `${url}made`,
     callback_urls: ['https://ci.example.test/auth/github/callback'],
+    setup_url: 'https://ci.example.test/auth/github/start?to=connect',
     hook_attributes: { url: 'https://ci.example.test/webhooks/github', active: true },
     default_events: ['workflow_job', 'check_run'],
   });

@@ -80,11 +80,24 @@ test('the owner’s pages', async ({ page, quiet }) => {
   await holds(page);
   const run = await openRun(page);
   await holds(page);
-  const pages = ['/app/runs', '/app/runs?open=7002-1&page=2', '/app/points', '/app/cluster', '/app/evidence', '/app/settings'];
+  const pages = [
+    '/app/runs',
+    '/app/runs?open=7002-1&page=2',
+    '/app/points',
+    '/app/cluster',
+    '/app/evidence',
+    '/app/settings',
+    '/app/repositories',
+    '/app/repositories/connect',
+  ];
   for (const path of [`${run}/inspect`, `${run}/replays`, ...pages]) {
     await page.goto(path);
     await holds(page);
   }
+  await page.goto('/app/repositories');
+  await page.getByRole('link', { name: 'owner/fixture' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'owner/fixture' })).toBeVisible();
+  await holds(page);
   quiet.allow.push(/status of 404/);
   await page.goto('/app/runs/no-such-run');
   await expect(page.getByRole('alert')).toBeVisible();

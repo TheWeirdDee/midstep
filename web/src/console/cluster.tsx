@@ -2,7 +2,7 @@ import type { CleanupView, ClusterResponse } from '@midstep/contract';
 import { Link } from 'react-router';
 import { useLoad } from '../api.ts';
 import { brief, reason } from '../format.ts';
-import { useStatus } from '../session.tsx';
+import { useOwner, useStatus } from '../session.tsx';
 import { Countdown, Loading, Mark, Page, Problem, Table } from '../ui.tsx';
 import { Meters } from './meters.tsx';
 import { Readiness } from './overview.tsx';
@@ -20,6 +20,7 @@ const CLEANUP: Record<CleanupView['state'], readonly ['busy' | 'bad' | 'off', st
 };
 
 export default function Cluster() {
+  const { me } = useOwner();
   const { data: status } = useStatus();
   const { data, error, loading, reload } = useLoad<ClusterResponse>('/api/cluster', () => 5_000);
   return (
@@ -73,7 +74,7 @@ export default function Cluster() {
               </Table>
             )}
           </section>
-          <Cleanup items={data.cleanup} />
+          {me.user.role === 'owner' && <Cleanup items={data.cleanup} />}
           <section aria-labelledby="limits">
             <h2 id="limits">Time limits</h2>
             <p>What takes longer is ended. The limits are set in the controller’s environment, so that no page can raise them.</p>

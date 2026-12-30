@@ -72,11 +72,23 @@ const REASONS: Record<string, string> = {
   github_error: 'GitHub refused the runner registration.',
   replay_helper_failed: 'The step could not be started in the fork. A change may not have applied.',
   canceled_by_owner: 'Canceled.',
+  turned_off: 'The repository is turned off here.',
+  not_enrolled: 'The repository was not connected yet.',
+  installation_mismatch: 'The App was installed again since the repository was connected. Check it again.',
+  not_eligible: 'The repository was blocked or turned off.',
+  nobody_approved: 'Nobody who connected the repository may use this installation any more.',
+  untrusted_event: 'It was started in a way that is not taken, such as by a pull request.',
+  untrusted_workflow: 'It belongs to another workflow file.',
+  untrusted_ref: 'It ran on another branch.',
+  outside_repository: 'Its commit comes from another repository.',
+  sha_mismatch: 'GitHub’s record of the run names another commit.',
+  processing_error: 'Midstep could not work with this event. The controller’s log says why.',
   driver_stopped: 'The driver stopped before the job ended.',
 };
 export function reason(code: string | null): string {
   if (code === null) return '';
   if (REASONS[code] !== undefined) return REASONS[code];
+  if (code.startsWith('github_')) return `GitHub gave no usable answer (${code.slice(7)}).`;
   if (code.startsWith('provider_')) return `The cluster could not do it (${code.slice(9).replaceAll('_', ' ')}).`;
   return code.replaceAll('_', ' ');
 }

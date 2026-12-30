@@ -5,7 +5,8 @@
  */
 import { resolve } from 'node:path';
 import type { TerminalStream } from '../controller/src/virtax/port.ts';
-import { Harness, REPO } from '../controller/test/harness.ts';
+import { workflowFile } from '../contract/src/workflow.ts';
+import { GRANT, Harness, REPO } from '../controller/test/harness.ts';
 
 const port = Number(process.env['PORT'] ?? 8791);
 const origin = `http://127.0.0.1:${port}`;
@@ -67,6 +68,21 @@ h.onExec = (exec) => {
   }
   return undefined;
 };
+
+/** What GitHub lists for the one who signs in. The tests of each size connect one of their own, because all share one server. */
+const listed = ['desktop', 'phone', 'tablet'].map((size, index) => ({
+  ...GRANT,
+  githubRepoId: 2001 + index,
+  fullName: `owner/shop-${size}`,
+  private: true,
+}));
+h.identity.who = { ...h.identity.who, repositories: [GRANT, ...listed] };
+for (const { githubRepoId, fullName } of listed) h.github.names.set(githubRepoId, fullName);
+h.github.files.set(h.github.run_.path, workflowFile('main'));
+h.github.files.set(
+  '.github/workflows/lint.yml',
+  'on: pull_request\njobs:\n  lint:\n    runs-on: ubuntu-latest\n    steps:\n      - run: npm run lint\n',
+);
 
 /** Two commits a test can ask for: a change to a source file, and one that also changes a dependency. */
 const change = (path: string) => `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n-old\n+new\n`;

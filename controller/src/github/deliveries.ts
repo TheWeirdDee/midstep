@@ -73,7 +73,9 @@ export class Deliveries {
       .all(this.#clock.now()) as Row[];
     for (const row of rows) {
       try {
-        const outcome = await this.#handle(row.delivery_id, { event: row.event, payload: JSON.parse(row.payload_json) } as Delivery);
+        // It was checked against the event's schema before it was written down.
+        const payload = JSON.parse(row.payload_json) as Delivery['payload'];
+        const outcome = await this.#handle(row.delivery_id, { event: row.event, payload } as Delivery);
         const ignored = outcome.startsWith('ignored:');
         this.#settle(row.delivery_id, ignored ? 'ignored' : 'processed', ignored ? outcome.slice(8) : outcome);
       } catch (error) {
