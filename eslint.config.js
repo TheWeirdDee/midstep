@@ -4,7 +4,7 @@ import globals from 'globals';
 import ts from 'typescript-eslint';
 
 export default ts.config(
-  { ignores: ['**/dist/**', '**/node_modules/**', 'var/**', 'internal/**', 'playwright-report/**', 'test-results/**'] },
+  { ignores: ['**/dist/**', '**/node_modules/**', 'var/**', 'internal/**', 'results/**', 'playwright-report/**', 'test-results/**'] },
   js.configs.recommended,
   ...ts.configs.strictTypeChecked,
   {

@@ -4,6 +4,8 @@ Midstep separates what it is built to do from what has been seen to work on a re
 
 The mechanism was shown live on one server on 26 December 2026, on virtax build `8c7846ee18fee6db`. The recorded runs are newer. [The real GitHub job](../results/github/README.md) and the driver [with a stock Postgres image](../results/README.md) are of 30 December, with commit `7006934`. The driver [with the runner image and the host broker](../results/broker/README.md) is of 29 December, with commit `2c5fca1`.
 
+A job of [another repository](../results/independent/README.md), with a service of its own and none of the demo, was looked at on the same day: the failed machine was opened, and the step ran again unchanged and with a later commit. The table below does not count it, because it was not done by one of the two programs that write the evidence.
+
 ## What each part has now
 
 | Part                                                   | Without a cluster         | Shown live | What was seen, or what is missing                                                                                                                         | Needed for                   |
