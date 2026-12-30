@@ -575,9 +575,7 @@
   text-wrap: balance;
 }
 .earlier {
-  width: 100%;
   max-width: 40rem;
-  padding-top: 1.25rem;
 }
 .earlier .list > li {
   display: flex;
@@ -609,6 +607,24 @@
 }
 .prompt > .muted:empty {
   display: none;
+}
+.paste > :is(p, pre) {
+  flex: 1 1 100%;
+  max-width: none;
+  margin: 0;
+}
+.paste > pre {
+  max-height: 12rem;
+}
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.25rem;
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+}
+.kept-points {
+  margin-top: 1rem;
 }
 
 .attempts {

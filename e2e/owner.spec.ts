@@ -77,7 +77,7 @@ test('the failed machine can be opened, looked at, used and ended', async ({ pag
   await expect(screen).toContainText('ls -la /tmp');
   // Colour codes are taken out, not shown and not obeyed.
   await expect(screen).toHaveText(/^runner@copy:~\$ ls -la \/tmp/);
-  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'Close the terminal' }).click();
   await expect(page.getByText('The terminal ended')).toBeVisible();
 
   // The address leads back to the same copy.
@@ -85,19 +85,67 @@ test('the failed machine can be opened, looked at, used and ended', async ({ pag
   await expect(page.getByText('Time left:')).toBeVisible();
 
   // The question gets the focus, not the answer that deletes the copy, and the button gets it back.
-  const end = page.getByRole('button', { name: 'End the session' });
+  const end = page.getByRole('button', { name: 'Delete this copy' });
   await end.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('.confirm')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: 'Delete the copy' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete it', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Keep it open' }).click();
   await expect(end).toBeFocused();
   await expect(page.getByText('Time left:')).toBeVisible();
-  await page.getByRole('button', { name: 'End the session' }).click();
-  await page.getByRole('button', { name: 'Delete the copy' }).click();
+  await page.getByRole('button', { name: 'Delete this copy' }).click();
+  await page.getByRole('button', { name: 'Delete it', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Ended' })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('button', { name: 'Open another copy' })).toBeVisible();
+
+  // Only the copy is gone. The step can be run again from here, without looking for the way.
+  const onward = page.getByRole('region', { name: 'Go on from here' });
+  await expect(onward.getByText('Ready', { exact: true })).toHaveCount(2);
+  await onward.getByRole('link', { name: 'Run this step again' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Run a step again' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Run it unchanged' })).toBeEnabled();
+});
+
+test('several pasted lines are shown before any of them is run', async ({ page }) => {
+  await signIn(page);
+  await openRun(page);
+  await page.getByRole('link', { name: 'Open the failed machine' }).click();
+  await page.getByRole('button', { name: 'Open the failed machine' }).click();
+  await expect(page.getByText('Time left:')).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Open a terminal' }).click();
+  const field = page.getByLabel('Command', { exact: true });
+  const screen = page.getByRole('log', { name: 'Terminal output' });
+  await expect(screen).toContainText('runner@copy');
+  const paste = (text: string) =>
+    field.evaluate((element, data) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text', data);
+      element.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    }, text);
+
+  await paste('Your server is ready.\n\n- Open the page (it is live).\n- Then look at the orders.\n');
+  const box = page.getByRole('group', { name: 'What was pasted' });
+  await expect(box).toContainText('This reads like text, not like commands.');
+  await box.getByRole('button', { name: 'Do not send' }).click();
+  await expect(screen).not.toContainText('Your server');
+
+  await paste('```sh\n$ echo first\n$ echo second\n```\n');
+  await expect(box.getByLabel('Lines to send')).toHaveText('echo first\necho second');
+  await box.getByRole('button', { name: 'Run 2 lines' }).click();
+  await expect(screen).toContainText('echo second');
+
+  // The arrow keys bring back what was typed.
+  await field.fill('uptime');
+  await page.keyboard.press('Enter');
+  await expect(field).toHaveValue('');
+  await page.keyboard.press('ArrowUp');
+  await expect(field).toHaveValue('uptime');
+  await page.keyboard.press('ArrowDown');
+  await expect(field).toHaveValue('');
+  await page.getByRole('button', { name: 'Delete this copy' }).click();
+  await page.getByRole('button', { name: 'Delete it', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Open another copy' })).toBeEnabled({ timeout: 15_000 });
 });
 
 test('a step can be run again, and each attempt is counted as it ended', async ({ page }) => {
@@ -341,8 +389,8 @@ test('after a copy has ended, another one is offered only while there is a point
   await page.getByRole('button', { name: 'Open the failed machine' }).click();
   await expect(page.getByText('Time left:')).toBeVisible({ timeout: 15_000 });
   await runOut(page);
-  await page.getByRole('button', { name: 'End the session' }).click();
-  await page.getByRole('button', { name: 'Delete the copy' }).click();
+  await page.getByRole('button', { name: 'Delete this copy' }).click();
+  await page.getByRole('button', { name: 'Delete it', exact: true }).click();
   const another = page.getByRole('button', { name: 'Open another copy' });
   await expect(another).toBeDisabled({ timeout: 15_000 });
   await expect(another).toHaveAccessibleDescription('The retention period ended.');
@@ -367,7 +415,7 @@ test('what is typed before the terminal is open reaches it, and a lost one can b
   release();
   const screen = page.getByRole('log', { name: 'Terminal output' });
   await expect(screen).toContainText('echo early');
-  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'Close the terminal' }).click();
   const again = page.getByRole('button', { name: 'Connect again' });
   await expect(again).toBeFocused();
   await again.click();
@@ -376,8 +424,8 @@ test('what is typed before the terminal is open reaches it, and a lost one can b
   await expect(screen).toContainText('echo late');
   // What was there before is still there.
   await expect(screen).toContainText('echo early');
-  await page.getByRole('button', { name: 'End the session' }).click();
-  await page.getByRole('button', { name: 'Delete the copy' }).click();
+  await page.getByRole('button', { name: 'Delete this copy' }).click();
+  await page.getByRole('button', { name: 'Delete it', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Open another copy' })).toBeEnabled({ timeout: 15_000 });
 });
 

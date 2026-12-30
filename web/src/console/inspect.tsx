@@ -3,14 +3,15 @@ import { isTerminal } from '@midstep/contract/states';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { send, useAction, useLoad, useNow } from '../api.ts';
-import { duration, reason } from '../format.ts';
-import { closed } from '../points.ts';
+import { duration, githubUrl, reason } from '../format.ts';
+import { closed, standing, usable } from '../points.ts';
 import { useBlocker, useOwner, useStatus } from '../session.tsx';
 import { Terminal } from './terminal.tsx';
-import { Confirm, Countdown, Demo, Loading, Output, Page, Problem, State, Time } from '../ui.tsx';
+import { Action, Confirm, Countdown, Demo, Loading, Output, Page, Problem, Standings, State, Time } from '../ui.tsx';
 import { stepName } from './run.tsx';
 
 const failurePoint = (step: StepView) => step.points.find((p) => p.role === 'failure');
+const pointBefore = (step: StepView) => step.points.find((p) => p.role === 'pre');
 
 export default function Inspect() {
   const { jobId } = useParams();
@@ -43,27 +44,89 @@ export default function Inspect() {
               network. It is deleted when you end it or when its time is up.
             </p>
             <OpenCopy run={run.data} step={step} label="Open the failed machine" onOpen={open} reload={run.reload} />
-            <Before run={run.data} />
           </section>
         ))}
+      {run.data !== null && step !== undefined && <Onward run={run.data} step={step} />}
+      {run.data !== null && <Before run={run.data} current={chosen} />}
     </Page>
   );
 }
 
-/** Copies that were opened from this run earlier. */
-function Before({ run }: { run: JobDetail }) {
-  if (run.sessions.length === 0) return null;
+/**
+ * Where to go from here. It stays in place whatever becomes of the copy: the points outlive it, and the step can be run
+ * again from the one before it. A way that is closed says why.
+ */
+function Onward({ run, step }: { run: JobDetail; step: StepView }) {
+  const off = useBlocker('replay');
+  const [before, after] = [pointBefore(step), failurePoint(step)];
+  const now = useNow([before?.expiresAt, after?.expiresAt]);
+  const base = `/app/runs/${run.job.id}`;
+  const github = githubUrl(run.job.runUrl);
+  const none = !usable(before, now) && !usable(after, now);
   return (
-    <div className="earlier">
-      <h3>Opened before</h3>
+    <section aria-labelledby="onward">
+      <h2 id="onward">Go on from here</h2>
+      <div className="does">
+        <Action to={`${base}/replays?step=${step.id}`} blocked={off ?? closed(before, now, 'There is no point before this step.')}>
+          Run this step again
+        </Action>
+        <Link className="button" to={base}>
+          Back to the run
+        </Link>
+        {github !== null && (
+          <a className="button" href={github} rel="noreferrer">
+            Run on GitHub
+          </a>
+        )}
+      </div>
+      <dl className="facts kept-points">
+        {(
+          [
+            ['Point before the step', 'To run the step again', before],
+            ['Point after the step', 'To open the failed machine', after],
+          ] as const
+        ).map(([title, use, p]) => (
+          <div key={title}>
+            <dt>{title}</dt>
+            <dd>
+              <Standings is={standing(p, now)} />
+              <span className="muted">
+                {usable(p, now) && p?.expiresAt != null ? (
+                  <>
+                    {use}. Deleted in <Countdown until={p.expiresAt} />, at <Time iso={p.expiresAt} date />
+                  </>
+                ) : (
+                  closed(p, now, 'The job kept none.')
+                )}
+              </span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {none && (
+        <p className="muted">
+          Nothing can be started from this run any more. Its record stays, and a new run of the workflow makes new points.
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** Copies that were opened from this run earlier. */
+function Before({ run, current }: { run: JobDetail; current: string | null }) {
+  const others = run.sessions.filter((session) => session.id !== current);
+  if (others.length === 0) return null;
+  return (
+    <section aria-labelledby="earlier" className="earlier">
+      <h2 id="earlier">Copies opened before</h2>
       <ul className="list">
-        {run.sessions.map((session) => (
+        {others.map((session) => (
           <li key={session.id}>
             <Time iso={session.createdAt} date /> <State of="session" is={session.state} />
           </li>
         ))}
       </ul>
-    </div>
+    </section>
   );
 }
 
@@ -152,6 +215,8 @@ function OpenCopy({
   );
 }
 
+/** From here on the page warns that the copy is about to go. */
+const SOON_MS = 2 * 60_000;
 const PACE: Partial<Record<SessionView['state'], number>> = { queued: 1_500, opening: 1_000, closing: 1_000, ready: 5_000 };
 
 function Session({
@@ -200,20 +265,18 @@ function Session({
           <State of="session" is={session.state} />
           {session.errorCode !== null && <> {reason(session.errorCode)}</>}
           {session.state === 'queued' && <> It opens when another machine has ended.</>}
-          {session.state === 'closing' && <> The copy is being deleted.</>}
-          {over && session.errorCode === null && <> The copy is gone, and so is everything that was done in it.</>}
+          {session.state === 'closing' && <> The copy, its disk and its network are being deleted.</>}
+          {over && session.errorCode === null && session.state !== 'canceled' && (
+            <> The copy, its disk and its network are deleted. The points of the step are not touched by that.</>
+          )}
         </p>
-        {session.state === 'ready' && (
-          <p>
-            Time left: <Countdown until={session.expiresAt} />
-          </p>
-        )}
+        {session.state === 'ready' && <TimeLeft until={session.expiresAt} />}
         {session.state === 'ready' && <Isolation />}
         {['queued', 'opening', 'ready'].includes(session.state) && (
           <Confirm
-            label="End the session"
-            question="Delete this copy? The point stays."
-            yes="Delete the copy"
+            label="Delete this copy"
+            question="Delete this machine and what was done in it? The points stay."
+            yes="Delete it"
             no="Keep it open"
             busy={busy}
             onYes={() =>
@@ -230,12 +293,23 @@ function Session({
           <Probes session={session} reload={reload} />
           <section aria-labelledby="terminal">
             <h2 id="terminal">Terminal</h2>
-            {terminalOff === null ? <Terminal sessionId={id} gone={reload} /> : <p className="notice">{terminalOff}</p>}
+            {terminalOff === null ? <Terminal sessionId={id} demo={run.job.demo} gone={reload} /> : <p className="notice">{terminalOff}</p>}
           </section>
         </div>
       )}
       {over && again}
     </>
+  );
+}
+
+function TimeLeft({ until }: { until: string }) {
+  const end = Date.parse(until);
+  const soon = useNow([new Date(end - SOON_MS).toISOString()]) >= end - SOON_MS;
+  return (
+    <p className={soon ? 'bad' : undefined} role={soon ? 'alert' : undefined}>
+      Time left: <Countdown until={until} />
+      {soon && '. Then the copy is deleted, with what was done in it.'}
+    </p>
   );
 }
 
