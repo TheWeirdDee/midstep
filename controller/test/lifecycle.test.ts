@@ -618,6 +618,7 @@ describe('replays', () => {
         ...port,
         machine: async (id) => {
           const facts = await port.machine(id);
+          if (facts.role !== 'fork') return facts;
           return { ...facts, nets: facts.nets.map((net) => ({ ...net, egress: 'all' as const })) };
         },
       }),
@@ -630,6 +631,24 @@ describe('replays', () => {
     expect(h.db.prepare('SELECT state, error_code FROM replay_attempts').all()).toEqual([
       { state: 'infra_failed', error_code: 'isolation_unverified' },
     ]);
+    expect(await machines()).toEqual([]);
+  });
+
+  test('a machine whose network is not what was asked for never gets a runner', async () => {
+    h = await Harness.start({
+      wrapPort: (port) => ({
+        ...port,
+        machine: async (id) => {
+          const facts = await port.machine(id);
+          return { ...facts, nets: facts.nets.map((net) => ({ ...net, egress: 'all' as const })) };
+        },
+      }),
+    });
+    await h.enroll();
+    await h.webhook('workflow_job', { action: 'queued', workflow_job: h.workflowJob() });
+    await h.rounds();
+    expect(h.job()).toMatchObject({ state: 'infra_error', error_code: 'isolation_unverified' });
+    expect(h.github.runners).toEqual([]);
     expect(await machines()).toEqual([]);
   });
 

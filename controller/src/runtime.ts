@@ -13,6 +13,7 @@ import type { GitHubApi } from './github/client.ts';
 import { Deliveries } from './github/deliveries.ts';
 import { Jobs } from './queue/jobs.ts';
 import { Ledger, type Purpose } from './queue/ledger.ts';
+import { Shares } from './queue/shares.ts';
 import { Forks } from './replay/forks.ts';
 import { Inspections } from './replay/inspect.ts';
 import { Replays } from './replay/replays.ts';
@@ -76,7 +77,8 @@ export class Runtime {
     this.ops = new Operations(db, port, clock, this.#owner);
     this.retention = new Retention(db, this.resources, clock);
     this.forks = new Forks(port, this.ops, this.resources);
-    const shared = { db, port, clock, limits, ledger: this.ledger, resources: this.resources, retention: this.retention };
+    const shares = new Shares(db, config);
+    const shared = { db, port, clock, limits, shares, ledger: this.ledger, resources: this.resources, retention: this.retention };
     this.checkpoints = new Checkpoints({ ...shared, ops: this.ops });
     this.replays = new Replays({ ...shared, forks: this.forks, capabilities: this.capabilities });
     this.inspections = new Inspections({ ...shared, forks: this.forks, capabilities: this.capabilities });

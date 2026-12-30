@@ -6,6 +6,7 @@ import { AppError, audit, measure, newId, notFound, transition, type Clock } fro
 import type { Resources } from '../domain/resources.ts';
 import type { AttemptRow, BatchRow, PointRow } from '../domain/rows.ts';
 import type { Ledger } from '../queue/ledger.ts';
+import type { Shares } from '../queue/shares.ts';
 import { unusable, type Retention } from '../retention/retention.ts';
 import { providerCode, type VirtaxPort } from '../virtax/port.ts';
 import { GUEST, type Forks } from './forks.ts';
@@ -20,6 +21,7 @@ interface Deps {
   port: VirtaxPort;
   forks: Forks;
   ledger: Ledger;
+  shares: Shares;
   resources: Resources;
   retention: Retention;
   capabilities: Capabilities;
@@ -58,9 +60,13 @@ export class Replays {
         }
         const blocked = unusable(point, clock.now());
         if (blocked !== null) throw new AppError(409, blocked.code, blocked.message);
-        const open = db.prepare(`SELECT COUNT(*) AS n FROM replay_attempts WHERE state IN ('queued', 'launching', 'running')`).get() as {
-          n: number;
-        };
+        // Counted for each repository, so that nobody can fill the queue for somebody else.
+        const open = db
+          .prepare(
+            `SELECT COUNT(*) AS n FROM replay_attempts a JOIN replay_batches b ON b.id = a.batch_id JOIN jobs j ON j.id = b.job_id
+             WHERE a.state IN ('queued', 'launching', 'running') AND j.repo_id = (SELECT repo_id FROM jobs WHERE id = ?)`,
+          )
+          .get(input.jobId) as { n: number };
         if (open.n + input.count > 40) throw new AppError(429, 'queue_full', 'Too many replays are already waiting.', true);
         if (input.patchId !== null) {
           const patch = db.prepare('SELECT status, job_id FROM patches WHERE id = ?').get(input.patchId) as
@@ -99,14 +105,18 @@ export class Replays {
     for (const attempt of this.#attempts(batchId)) this.#running.get(attempt.id)?.abort.abort();
   }
 
-  /** Starts whatever the ledger has room for, oldest first. */
+  /** Starts whatever the ledger has room for, oldest first, each repository in its turn. */
   startQueued(): void {
-    const { db, clock, ledger, limits } = this.#d;
+    const { db, clock, ledger, shares, limits } = this.#d;
     const now = clock.now();
     const standing = ledger.standingSince();
-    for (const attempt of db
-      .prepare(`SELECT * FROM replay_attempts WHERE state = 'queued' ORDER BY queued_at, ordinal`)
-      .all() as AttemptRow[]) {
+    const waiting = db
+      .prepare(
+        `SELECT a.*, j.repo_id FROM replay_attempts a JOIN replay_batches b ON b.id = a.batch_id JOIN jobs j ON j.id = b.job_id
+         WHERE a.state = 'queued' ORDER BY a.queued_at, a.ordinal`,
+      )
+      .all() as (AttemptRow & { repo_id: string })[];
+    for (const attempt of shares.inTurn(waiting)) {
       if (now - Math.max(attempt.queued_at, standing) > limits.queueTtlMs) {
         this.#finish(attempt.id, 'infra_failed', { error_code: 'queue_timeout' });
         this.#settleBatch(attempt.batch_id);

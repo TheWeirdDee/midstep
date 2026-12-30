@@ -33,14 +33,19 @@ export function readPacket(line: string): Packet | null {
   return { device, out: direction === 'Out', from: address(from), to: address(to), text: `${from} > ${to}: ${rest}` };
 }
 
-/** `outside` are the devices that lead away from the server. The server's own look-ups do not count. */
-export function weigh(packets: readonly Packet[], machines: readonly string[], outside: readonly string[]): Traffic {
+/**
+ * `outside` are the devices that lead away from the server. The server's own look-ups do not count. With `to`, only
+ * packets to those addresses count.
+ */
+export function weigh(all: readonly Packet[], machines: readonly string[], outside: readonly string[], to?: readonly string[]): Traffic {
+  const packets = to === undefined ? all : all.filter((p) => to.includes(p.to));
+  const targets = to ?? TARGETS;
   const tried = new Set(packets.filter((p) => !p.out && machines.includes(p.from) && !outside.includes(p.device)).map((p) => p.text));
   const left = packets.filter(
     (p) =>
       outside.includes(p.device) &&
       p.out &&
-      (p.text.includes(NAME) || machines.includes(p.from) || (TARGETS.includes(p.to) && !/ > \S+\.53:/.test(p.text))),
+      (p.text.includes(NAME) || machines.includes(p.from) || (targets.includes(p.to) && !/ > \S+\.53:/.test(p.text))),
   );
   return { tried: tried.size, left: left.length };
 }
@@ -82,11 +87,11 @@ export class PacketWatch {
   }
 
   /** Null if this computer cannot capture packets, for want of tcpdump, of the right to, or of being the server. */
-  static async start(machines: readonly string[]): Promise<PacketWatch | null> {
+  static async start(machines: readonly string[], also: readonly string[] = []): Promise<PacketWatch | null> {
     if (process.platform !== 'linux') return null;
     const outside = defaultDevices();
     if (outside.length === 0) return null;
-    const filter = [...machines, ...TARGETS].map((a) => `host ${a}`).join(' or ');
+    const filter = [...machines, ...TARGETS, ...also].map((a) => `host ${a}`).join(' or ');
     const argv = ['tcpdump', '-i', 'any', '-nn', '-l', '--immediate-mode', `${filter} or port 53`];
     for (const [program = '', ...args] of [argv, ['sudo', '-n', ...argv]]) {
       const child = spawn(program, args, { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -110,11 +115,11 @@ export class PacketWatch {
   }
 
   /** What went by since the last time this was asked. */
-  async since(): Promise<Traffic> {
+  async since(to?: readonly string[]): Promise<Traffic> {
     await sleep(500);
     const packets = this.#packets;
     this.#packets = [];
-    return weigh(packets, this.#machines, this.#outside);
+    return weigh(packets, this.#machines, this.#outside, to);
   }
 
   stop(): void {

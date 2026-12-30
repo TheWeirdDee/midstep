@@ -1,5 +1,6 @@
 import { connect, failed, id, MiB, sdkVersion, VirtaxError, type Client, type Disk, type Machine, type Network, type Point } from 'virtax';
 import type { ResourceKind } from '@midstep/contract';
+import { EGRESS, reachOf } from './egress.ts';
 import {
   ProviderError,
   type BootSpec,
@@ -166,7 +167,7 @@ export function sdkPort(client: Client, namespace: string): VirtaxPort {
           ...(spec.command ? { command: spec.command } : {}),
           ...(spec.args ? { args: spec.args } : {}),
           ...(spec.env ? { env: spec.env } : {}),
-          devices: [client.machine.device.net({ name: 'eth0', network: id.network(spec.network), egress: spec.egress === 'all' })],
+          devices: [client.machine.device.net({ name: 'eth0', network: id.network(spec.network), egress: EGRESS[spec.egress] })],
         });
         return machine.id;
       }),
@@ -210,7 +211,7 @@ export function sdkPort(client: Client, namespace: string): VirtaxPort {
                     name: device.name,
                     network: device.network,
                     ip: device.ip,
-                    egress: device.egress === false ? 'none' : device.egress === true ? 'all' : 'rules',
+                    egress: reachOf(device.egress),
                   } as const,
                 ]
               : [],

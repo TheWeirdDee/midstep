@@ -6,6 +6,7 @@ import type { Operations } from '../domain/operations.ts';
 import type { Resources } from '../domain/resources.ts';
 import type { BarrierRow, JobRow, StepRow } from '../domain/rows.ts';
 import type { Ledger } from '../queue/ledger.ts';
+import type { Shares } from '../queue/shares.ts';
 import type { Retention } from '../retention/retention.ts';
 import { ProviderError, providerCode, type VirtaxPort } from '../virtax/port.ts';
 
@@ -32,6 +33,7 @@ export class Checkpoints {
   readonly #resources: Resources;
   readonly #retention: Retention;
   readonly #ledger: Ledger;
+  readonly #shares: Shares;
   readonly #clock: Clock;
   readonly #limits: Limits;
   readonly #inFlight = new Map<string, Promise<void>>();
@@ -43,6 +45,7 @@ export class Checkpoints {
     resources: Resources;
     retention: Retention;
     ledger: Ledger;
+    shares: Shares;
     clock: Clock;
     limits: Limits;
   }) {
@@ -52,6 +55,7 @@ export class Checkpoints {
     this.#resources = deps.resources;
     this.#retention = deps.retention;
     this.#ledger = deps.ledger;
+    this.#shares = deps.shares;
     this.#clock = deps.clock;
     this.#limits = deps.limits;
   }
@@ -161,9 +165,14 @@ export class Checkpoints {
     if (barrier.state !== 'registered') return this.#poll(job, barrier);
     const now = this.#clock.now();
     // A before-point never takes the last place: the step it precedes may fail, and that is the point worth having.
-    const missing = this.#ledger.livePoints() + (barrier.kind === 'pre' ? 2 : 1) - this.#limits.points;
-    if (missing > 0) {
-      if (this.#retention.makeRoom(missing) && now - barrier.created_at <= ROOM_MS) return { verdict: 'wait' };
+    const needed = barrier.kind === 'pre' ? 2 : 1;
+    const missing = this.#ledger.livePoints() + needed - this.#limits.points;
+    // A guest's repository has a share of its own, and room for it only comes from what it has itself.
+    const own = this.#shares.ofGuests(job.repo_id)
+      ? { repoId: job.repo_id, places: this.#ledger.livePoints(job.repo_id) + needed - this.#shares.pointsOfGuest }
+      : null;
+    if (missing > 0 || (own !== null && own.places > 0)) {
+      if (this.#retention.makeRoom(missing, own) && now - barrier.created_at <= ROOM_MS) return { verdict: 'wait' };
       this.#settleUncaptured(barrier, 'point_cap');
       return { verdict: 'uncaptured', reason: 'point_cap' };
     }

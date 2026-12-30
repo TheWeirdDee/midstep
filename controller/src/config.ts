@@ -30,6 +30,7 @@ const schema = z.object({
   VIRTAX_API: optional,
   VIRTAX_API_KEY: optional,
   MIDSTEP_RUNNER_IMAGE: optional,
+  MIDSTEP_JOB_NETWORK: z.enum(['internet', 'all']).default('internet'),
 
   MIDSTEP_BROKER_SECRET: optional,
 
@@ -80,6 +81,8 @@ export interface Config {
     readonly guestIds: readonly number[];
   };
   readonly localLogin: boolean;
+  /** Where the machine of a job may send to. A copy may send nowhere, and there is no setting for that. */
+  readonly jobNetwork: 'internet' | 'all';
   readonly limits: Limits;
 }
 
@@ -186,6 +189,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
       guestIds: people('MIDSTEP_GUEST_GITHUB_IDS'),
     },
     localLogin: e.MIDSTEP_LOCAL_LOGIN,
+    jobNetwork: e.MIDSTEP_JOB_NETWORK,
     limits: {
       machines: e.MIDSTEP_MAX_MACHINES,
       originals: e.MIDSTEP_MAX_ORIGINALS,

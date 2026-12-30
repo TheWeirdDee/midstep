@@ -13,6 +13,7 @@ import type { WorkflowJob } from '../github/webhook.ts';
 import type { Retention } from '../retention/retention.ts';
 import { providerCode, ProviderError, type BootSpec, type VirtaxPort } from '../virtax/port.ts';
 import type { Ledger } from './ledger.ts';
+import type { Shares } from './shares.ts';
 
 export const JIT_PATH = '/run/midstep/jit.b64';
 const BOOT_MS = 180_000;
@@ -47,6 +48,7 @@ interface Deps {
   port: VirtaxPort;
   ops: Operations;
   ledger: Ledger;
+  shares: Shares;
   resources: Resources;
   retention: Retention;
   capabilities: Capabilities;
@@ -262,11 +264,12 @@ export class Jobs {
   }
 
   startQueued(): void {
-    const { db, ledger, capabilities, github, config, clock } = this.#d;
+    const { db, ledger, shares, capabilities, github, config, clock } = this.#d;
     const { infra, limits } = config;
     const now = clock.now();
     const standing = ledger.standingSince();
-    for (const job of db.prepare(`SELECT * FROM jobs WHERE state = 'queued' ORDER BY queued_at`).all() as JobRow[]) {
+    const waiting = db.prepare(`SELECT * FROM jobs WHERE state = 'queued' ORDER BY queued_at`).all() as JobRow[];
+    for (const job of shares.inTurn(waiting)) {
       if (now - Math.max(job.queued_at, standing) > limits.queueTtlMs) {
         this.finish(job.id, 'expired', 'queue_timeout', now);
         continue;
@@ -500,9 +503,15 @@ export async function bootOriginal(
     ops.forget(template);
     return copyOf(await imported());
   });
-  return ops.create(made('machine', 'machine'), (tag) =>
-    port.bootMachine({ ...tag, ...rest, disk, network, ...config.limits.guest, egress: 'all' }),
+  const machine = await ops.create(made('machine', 'machine'), (tag) =>
+    port.bootMachine({ ...tag, ...rest, disk, network, ...config.limits.guest, egress: config.jobNetwork }),
   );
+  // Nothing of a job is in it yet. If the cluster made something else than was asked for, nothing ever will be.
+  const { nets } = await port.machine(machine);
+  if (nets.length === 0 || nets.some((net) => net.egress !== config.jobNetwork || net.network !== network)) {
+    throw new ProviderError('conflict', 'isolation-unverified', 'the network of the machine is not what was asked for');
+  }
+  return machine;
 }
 
 export function refOf(repo: RepoRow): RepoRef {

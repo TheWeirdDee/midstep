@@ -5,6 +5,7 @@ import type { Capabilities } from '../domain/capabilities.ts';
 import { AppError, audit, measure, newId, notFound, randomToken, sha256, transition, type Clock } from '../domain/core.ts';
 import type { PointRow, SessionRow } from '../domain/rows.ts';
 import type { Ledger } from '../queue/ledger.ts';
+import type { Shares } from '../queue/shares.ts';
 import { unusable, type Retention } from '../retention/retention.ts';
 import { providerCode, type VirtaxPort } from '../virtax/port.ts';
 import { GUEST, type Forks } from './forks.ts';
@@ -32,6 +33,7 @@ interface Deps {
   port: VirtaxPort;
   forks: Forks;
   ledger: Ledger;
+  shares: Shares;
   retention: Retention;
   capabilities: Capabilities;
   clock: Clock;
@@ -49,7 +51,7 @@ export class Inspections {
   }
 
   request(input: { jobId: string; stepId: string; actor: string; key: string }): string {
-    const { db, clock, capabilities, limits } = this.#d;
+    const { db, clock, capabilities, shares, limits } = this.#d;
     capabilities.require('inspect');
     return db
       .transaction((): string => {
@@ -70,6 +72,13 @@ export class Inspections {
         if (point === undefined) throw new AppError(409, 'no_failure_point', 'This step has no failure point to inspect.');
         const blocked = unusable(point, clock.now());
         if (blocked !== null) throw new AppError(409, blocked.code, blocked.message);
+        const { repo_id: repo } = db.prepare('SELECT repo_id FROM jobs WHERE id = ?').get(input.jobId) as { repo_id: string };
+        const another = db
+          .prepare(`SELECT 1 FROM inspection_sessions WHERE actor_id = ? AND state IN ('queued', 'opening', 'ready')`)
+          .get(input.actor);
+        if (another !== undefined && shares.ofGuests(repo)) {
+          throw new AppError(409, 'one_copy', 'A guest can have one copy open at a time. Delete the other one first.');
+        }
         const now = clock.now();
         const id = newId('ses');
         db.prepare(
@@ -84,10 +93,13 @@ export class Inspections {
 
   /** A copy waits for room as long as it may be open. Its own time starts when it opens. */
   startQueued(): void {
-    const { db, ledger, clock, limits } = this.#d;
-    for (const session of db
-      .prepare(`SELECT * FROM inspection_sessions WHERE state = 'queued' ORDER BY created_at`)
-      .all() as SessionRow[]) {
+    const { db, ledger, shares, clock, limits } = this.#d;
+    const waiting = db
+      .prepare(
+        `SELECT s.*, j.repo_id FROM inspection_sessions s JOIN jobs j ON j.id = s.job_id WHERE s.state = 'queued' ORDER BY s.created_at`,
+      )
+      .all() as (SessionRow & { repo_id: string })[];
+    for (const session of shares.inTurn(waiting)) {
       if (!ledger.reserve(session.id, 'inspection', limits.sessionTtlMs + OPEN_MS + 60_000).admitted) break;
       transition(db, 'session', session.id, 'opening', { expires_at: clock.now() + OPEN_MS + limits.sessionTtlMs });
       const abort = new AbortController();

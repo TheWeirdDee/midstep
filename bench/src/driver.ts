@@ -56,6 +56,15 @@ export async function drive(runtime: Runtime, options: DriveOptions): Promise<Dr
   return { checks: driver.checks.list(), jobId: driver.jobId };
 }
 
+/** Addresses that a job may not send to: one of each private range, and a public one on the port for mail. */
+const CLOSED = {
+  'private-10': '10.20.30.40',
+  'private-172': '172.20.30.40',
+  'private-192': '192.168.30.40',
+  shared: '100.64.30.40',
+  mail: '9.9.9.9',
+} as const;
+
 class Driver {
   readonly checks: Checks;
   jobId: string | null = null;
@@ -225,8 +234,28 @@ class Driver {
       return 'check runs: original 1, first fork 2, second fork 4; no disk is shared';
     });
     const addresses = await Promise.all([original, a.guest, b.guest].map(async (g) => (await port.machine(g.machine)).nets[0]?.ip ?? ''));
-    const watch = this.#o.packets ? await PacketWatch.start(addresses.filter((ip) => ip !== '')) : null;
+    const watch = this.#o.packets
+      ? await PacketWatch.start(
+          addresses.filter((ip) => ip !== ''),
+          Object.values(CLOSED),
+        )
+      : null;
     let ofOriginal: Traffic | null = null;
+    await checks.run('original.network', async () => {
+      const open = await original.reach();
+      expect(open.reached.includes('ipv4'), 'it has no internet, so this shows nothing');
+      await watch?.since();
+      const places = Object.entries(CLOSED).map(([name, ip]) => `${name}=${ip}:${name === 'mail' ? 25 : 443}`);
+      const { reached } = await original.reach(places);
+      const wrong = reached.filter((name) => name in CLOSED || name === 'metadata');
+      expect(wrong.length === 0, `it reached ${wrong.join(', ')}`);
+      const said = `it reached ${open.reached.join(', ')}, and none of ${Object.keys(CLOSED).join(', ')} or the metadata address`;
+      const traffic = await watch?.since(Object.values(CLOSED));
+      if (traffic === undefined) return said;
+      expect(traffic.tried > 0, 'it sent nothing to them, so this shows nothing');
+      expect(traffic.left === 0, `${traffic.left} packets to them left the server`);
+      return `${said}; of ${traffic.tried} packets that it sent to them, none left the server`;
+    });
     await checks.run('fork.isolation', async () => {
       // The control. If the original cannot reach anything either, a fork that cannot shows nothing.
       const control = await original.reach();

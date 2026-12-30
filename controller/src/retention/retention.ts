@@ -95,29 +95,36 @@ export class Retention {
     transition(this.#db, 'point', pointId, 'evicted', { reason });
   }
 
-  /** Places that are about to be free. One whose deletion was given up on is not. */
-  #leaving(): number {
+  /** Places that are about to be free, of one repository or of all. One whose deletion was given up on is not. */
+  #leaving(repoId: string | null = null): number {
     return (
       this.#db
         .prepare(
-          `SELECT COUNT(*) AS n FROM points p LEFT JOIN resources r ON r.provider_id = p.provider_id
-           WHERE p.state IN ('evicted', 'deleting') AND r.state IS NOT 'quarantined'`,
+          `SELECT COUNT(*) AS n FROM points p JOIN jobs j ON j.id = p.job_id LEFT JOIN resources r ON r.provider_id = p.provider_id
+           WHERE p.state IN ('evicted', 'deleting') AND r.state IS NOT 'quarantined' AND (@repo IS NULL OR j.repo_id = @repo)`,
         )
-        .get() as { n: number }
+        .get({ repo: repoId }) as { n: number }
     ).n;
   }
 
-  /** Gives points up until so many places will be free. False when the policy has not enough to give. */
-  makeRoom(places: number): boolean {
-    while (this.#leaving() < places) if (!this.#giveUpOne()) return false;
+  /**
+   * Gives points up until so many places will be free. False when the policy has not enough to give. With `own`, only
+   * that repository's points are given up, and so many places of its own have to become free as well.
+   */
+  makeRoom(places: number, own: { readonly repoId: string; readonly places: number } | null = null): boolean {
+    const short = () => this.#leaving() < places || (own !== null && this.#leaving(own.repoId) < own.places);
+    while (short()) if (!this.#giveUpOne(own?.repoId ?? null)) return false;
     return true;
   }
 
   /** The place counts as free once the cluster confirms. */
-  #giveUpOne(): boolean {
+  #giveUpOne(repoId: string | null): boolean {
     for (const { job_id } of this.#db
-      .prepare(`SELECT job_id FROM points WHERE state = 'ready' GROUP BY job_id ORDER BY MIN(requested_at)`)
-      .all() as { job_id: string }[]) {
+      .prepare(
+        `SELECT p.job_id FROM points p JOIN jobs j ON j.id = p.job_id
+         WHERE p.state = 'ready' AND (@repo IS NULL OR j.repo_id = @repo) GROUP BY p.job_id ORDER BY MIN(p.requested_at)`,
+      )
+      .all({ repo: repoId }) as { job_id: string }[]) {
       const id = roomMaker(this.#points(job_id));
       if (id !== null) {
         this.evict(id, 'made_room');

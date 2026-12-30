@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { connect, type Client } from 'virtax';
 import { control, Failed, type Control, type FakeExec } from 'virtax/testing';
+import { reachOf } from '../src/virtax/egress.ts';
 import { LABEL, sdkPort } from '../src/virtax/sdk.ts';
 import type { Tagged, VirtaxPort } from '../src/virtax/port.ts';
 
@@ -69,6 +70,46 @@ describe('the SDK adapter against the upstream fake', () => {
     const create = cluster.server.calls.filter((call) => call.method.endsWith('Machine.Create') || call.method.endsWith('/Create')).at(-1);
     expect(JSON.stringify(create?.request)).toContain('"egress":{"everything":false,');
     expect(cluster.server.calls.some((call) => /SetEgress/.test(call.method))).toBe(false);
+  });
+
+  test('a machine for a job is created with every private network closed to it, and read back as that', async () => {
+    const network = await port.createNetwork(tag('op_net'));
+    const disk = await port.importImage({ ...tag('op_disk'), reference: 'docker.io/library/busybox:1.37' }, soon());
+    const machine = await port.bootMachine({ ...tag('op_mch'), disk, network, cpus: 1, memoryMiB: 512, egress: 'internet' });
+    expect((await port.machine(machine)).nets).toEqual([expect.objectContaining({ network, egress: 'internet' })]);
+
+    const net = (await client.machine.get(machine as Parameters<typeof client.machine.get>[0])).devices.find((d) => d.kind === 'net');
+    const rules = net?.kind === 'net' && typeof net.egress !== 'boolean' ? net.egress : [];
+    // Each address on its own, and not the list once more: what counts is that some rule closes it before all is let out.
+    const closed = (address: string, port: number) => {
+      const number = (ip: string) => ip.split('.').reduce((sum, part) => sum * 256 + Number(part), 0);
+      return rules.some(({ action, to, ports }) => {
+        const [base = '', bits = '32'] = to.split('/');
+        const size = 2 ** (32 - Number(bits));
+        const covers = Math.floor(number(address) / size) === Math.floor(number(base) / size);
+        return action === 'deny' && covers && (ports === undefined || ports.length === 0 || JSON.stringify(ports).includes(String(port)));
+      });
+    };
+    for (const address of [
+      '10.0.0.1',
+      '10.255.255.254',
+      '172.16.0.1',
+      '172.31.9.9',
+      '192.168.1.1',
+      '100.64.0.1',
+      '169.254.169.254',
+      '127.0.0.1',
+    ]) {
+      expect(closed(address, 443), address).toBe(true);
+    }
+    for (const address of ['1.1.1.1', '140.82.112.3', '172.32.0.1', '100.128.0.1', '192.0.2.1'])
+      expect(closed(address, 443), address).toBe(false);
+    expect([closed('1.1.1.1', 25), closed('1.1.1.1', 80)]).toEqual([true, false]);
+
+    // Any other set of rules is not taken for ours.
+    expect(reachOf(rules)).toBe('internet');
+    expect(reachOf(rules.slice(1))).toBe('other');
+    expect(reachOf([{ action: 'allow', to: '0.0.0.0/0' }, ...rules.slice(1)])).toBe('other');
   });
 
   test('a disk of a point that is not ready yet cannot be copied', async () => {

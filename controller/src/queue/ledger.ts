@@ -68,12 +68,15 @@ export class Ledger {
     ).at;
   }
 
-  /** Points that take up room on the cluster, whether or not they are usable yet. */
-  livePoints(): number {
+  /** Points that take up room on the cluster, whether or not they are usable yet. Of one repository, or of all. */
+  livePoints(repoId: string | null = null): number {
     return (
       this.#db
-        .prepare(`SELECT COUNT(*) AS n FROM points WHERE state IN ('requested', 'capturing', 'ready', 'evicted', 'deleting')`)
-        .get() as { n: number }
+        .prepare(
+          `SELECT COUNT(*) AS n FROM points p JOIN jobs j ON j.id = p.job_id
+           WHERE p.state IN ('requested', 'capturing', 'ready', 'evicted', 'deleting') AND (@repo IS NULL OR j.repo_id = @repo)`,
+        )
+        .get({ repo: repoId }) as { n: number }
     ).n;
   }
 

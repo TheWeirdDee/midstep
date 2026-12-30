@@ -13,6 +13,7 @@ export const CHECKS = {
   'survival.postgres': 'A fork has the same Postgres server, not restarted, with the bad row in it',
   'survival.before': 'A fork of the before-point has the state from before the step ran',
   'survival.network': 'Limit, as documented: a step that needs the internet does not work in a fork',
+  'original.network': 'A job’s own machine reaches the internet, and no private network, metadata address or mail server',
   'fork.isolation': 'A fork reaches nothing: IPv4, IPv6, DNS, metadata, its gateway or the original',
   'fork.packets': 'Seen from the server: packets of the original leave it, and no packet of a fork does',
   'fork.role': 'A copied step shell asks for permission and is held; the step does not run in the copy',

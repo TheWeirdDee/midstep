@@ -52,8 +52,11 @@ export interface BootSpec extends Tagged {
   readonly command?: readonly string[];
   readonly args?: readonly string[];
   readonly env?: Readonly<Record<string, string>>;
-  readonly egress: 'all' | 'none';
+  readonly egress: Exclude<Reach, 'other'>;
 }
+
+/** Where a net may send to. `internet` is every public address: no private network, no metadata address and no mail. */
+export type Reach = 'all' | 'internet' | 'none' | 'other';
 
 export interface ForkSpec extends Tagged {
   readonly point: string;
@@ -80,7 +83,7 @@ export interface MachineFacts {
   readonly id: string;
   readonly phase: 'stopped' | 'running' | 'paused' | 'hibernated';
   readonly role: string | null;
-  readonly nets: readonly { name: string; network: string; ip: string; egress: 'all' | 'none' | 'rules' }[];
+  readonly nets: readonly { name: string; network: string; ip: string; egress: Reach }[];
   readonly blocks: readonly { name: string; disk: string }[];
 }
 

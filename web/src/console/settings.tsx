@@ -35,7 +35,7 @@ export default function Settings() {
         <p>
           {user.role === 'owner'
             ? 'An owner runs this installation. You see the repositories that you connected, the whole cluster, and may publish a run.'
-            : 'A guest uses this installation for their own repositories, up to three. You see your own jobs, points and copies, and nobody else’s. Only an owner can publish a run.'}
+            : 'A guest uses this installation for up to three repositories of their own, with one copy open at a time and half of the places for points. You see your own jobs, points and copies, and nobody else’s. Only an owner can publish a run.'}
         </p>
       </section>
       <section aria-labelledby="limits">
