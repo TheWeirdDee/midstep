@@ -18,9 +18,10 @@ import { commitHere } from '../../scripts/commit.ts';
 import { drive } from './driver.ts';
 import { examine } from './github.ts';
 import { DRIVER_IMAGE } from './guest.ts';
-import { build, buildGitHub, load, write, writeGitHub, type Recorded } from './report.ts';
+import { archive, build, buildGitHub, load, write, writeGitHub, type Recorded } from './report.ts';
 
 const RECORDED = 'results/raw/driver.json';
+const HISTORY = 'results/history';
 const DRIVER_DB = 'var/driver.db';
 const BROKER_DB = 'var/broker.db';
 const ORDER: Record<OwnedThing['kind'], number> = { machine: 0, point: 1, disk: 2, network: 3 };
@@ -260,6 +261,7 @@ async function judge(defaults: { captures: number; pairs: number }): Promise<num
     checks,
     run,
   };
+  if (!open) archive(out, HISTORY);
   // Somebody was using the cluster in between, so a demo is not a measurement and leaves the recorded one as it is.
   if (!broker && !open) {
     mkdirSync(dirname(RECORDED), { recursive: true });
@@ -326,6 +328,7 @@ async function judgeFull(): Promise<number> {
     run: null,
   };
   const out = 'results/github';
+  archive(out, HISTORY);
   const files = writeGitHub(
     out,
     buildGitHub(recorded, examined.job!, db, job.id),

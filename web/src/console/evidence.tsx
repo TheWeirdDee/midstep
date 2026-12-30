@@ -1,10 +1,11 @@
-import type { EvidenceReport, PublicResults } from '@midstep/contract';
+import type { EvidenceRecord, PublicResults } from '@midstep/contract';
 import { Link } from 'react-router';
 import { useLoad } from '../api.ts';
 import { Capabilities } from '../capabilities.tsx';
-import { brief, githubUrl } from '../format.ts';
-import { RecordedWith } from '../measures.tsx';
-import { Loading, Page, Problem, State, Table } from '../ui.tsx';
+import { brief, githubUrl, short } from '../format.ts';
+import { Records } from '../records.tsx';
+import { useStatus } from '../session.tsx';
+import { Loading, Mark, Page, Problem, State, Table } from '../ui.tsx';
 
 /** What everybody can see of this installation, and what its own cluster has shown. */
 export default function Evidence() {
@@ -15,15 +16,14 @@ export default function Evidence() {
       {error !== null && <Problem error={error} retry={reload} />}
       {data !== null && (
         <>
+          <Deployed records={data.records} />
           <section aria-labelledby="records">
-            <h2 id="records">Records</h2>
+            <h2 id="records">Recorded runs of the checks</h2>
             <p>
-              Written by the commands that looked at a run, and kept in the repository. <Link to="/report">The public report</Link>
+              Written by the commands that ran them, and kept in the repository. They tell what was so at that time, with that commit.{' '}
+              <Link to="/report">What each check saw</Link>
             </p>
-            <Table name="Records" head={['Record', 'Checks passed', 'Recorded', 'With commit', 'Source']}>
-              <Record name="A real GitHub job" report={data.github} />
-              <Record name="The mechanism, without GitHub" report={data.report.mode === 'none' ? null : data.report} />
-            </Table>
+            <Records records={data.records} />
           </section>
           <section aria-labelledby="published">
             <h2 id="published">Runs on the public site</h2>
@@ -68,35 +68,47 @@ export default function Evidence() {
   );
 }
 
-function Record({ name, report }: { name: string; report: EvidenceReport | null }) {
-  if (report === null) {
-    return (
-      <tr>
-        <th scope="row">{name}</th>
-        <td colSpan={4} className="method">
-          Not recorded
-        </td>
-      </tr>
-    );
-  }
-  const url = githubUrl(report.job?.url ?? null);
+/** What runs here now, and whether that is what was tested. */
+function Deployed({ records }: { records: readonly EvidenceRecord[] }) {
+  const { data } = useStatus();
+  if (data === null) return null;
+  const { commit, version, infrastructure } = data;
+  const tested = records.filter((record) => record.gitSha !== null && record.gitSha === commit);
+  const newest = records[0];
   return (
-    <tr>
-      <th scope="row">{name}</th>
-      <td className="num">
-        {report.checks.filter((check) => check.result === 'pass').length} of {report.checks.length}
-      </td>
-      <td className="num">{brief(report.generatedAt)}</td>
-      <td>{report.gitSha === null ? '–' : <RecordedWith sha={report.gitSha} />}</td>
-      <td>
-        {url === null ? (
-          '–'
-        ) : (
-          <a href={url} rel="noreferrer">
-            On GitHub
-          </a>
-        )}
-      </td>
-    </tr>
+    <section aria-labelledby="now">
+      <h2 id="now">What runs here now</h2>
+      <dl className="facts">
+        <div>
+          <dt>Midstep</dt>
+          <dd>
+            {version}
+            {commit !== null && (
+              <>
+                , <span className="mono">{short(commit)}</span>
+              </>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>virtax</dt>
+          <dd className="mono">{infrastructure.build ?? 'Not connected'}</dd>
+        </div>
+        <div>
+          <dt>Tested as it is</dt>
+          <dd>
+            {commit === null ? (
+              <Mark tone="off">Its commit is not known</Mark>
+            ) : tested.length > 0 ? (
+              <Mark tone="good">Yes, {brief(tested[0]!.generatedAt)}</Mark>
+            ) : (
+              <Mark tone="off">
+                {newest === undefined ? 'No' : `No. The newest record is of ${short(newest.gitSha ?? 'another commit')}`}
+              </Mark>
+            )}
+          </dd>
+        </div>
+      </dl>
+    </section>
   );
 }

@@ -89,6 +89,9 @@ const change = (path: string) => `diff --git a/${path} b/${path}\n--- a/${path}\
 h.github.diff = async (_repo?: unknown, _base?: unknown, head?: unknown) =>
   change('src/check.sh') + (head === 'c'.repeat(40) ? change('package.json') : '');
 
+const commit = (letter: string, message: string) => ({ sha: letter.repeat(40), message, author: 'owner', at: new Date().toISOString() });
+h.github.commits_ = [commit('c', 'Update a dependency'), commit('b', 'Accept refunds'), commit('a', 'Check the orders')];
+
 const HOUR = 3_600_000;
 const url = (run: number) => `https://github.com/${REPO.name}/actions/runs/${run}`;
 /** What GitHub says about one job. */

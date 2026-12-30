@@ -165,21 +165,33 @@ test('a source change is checked before it can be used', async ({ page }) => {
   await signIn(page);
   await openRun(page);
   await page.getByRole('link', { name: 'Run this step again' }).last().click();
-  const check = page.getByRole('button', { name: 'Check this change' });
-  await expect(check).toBeDisabled();
-  await page.getByLabel('Commit to test').fill('c'.repeat(40));
-  await check.click();
+  // The commits that came after the one that the job ran, newest first. Choosing one checks it.
+  const commits = page.getByLabel('Commit to test');
+  await expect(commits.getByRole('option')).toHaveText([
+    'None: run it unchanged',
+    'ccccccc Update a dependency',
+    'bbbbbbb Accept refunds',
+    'Another commit, by its hash',
+  ]);
+  await commits.selectOption('c'.repeat(40));
   await expect(page.getByText('It cannot be used here.')).toBeVisible();
   await expect(page.getByText('package.json')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Run it unchanged' })).toBeDisabled();
 
-  await page.getByLabel('Commit to test').fill('b'.repeat(40));
+  // One that is not in the list can be named, and is checked in the same way.
+  await commits.selectOption('Another commit, by its hash');
+  const check = page.getByRole('button', { name: 'Check this change' });
+  await expect(check).toBeDisabled();
+  await page.getByLabel('Its hash').fill('b'.repeat(40));
   await check.click();
   await expect(page.getByText('It can be used. It changes 1 file: src/check.sh')).toBeVisible();
   await page.getByRole('spinbutton', { name: 'Attempts' }).fill('1');
   await page.getByRole('button', { name: 'Run it with bbbbbbb' }).click();
   await expect(page.getByRole('heading', { name: /Check the orders with bbbbbbb/ })).toBeVisible();
-  await expect(page.getByText('Run the full workflow before you rely on the change.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Run the full workflow' })).toHaveAttribute(
+    'href',
+    /^https:\/\/github\.com\/owner\/fixture\/actions$/,
+  );
   // What was tried is shown line by line, and next to what the step did on GitHub.
   await expect(page.getByLabel('The source change').locator('ins')).toHaveText(/^\+new/);
   const compared = page.getByRole('region', { name: 'Next to the original' });

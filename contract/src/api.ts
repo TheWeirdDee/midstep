@@ -549,12 +549,32 @@ export const comparison = z.object({
 });
 export type Comparison = z.infer<typeof comparison>;
 
+/** One recorded run of the checks: when it was, of what, on what, and how it went. Its files are in `results/` under `folder`. */
+export const evidenceRecord = z.strictObject({
+  folder: z.string(),
+  mode: z.enum(['driver', 'github']),
+  channel: z.enum(['management', 'broker']).nullable(),
+  generatedAt: z.string(),
+  gitSha: z.string().nullable(),
+  virtaxBuild: z.string().nullable(),
+  sdkVersion: z.string().nullable(),
+  jobUrl: z.string().nullable(),
+  passed: z.number(),
+  failed: z.number(),
+  notRun: z.number(),
+  /** The report shows its numbers in full. The others are kept in `results/history` as they were written. */
+  current: z.boolean(),
+});
+export type EvidenceRecord = z.infer<typeof evidenceRecord>;
+
 /** `github`, `walkthrough` and `comparison` are null until somebody has recorded them. */
 export const publicResults = z.strictObject({
   report: evidenceReport,
   github: evidenceReport.nullable(),
   walkthrough: walkthrough.nullable(),
   comparison: comparison.nullable(),
+  /** Every recorded run of the checks, newest first. */
+  records: z.array(evidenceRecord),
   runs: z.array(publicRun),
   /** Which of the runs still have points here that a copy could start from. The rest are records and nothing more. */
   kept: z.array(z.strictObject({ runId: z.string(), points: z.number(), until: z.string() })),

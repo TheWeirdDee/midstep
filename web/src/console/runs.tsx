@@ -35,7 +35,10 @@ export default function Runs() {
       { replace },
     );
   return (
-    <Page title="Runs">
+    <Page
+      title="Runs"
+      lead="One line is one workflow run on GitHub, however many jobs it sent here. Incomplete runs say nothing about the code: they were canceled, waited too long or lost their machine."
+    >
       <div className="tools">
         <Search q={q} find={(text) => change({ q: text, page: null, open: null })} />
         {data !== null && (
@@ -59,8 +62,7 @@ export default function Runs() {
                 <strong>No job has arrived yet.</strong>
               </p>
               <p>
-                Start an enrolled workflow on GitHub. Its job has to ask for a runner with the label <code>midstep</code>.{' '}
-                <Link to="/docs/github-app">How to set that up</Link>
+                Start the workflow of a connected repository on GitHub. <Link to="/app/repositories">Repositories</Link>
               </p>
             </>
           )}

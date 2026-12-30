@@ -1,0 +1,21 @@
+{
+  "schema": "midstep.walkthrough.v1",
+  "recordedAt": "2026-12-30T09:03:25.134Z",
+  "job": {
+    "url": "https://github.com/TheWeirdDee/midstep/actions/runs/52709871116/job/163129197696",
+    "sha": "fc13421e2091688b1009df655bea0fb812b5c146"
+  },
+  "scenes": {
+    "log.start": "postgres and the keeper are up\nmemory_sha256=9a0c4ae6b40357b7c1da159f40fbace205102c8a2edacb6410d3165714a079e9\nkeeper=341:1729\npostgres_started=2026-12-30 08:15:02.529488+00",
+    "log.failed": "These orders are not valid (id|kind|amount_cents):\n4|refund|-1250\nError: Process completed with exit code 1.",
+    "copy.step": "step: 2\ndirectory: /opt/actions-runner/_work/midstep/midstep\ncommand:\n  ./fixtures/demo/assert-order.sh\nenvironment (names only):\n  ACTIONS_ORCHESTRATION_ID\n  ACTIONS_RUNNER_HOOK_JOB_COMPLETED\n  ACTIONS_RUNNER_HOOK_JOB_STARTED\n  CI\n  DEBIAN_FRONTEND\n  GITHUB_ACTION\n  GITHUB_ACTIONS\n  GITHUB_ACTION_REF\n  GITHUB_ACTION_REPOSITORY\n  GITHUB_ACTOR\n  GITHUB_ACTOR_ID\n  GITHUB_API_URL\n  GITHUB_ARTIFACTS\n  GITHUB_ARTIFACTS_LIST\n  GITHUB_BASE_REF\n  GITHUB_ENV\n  GITHUB_EVENT_NAME\n  GITHUB_EVENT_PATH\n  GITHUB_GRAPHQL_URL\n  GITHUB_HEAD_REF\n  GITHUB_JOB\n  GITHUB_OUTPUT\n  GITHUB_PATH\n  GITHUB_REF\n  GITHUB_REF_NAME\n  GITHUB_REF_PROTECTED\n  GITHUB_REF_TYPE\n  GITHUB_REPOSITORY\n  GITHUB_REPOSITORY_ID\n  GITHUB_REPOSITORY_OWNER\n  GITHUB_REPOSITORY_OWNER_ID\n  GITHUB_RETENTION_DAYS\n  GITHUB_RUN_ATTEMPT\n  GITHUB_RUN_ID\n  GITHUB_RUN_NUMBER\n  GITHUB_SERVER_URL\n  GITHUB_SHA\n  GITHUB_STATE\n  GITHUB_STEP_SUMMARY\n  GITHUB_TRIGGERING_ACTOR\n  GITHUB_WORKFLOW\n  GITHUB_WORKFLOW_REF\n  GITHUB_WORKFLOW_SHA\n  GITHUB_WORKSPACE\n  HOME\n  HOSTNAME\n  LANG\n  LOGNAME\n  OLDPWD\n  PATH\n  PWD\n  RUNNER_ARCH\n  RUNNER_ENVIRONMENT\n  RUNNER_NAME\n  RUNNER_OS\n  RUNNER_TEMP\n  RUNNER_TOOL_CACHE\n  RUNNER_TRACKING_ID\n  RUNNER_WORKSPACE\n  SHLVL\n  TERM\n  USER\n  _\n  container",
+    "copy.postgres": "postgres_started=2026-12-30 08:15:02.529488+00\ncheck_runs=1\norder=1|sale|1999\norder=2|sale|4500\norder=3|sale|1250\norder=4|refund|-1250\norder=5|sale|899",
+    "copy.memory": "memory_sha256=9a0c4ae6b40357b7c1da159f40fbace205102c8a2edacb6410d3165714a079e9\nkeeper=341:1729\ncount=13\n\nA moment later:\ncount=17",
+    "copy.workspace": "commit fc13421e2091688b1009df655bea0fb812b5c146",
+    "copy.processes": "    PID USER            UP (s)  COMMAND\n      1 root                17  midstep-entrypo\n    332 runner               3  postgres\n    333 runner               2  postgres\n    334 runner               2  postgres\n    336 runner               2  postgres\n    337 runner               2  postgres\n    338 runner               2  postgres\n    341 runner               2  keeper.sh\n    421 root                 1  sleep\n    477 root                 0  midstep-probe\n    480 root                 0  midstep-probe\n    481 root                 0  sort\n    482 root                 0  head",
+    "copy.network": "blocked ipv4\nblocked ipv6\nblocked dns\nblocked metadata\nblocked gateway-ssh\nblocked gateway-api\nreached_count=0",
+    "replay.unchanged": "These orders are not valid (id|kind|amount_cents):\n4|refund|-1250",
+    "replay.change": "diff --git a/fixtures/demo/check-orders.sql b/fixtures/demo/check-orders.sql\n--- a/fixtures/demo/check-orders.sql\n+++ b/fixtures/demo/check-orders.sql\n@@ -1,5 +1,5 @@\n -- Lists every order that is not allowed. No rows means that all is well.\n SELECT id, kind, amount_cents\n FROM orders\n-WHERE amount_cents <= 0\n+WHERE (kind = 'sale' AND amount_cents <= 0) OR (kind = 'refund' AND amount_cents >= 0)\n ORDER BY id;",
+    "replay.changed": "All orders are valid."
+  }
+}

@@ -1,10 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   comparison,
   evidenceReport,
   publicRun,
   walkthrough,
+  type EvidenceRecord,
   type EvidenceReport,
   type PublicResults,
   type PublicRun,
@@ -44,9 +45,39 @@ export class Evidence {
       github: github?.mode === 'github' ? github : null,
       walkthrough: this.#file('github/walkthrough.json', walkthrough),
       comparison: this.#file('workflow/summary.json', comparison),
+      records: this.#records(),
       runs,
       kept: runs.flatMap(({ id }) => this.#kept(id)),
     };
+  }
+
+  /** A new record never replaces an old one: `archive` in bench/src/report.ts moves that to `history` first. */
+  #records(): EvidenceRecord[] {
+    const history = join(this.#resultsDir, 'history');
+    const earlier = existsSync(history) ? readdirSync(history).map((name) => `history/${name}`) : [];
+    return ['github', 'broker', '', ...earlier]
+      .flatMap((folder): EvidenceRecord[] => {
+        const report = this.#file(join(folder, 'summary.json'), evidenceReport);
+        if (report === null || report.mode === 'none') return [];
+        const count = (result: string) => report.checks.filter((check) => check.result === result).length;
+        return [
+          {
+            folder,
+            mode: report.mode,
+            channel: report.channel,
+            generatedAt: report.generatedAt,
+            gitSha: report.gitSha,
+            virtaxBuild: report.host?.virtaxBuild ?? null,
+            sdkVersion: report.host?.sdkVersion ?? null,
+            jobUrl: report.job?.url ?? null,
+            passed: count('pass'),
+            failed: count('fail'),
+            notRun: count('not_run'),
+            current: !folder.startsWith('history/'),
+          },
+        ];
+      })
+      .toSorted((a, b) => b.generatedAt.localeCompare(a.generatedAt));
   }
 
   /** A record outlives the points it tells of. This looks up which of them a copy could still start from. */

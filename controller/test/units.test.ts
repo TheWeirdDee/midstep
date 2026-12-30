@@ -1,7 +1,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { summarize, together } from '@midstep/contract/outcome';
+import type { AttemptState } from '@midstep/contract';
+import { summarize, together, verdict } from '@midstep/contract/outcome';
 import { describe, expect, test } from 'vitest';
 import { loadConfig } from '../src/config.ts';
 import { openDatabase } from '../src/db/open.ts';
@@ -154,6 +155,26 @@ test('the outcome of a batch is said in words that fit its size', () => {
   expect(summarize(together([of('command_failed'), of('timed_out'), of('command_failed')]))).toBe(
     'The failure was reproduced in both completed replays. 3 requested: 1 timed out.',
   );
+});
+
+test('what attempts say about the code is told apart from what Midstep could not do', () => {
+  const says = (states: AttemptState[], about: { failed: boolean; changed: boolean }) =>
+    verdict(countAttempts(states.map((state) => ({ state, launched: true }))), about);
+  const asItWas = { failed: true, changed: false };
+  const changed = { failed: true, changed: true };
+  expect(says(['command_failed', 'command_failed'], asItWas)).toBe('reproduced');
+  expect(says(['command_failed', 'infra_failed', 'canceled'], asItWas)).toBe('reproduced');
+  expect(says(['passed'], asItWas)).toBe('not_reproduced');
+  expect(says(['passed', 'infra_failed'], changed)).toBe('fixed');
+  expect(says(['timed_out'], changed)).toBe('still_fails');
+  expect(says(['passed', 'command_failed'], changed)).toBe('mixed');
+  expect(says(['passed'], { failed: false, changed: false })).toBe('passes');
+  expect(says(['command_failed'], { failed: false, changed: true })).toBe('breaks');
+  // Nothing of these ran, so nothing is said about the code, least of all that it is fixed.
+  for (const about of [asItWas, changed]) {
+    expect(says(['infra_failed', 'canceled'], about)).toBe('nothing');
+    expect(says(['queued', 'infra_failed'], about)).toBe('open');
+  }
 });
 
 test('the oldest before-point of a step that is over makes room, never one of a step that failed or still runs', () => {

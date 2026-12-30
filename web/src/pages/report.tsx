@@ -3,6 +3,7 @@ import { useLoad } from '../api.ts';
 import { githubUrl, SOURCE } from '../format.ts';
 import { Compared, Host, Measures } from '../measures.tsx';
 import { Capabilities } from '../capabilities.tsx';
+import { Records } from '../records.tsx';
 import { Loading, Mark, Page, Problem, Table } from '../ui.tsx';
 
 const RESULT = { pass: ['good', 'Pass'], fail: ['bad', 'Fail'], not_run: ['off', 'Not run'] } as const;
@@ -107,6 +108,13 @@ export default function Report() {
             <Raw of="" />
           </section>
         </>
+      )}
+      {results.data !== null && (
+        <section aria-labelledby="records">
+          <h2 id="records">Every recorded run</h2>
+          <p>The tables above show some of these in full. The others are kept as they were written.</p>
+          <Records records={results.data.records} />
+        </section>
       )}
       <section aria-labelledby="evidence">
         <h2 id="evidence">What stands behind each part</h2>

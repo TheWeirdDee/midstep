@@ -237,6 +237,7 @@ legend {
   margin: 0 0 1.25rem;
 }
 fieldset {
+  min-width: 0;
   margin: 0 0 1.25rem;
   padding: 1rem 0 0;
   border: 0;

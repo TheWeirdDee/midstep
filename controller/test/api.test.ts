@@ -839,6 +839,40 @@ describe('the public side', () => {
     expect(all).toMatchObject({ github: null, walkthrough: null, comparison: null, runs: [], kept: [] });
     rmSync(results, { recursive: true });
   });
+
+  test('lists every recorded run with its commit and its failures, the newest first, and none that cannot be read', async () => {
+    const results = mkdtempSync(join(tmpdir(), 'midstep-results-'));
+    const put = (folder: string, more: object) => {
+      mkdirSync(join(results, folder), { recursive: true });
+      const report = {
+        schema: 'midstep.evidence.v1',
+        generatedAt: '2026-12-27T10:00:00.000Z',
+        gitSha: SHA,
+        mode: 'github',
+        channel: 'broker',
+        host: null,
+        job: null,
+        notMeasured: null,
+        stats: [],
+        checks: (['pass', 'fail', 'not_run', 'pass'] as const).map((result, n) => ({ id: `c${n}`, title: 't', result, detail: '' })),
+        ...more,
+      };
+      writeFileSync(join(results, folder, 'summary.json'), JSON.stringify(report));
+    };
+    put('github', {});
+    put('', { mode: 'driver', channel: 'management', generatedAt: '2026-12-28T10:00:00.000Z', checks: [] });
+    put('history/a', { generatedAt: '2026-12-26T10:00:00.000Z' });
+    put('history/b', { mode: 'none' });
+    put('history/c', { checks: 'none of your business' });
+    h = await Harness.start({ env: { MIDSTEP_RESULTS_DIR: results } });
+    const { records } = publicResults.parse((await h.app.inject('/api/public/results')).json());
+    expect(records.map(({ folder, current, passed, failed, notRun }) => [folder, current, passed, failed, notRun])).toEqual([
+      ['', true, 0, 0, 0],
+      ['github', true, 2, 1, 1],
+      ['history/a', false, 2, 1, 1],
+    ]);
+    rmSync(results, { recursive: true });
+  });
 });
 
 describe('the terminal', () => {

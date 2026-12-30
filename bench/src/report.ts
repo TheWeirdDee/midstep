@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   evidenceReport,
@@ -145,6 +145,27 @@ export function writeGitHub(dir: string, report: EvidenceReport, run: PublicRun,
   };
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
   return Object.keys(files);
+}
+
+/**
+ * Puts the record that is in `dir` into `results/history`, as it is, so that the next one can take its place. Its folder
+ * is named after the time, the commit and the kind. Gives back that folder, or null if there was nothing to keep.
+ */
+export function archive(dir: string, history: string): string | null {
+  const summary = join(dir, 'summary.json');
+  if (!existsSync(summary)) return null;
+  const { mode, channel, generatedAt, gitSha } = evidenceReport.parse(JSON.parse(readFileSync(summary, 'utf8')));
+  if (mode === 'none') return null;
+  const kind = mode === 'github' ? 'github' : channel === 'broker' ? 'broker' : 'driver';
+  const to = join(history, `${generatedAt.slice(0, 16).replace('T', '-').replace(':', '')}-${(gitSha ?? 'unknown').slice(0, 7)}-${kind}`);
+  mkdirSync(to, { recursive: true });
+  for (const file of readdirSync(dir, { withFileTypes: true })) {
+    if (file.isFile()) copyFileSync(join(dir, file.name), join(to, file.name));
+  }
+  // What the driver's report was made from.
+  const raw = join(dir, 'raw', 'driver.json');
+  if (existsSync(raw)) copyFileSync(raw, join(to, 'raw.json'));
+  return to;
 }
 
 /** Writes the public files. Without a recorded run there is one file, which says that nothing was measured. */

@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFile } from 'node:child_process';
@@ -15,7 +15,7 @@ import { sdkPort } from '../../controller/src/virtax/sdk.ts';
 import { CHECKS } from '../src/checks.ts';
 import { drive } from '../src/driver.ts';
 import { readPacket, weigh } from '../src/packets.ts';
-import { build, markdown, write } from '../src/report.ts';
+import { archive, build, markdown, write } from '../src/report.ts';
 import { pace } from '../src/wait.ts';
 import { simulateGuests, type Broker, type Faults } from './simulated-guest.ts';
 
@@ -203,6 +203,29 @@ test('an image without git, where none can be installed, stops the run and says 
   expect(left).toEqual([]);
 });
 
+test('a new record moves the one before it to the history, whole and as it was', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'midstep-archive-'));
+  const history = join(dir, 'history');
+  expect(archive(dir, history)).toBeNull();
+  const report = { ...build(null, null, new Date('2026-12-29T17:48:54Z')), mode: 'driver', channel: 'broker', gitSha: 'c'.repeat(40) };
+  mkdirSync(join(dir, 'raw'));
+  for (const [name, text] of [
+    ['summary.json', JSON.stringify(report)],
+    ['README.md', 'as it was'],
+    ['raw/driver.json', '{}'],
+  ] as const) {
+    writeFileSync(join(dir, name), text);
+  }
+  const to = join(history, '2026-12-29-1748-ccccccc-broker');
+  expect(archive(dir, history)).toBe(to);
+  expect(readdirSync(to).sort()).toEqual(['README.md', 'raw.json', 'summary.json']);
+  expect(readFileSync(join(to, 'summary.json'), 'utf8')).toBe(JSON.stringify(report));
+  // A report that says that nothing was measured is not a record.
+  writeFileSync(join(dir, 'summary.json'), JSON.stringify(build(null, null, new Date())));
+  expect(archive(dir, history)).toBeNull();
+  rmSync(dir, { recursive: true });
+});
+
 test('a packet that stays in the server is told apart from one that leaves it', () => {
   // Real lines, from a run on the cluster. `?` is the device of one machine, `eth0` leads out of the server.
   const original = `
@@ -222,6 +245,15 @@ test('a packet that stays in the server is told apart from one that leaves it', 
   const read = (text: string) => text.split('\n').flatMap((line) => readPacket(line) ?? []);
   expect(weigh(read(original), ['10.64.0.2', '10.64.0.3'], ['eth0'])).toEqual({ tried: 2, left: 2 });
   expect(weigh(read(copy), ['10.64.0.2', '10.64.0.3'], ['eth0'])).toEqual({ tried: 2, left: 0 });
+  // A job may reach the internet and no private network. Only what it sent there counts then.
+  const closed = `
+09:13:42.605173 ?     In  IP 10.64.0.2.37482 > 1.1.1.1.443: Flags [S], seq 1, win 64860, length 0
+09:13:42.605243 eth0  Out IP 10.33.85.161.37482 > 1.1.1.1.443: Flags [S], seq 1, win 64860, length 0
+09:13:43.605173 ?     In  IP 10.64.0.2.37484 > 10.20.30.40.443: Flags [S], seq 2, win 64860, length 0`;
+  const open = `${closed}
+09:13:43.605243 eth0  Out IP 10.33.85.161.37484 > 10.20.30.40.443: Flags [S], seq 2, win 64860, length 0`;
+  expect(weigh(read(closed), ['10.64.0.2'], ['eth0'], ['10.20.30.40'])).toEqual({ tried: 1, left: 0 });
+  expect(weigh(read(open), ['10.64.0.2'], ['eth0'], ['10.20.30.40'])).toEqual({ tried: 1, left: 1 });
 });
 
 test('with nothing recorded the report says that nothing was measured', () => {

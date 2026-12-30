@@ -32,3 +32,18 @@ export function together(all: readonly BatchCounts[]): BatchCounts {
     pending: sum('pending'),
   };
 }
+
+export type Verdict = 'open' | 'nothing' | 'mixed' | 'reproduced' | 'not_reproduced' | 'fixed' | 'still_fails' | 'passes' | 'breaks';
+
+/**
+ * What the attempts say about the code. One that Midstep could not carry out says nothing about it and is not counted.
+ * `failed` is how the step ended in the job, and `changed` whether the attempts had a source change in them.
+ */
+export function verdict(counts: BatchCounts, { failed, changed }: { failed: boolean; changed: boolean }): Verdict {
+  const bad = counts.commandFailed + counts.timedOut;
+  if (bad + counts.passed === 0) return counts.pending > 0 ? 'open' : 'nothing';
+  if (bad > 0 && counts.passed > 0) return 'mixed';
+  if (!failed) return bad > 0 ? 'breaks' : 'passes';
+  if (changed) return bad > 0 ? 'still_fails' : 'fixed';
+  return bad > 0 ? 'reproduced' : 'not_reproduced';
+}
