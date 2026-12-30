@@ -79,6 +79,38 @@ describe('a job from demand to evidence', () => {
     expect(new Evidence(h.db, h.clock, 'none').document(job.id).steps.map((s) => s.coverage)).toEqual(['unsupported', 'observed']);
   });
 
+  // The times are those of a real job, run 52857043297 of TheWeirdDee/shop-example, as far apart as they were there.
+  test('short steps next to each other keep their names, also with a skipped one in the same second', async () => {
+    h = await Harness.start();
+    const { machine, job } = await h.running();
+    await h.step(machine, 1, 0);
+    await h.step(machine, 2, 1);
+    const second = Math.floor(h.clock.now() / 1000) * 1000;
+    const seen = h.db.prepare('UPDATE steps SET started_at = ?, finished_at = ? WHERE job_id = ? AND ordinal = ?');
+    seen.run(second - 4048, second - 1962, job.id, 1);
+    seen.run(second - 1550, second - 170, job.id, 2);
+    const listed = (number: number, name: string, conclusion: string, from: number, to: number) => ({
+      number,
+      name,
+      status: 'completed',
+      conclusion,
+      started_at: new Date(second + from * 1000).toISOString(),
+      completed_at: new Date(second + to * 1000).toISOString(),
+    });
+    await h.completed('failure', [
+      listed(3, 'Run actions/checkout@v7', 'success', -21, -19),
+      listed(4, 'Run actions/setup-node@v7', 'success', -19, -6),
+      listed(5, 'Start the service', 'success', -6, -2),
+      listed(6, 'Test', 'failure', -2, 0),
+      listed(10, 'Post Run actions/setup-node@v7', 'skipped', 0, 0),
+      listed(11, 'Post Run actions/checkout@v7', 'success', 0, 1),
+    ]);
+    await h.rounds();
+    const { steps } = (await h.get(`/api/jobs/${job.id}`)).json<JobDetail>();
+    expect(steps.filter((s) => s.coverage === 'observed').map((s) => s.name)).toEqual(['Start the service', 'Test']);
+    expect(steps.map((s) => s.unsupportedReason)).not.toContain('match_ambiguous');
+  });
+
   test('when GitHub gives the runner to another job, the work follows the runner', async () => {
     h = await Harness.start();
     await h.enroll();

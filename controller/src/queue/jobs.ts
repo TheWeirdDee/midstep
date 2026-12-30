@@ -420,7 +420,9 @@ export class Jobs {
 
   /**
    * GitHub lists every step by name; the shim sees only the ones that opted in, by position. They are matched by time,
-   * and only when exactly one candidate fits. Whatever is left is shown as a step Midstep did not cover.
+   * and only when exactly one candidate fits. GitHub's times are whole seconds, cut off, so short steps next to each other
+   * overlap as soon as a difference between two clocks is allowed for. That is why it is tried without one first.
+   * Whatever is left is shown as a step Midstep did not cover.
    */
   #recordGitHubSteps(jobId: string, job: WorkflowJob): void {
     const { db, capabilities } = this.#d;
@@ -429,11 +431,15 @@ export class Jobs {
     for (const step of observed) {
       if (step.started_at === null || step.finished_at === null) continue;
       const middle = (step.started_at + step.finished_at) / 2;
-      const candidates = job.steps.filter((s) => {
-        if (matched.has(s.number) || !s.started_at || !s.completed_at) return false;
-        const agrees = step.state === 'failed' ? s.conclusion !== 'success' : s.conclusion === 'success';
-        return agrees && Date.parse(s.started_at) - 1000 <= middle && middle <= Date.parse(s.completed_at) + 1000;
-      });
+      const fitting = (slack: number) =>
+        job.steps.filter((s) => {
+          // A step that GitHub skipped never ran, so the shell cannot have seen it.
+          if (matched.has(s.number) || s.conclusion === 'skipped' || !s.started_at || !s.completed_at) return false;
+          const agrees = step.state === 'failed' ? s.conclusion !== 'success' : s.conclusion === 'success';
+          return agrees && Date.parse(s.started_at) - slack <= middle && middle < Date.parse(s.completed_at) + 1000 + slack;
+        });
+      const exact = fitting(0);
+      const candidates = exact.length > 0 ? exact : fitting(1000);
       const only = candidates.length === 1 ? candidates[0] : undefined;
       if (only === undefined) continue;
       matched.add(only.number);
