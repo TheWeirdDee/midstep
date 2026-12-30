@@ -58,17 +58,38 @@ const checkRunEvent = z.object({
 });
 export type CheckRunEvent = z.infer<typeof checkRunEvent>;
 
+/** The App was installed, removed or suspended. GitHub sends these two to every App, whether or not it asked for them. */
+const installationEvent = z.object({
+  action: z.string().max(60),
+  installation: z.object({ id: z.number().int() }),
+  sender: z.object({ id: z.number().int() }),
+});
+export type InstallationEvent = z.infer<typeof installationEvent>;
+const installationRepositoriesEvent = installationEvent.extend({
+  repositories_removed: z.array(z.object({ id: z.number().int() })).max(10_000),
+});
+export type InstallationRepositoriesEvent = z.infer<typeof installationRepositoriesEvent>;
+
+const SCHEMAS = {
+  workflow_job: workflowJobEvent,
+  check_run: checkRunEvent,
+  installation: installationEvent,
+  installation_repositories: installationRepositoriesEvent,
+} as const;
+
 export type Delivery =
-  { readonly event: 'workflow_job'; readonly payload: WorkflowJobEvent } | { readonly event: 'check_run'; readonly payload: CheckRunEvent };
+  | { readonly event: 'workflow_job'; readonly payload: WorkflowJobEvent }
+  | { readonly event: 'check_run'; readonly payload: CheckRunEvent }
+  | { readonly event: 'installation'; readonly payload: InstallationEvent }
+  | { readonly event: 'installation_repositories'; readonly payload: InstallationRepositoriesEvent };
 
 export type Parsed = Delivery | { readonly event: 'ping' } | { readonly unsupported: string } | { readonly malformed: true };
 
 /** Keeps only the fields listed above. What is stored is this, not the body, so nothing unexpected is kept. */
 export function parseDelivery(event: string, body: unknown): Parsed {
   if (event === 'ping') return { event };
-  const schema = event === 'workflow_job' ? workflowJobEvent : event === 'check_run' ? checkRunEvent : null;
-  if (schema === null) return { unsupported: event.slice(0, 40) };
-  const parsed = schema.safeParse(body);
+  if (!Object.hasOwn(SCHEMAS, event)) return { unsupported: event.slice(0, 40) };
+  const parsed = SCHEMAS[event as keyof typeof SCHEMAS].safeParse(body);
   if (!parsed.success) return { malformed: true };
   return { event, payload: parsed.data } as Delivery;
 }

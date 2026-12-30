@@ -199,7 +199,13 @@ export const repoView = z.strictObject({
 export type RepoView = z.infer<typeof repoView>;
 
 export const meResponse = z.strictObject({
-  user: z.strictObject({ id: z.string(), login: z.string(), kind: z.enum(['github', 'local-operator']) }),
+  user: z.strictObject({
+    id: z.string(),
+    login: z.string(),
+    kind: z.enum(['github', 'local-operator']),
+    /** An owner runs this installation. A guest may use it for their own repositories, and nothing else. */
+    role: z.enum(['owner', 'guest']),
+  }),
   csrfToken: z.string(),
   expiresAt: z.string(),
 });
@@ -300,12 +306,15 @@ export type PointsResponse = z.infer<typeof pointsResponse>;
 export const reposResponse = z.strictObject({ repos: z.array(repoView) });
 export type ReposResponse = z.infer<typeof reposResponse>;
 
+const trustedRef = z.string().regex(/^refs\/heads\/[A-Za-z0-9_./-]{1,200}$/);
+const trustedWorkflow = z.string().regex(/^\.github\/workflows\/[A-Za-z0-9_.-]{1,100}\.ya?ml$/);
+export const repoName = z.string().regex(/^[A-Za-z0-9_.-]{1,39}\/[A-Za-z0-9_.-]{1,100}$/);
+
+/** The repository is chosen by its number alone. Its name and the App's installation come from GitHub, not from the browser. */
 export const enrollRequest = z.strictObject({
   githubRepoId: z.number().int().positive(),
-  installationId: z.number().int().positive().nullable().default(null),
-  fullName: z.string().regex(/^[A-Za-z0-9_.-]{1,39}\/[A-Za-z0-9_.-]{1,100}$/),
-  trustedRef: z.string().regex(/^refs\/heads\/[A-Za-z0-9_./-]{1,200}$/),
-  trustedWorkflow: z.string().regex(/^\.github\/workflows\/[A-Za-z0-9_.-]{1,100}\.ya?ml$/),
+  trustedRef,
+  trustedWorkflow,
   captureMode: z.enum(CAPTURE_MODES).default('rolling'),
   retentionHours: z.number().int().min(1).max(72).default(24),
   /** Midstep cannot see whether a workflow uses secrets, so the owner has to say that this one does not. */
@@ -314,11 +323,82 @@ export const enrollRequest = z.strictObject({
 export type EnrollRequest = z.input<typeof enrollRequest>;
 
 export const updateRepoRequest = z.strictObject({
+  /** Off: its jobs are refused, and everything recorded stays. */
+  active: z.boolean(),
+  trustedRef,
+  trustedWorkflow,
   captureMode: z.enum(CAPTURE_MODES),
   retentionHours: z.number().int().min(1).max(72),
   policyVersion: z.number().int().positive(),
 });
 export type UpdateRepoRequest = z.infer<typeof updateRepoRequest>;
+
+/** The GitHub App of this installation. Null while there is none, or while GitHub does not answer. */
+export const appView = z.strictObject({ name: z.string(), installUrl: z.string() });
+/** Where a repository could be connected from: GitHub says that this person administers it, and the App is installed on it. */
+export const githubResponse = z.strictObject({
+  app: appView.nullable(),
+  repositories: z.array(
+    z.strictObject({
+      githubRepoId: z.number(),
+      fullName: z.string(),
+      defaultBranch: z.string(),
+      private: z.boolean(),
+      /** `mine` is connected by this person, `taken` by somebody else. */
+      connected: z.enum(['no', 'mine', 'taken']),
+    }),
+  ),
+  /** When GitHub said so. Null when it has not been asked since the controller started, or did not answer. */
+  readAt: z.string().nullable(),
+});
+export type GitHubResponse = z.infer<typeof githubResponse>;
+
+export const workflowsQuery = z.strictObject({ branch: z.string().regex(/^[A-Za-z0-9_./-]{1,200}$/) });
+export const workflowsResponse = z.strictObject({
+  /** False when GitHub knows no such branch. */
+  branchFound: z.boolean(),
+  files: z.array(z.string()),
+});
+export type WorkflowsResponse = z.infer<typeof workflowsResponse>;
+
+/** `problem`: the job is not taken, or nothing is captured. `note`: it works, and this is worth knowing. */
+export const finding = z.strictObject({ level: z.enum(['problem', 'note']), line: z.number().nullable(), message: z.string() });
+export type Finding = z.infer<typeof finding>;
+
+/** Everything between a repository and its first captured job, as GitHub and the controller see it now. */
+export const setupResponse = z.strictObject({
+  repo: repoView,
+  /** What is wrong with the App on this repository. Null when GitHub could not be asked. */
+  app: z.strictObject({ findings: z.array(finding) }).nullable(),
+  /** The workflow file as it is on the trusted branch. Null when GitHub could not be asked. */
+  workflow: z
+    .strictObject({
+      found: z.boolean(),
+      findings: z.array(finding),
+      jobs: z.array(z.strictObject({ name: z.string(), covered: z.number(), steps: z.number() })),
+    })
+    .nullable(),
+  /** What GitHub last told us about jobs for this repository that ask for a Midstep runner, and what became of it. */
+  events: z.array(
+    z.strictObject({
+      at: z.string(),
+      job: z.string(),
+      action: z.string(),
+      outcome: z.enum(['taken', 'refused', 'waiting']),
+      reason: z.string().nullable(),
+    }),
+  ),
+  lastJob: jobSummary.nullable(),
+});
+export type SetupResponse = z.infer<typeof setupResponse>;
+
+/** Commits of the trusted branch that came after the one a job ran, newest first. */
+export const commitsResponse = z.strictObject({
+  commits: z.array(z.strictObject({ sha: z.string(), message: z.string(), author: z.string(), at: z.string() })),
+  branch: z.string(),
+  more: z.boolean(),
+});
+export type CommitsResponse = z.infer<typeof commitsResponse>;
 
 export const replayRequest = z.strictObject({
   count: z.number().int().min(1).max(20),

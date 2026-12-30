@@ -1,9 +1,10 @@
 import { parseArgs } from 'node:util';
-import { enrollRequest } from '@midstep/contract';
+import { enrollRequest, repoName } from '@midstep/contract';
 import { ConfigError, loadConfig } from '../config.ts';
 import { openDatabase } from '../db/open.ts';
 import { AppError, systemClock } from '../domain/core.ts';
 import { Repos } from '../domain/repos.ts';
+import { Grants } from '../auth/grants.ts';
 import { GitHubClient, GitHubError } from './client.ts';
 
 const USAGE = `usage: npm run enroll -- --repo OWNER/NAME --workflow FILE --no-secrets [--branch main] [--capture MODE] [--hours 24]
@@ -30,10 +31,9 @@ async function main(): Promise<number> {
     console.log(USAGE);
     return 0;
   }
-  const input = enrollRequest.safeParse({
-    // GitHub fills these two in.
+  const input = enrollRequest.extend({ fullName: repoName }).safeParse({
+    // GitHub fills this in.
     githubRepoId: 1,
-    installationId: 1,
     fullName: values.repo,
     trustedRef: `refs/heads/${values.branch}`,
     trustedWorkflow: values.workflow,
@@ -56,7 +56,7 @@ async function main(): Promise<number> {
     throw error;
   });
   const db = openDatabase(config.database);
-  const repo = await new Repos(db, systemClock, github)
+  const repo = await new Repos(db, systemClock, github, new Grants(github, systemClock))
     .enrollOnServer(config.github.ownerIds, { ...input.data, fullName, githubRepoId, installationId })
     .finally(() => db.close());
   console.log(

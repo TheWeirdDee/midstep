@@ -66,6 +66,12 @@ export class Views {
     };
   }
 
+  lastJob(repoId: string, now: number): JobSummary | null {
+    const job = this.#db.prepare('SELECT * FROM jobs WHERE repo_id = ? ORDER BY queued_at DESC, rowid DESC LIMIT 1').get(repoId) as
+      JobRow | undefined;
+    return job === undefined ? null : this.jobSummary(job, now);
+  }
+
   #kept(jobId: string, now: number): JobSummary['kept'] {
     const points = this.#db.prepare(`SELECT * FROM points WHERE job_id = ? AND state = 'ready'`).all(jobId) as PointRow[];
     const usable = points.filter((point) => unusable(point, now) === null);

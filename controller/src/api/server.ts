@@ -13,18 +13,21 @@ import {
   replayRequest,
   runsQuery,
   updateRepoRequest,
+  workflowsQuery,
   type ErrorBody,
 } from '@midstep/contract';
 import Fastify, { LogController, type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { Auth, type Session } from '../auth/auth.ts';
 import { verifyBroker } from '../auth/broker.ts';
+import { Grants } from '../auth/grants.ts';
 import type { IdentityProvider } from '../auth/identity.ts';
 import { databaseHealthy } from '../db/open.ts';
 import { AppError, audit, notFound, safeEqual } from '../domain/core.ts';
 import { Repos } from '../domain/repos.ts';
 import type { BatchRow, JobRow, SessionRow } from '../domain/rows.ts';
 import { Evidence } from '../evidence/evidence.ts';
+import { Setup } from '../github/setup.ts';
 import { parseDelivery, verifySignature } from '../github/webhook.ts';
 import { Patches } from '../replay/patches.ts';
 import type { Runtime } from '../runtime.ts';
@@ -53,8 +56,10 @@ export async function buildServer({ runtime, identity, commit = null, logger = f
   const stateCookie = secure ? '__Host-midstep-state' : 'midstep_state';
   const cookieOptions = { path: '/', httpOnly: true, secure, sameSite: 'lax' } as const;
 
-  const auth = new Auth({ db, clock, config, identity });
-  const repos = new Repos(db, clock, runtime.github);
+  const grants = new Grants(runtime.github, clock);
+  const auth = new Auth({ db, clock, config, identity, grants });
+  const repos = new Repos(db, clock, runtime.github, grants);
+  const setup = new Setup({ db, clock, github: runtime.github, grants, jobMinutes: config.limits.jobTtlMs / 60_000 });
   const patches = new Patches(db, clock, runtime.github);
   const evidence = new Evidence(db, clock, config.resultsDir);
   const views = new Views(db);
@@ -119,6 +124,13 @@ export async function buildServer({ runtime, identity, commit = null, logger = f
       audit(db, clock, { actor: session.user.id, action: 'csrf', target: request.routeOptions.url ?? 'unknown', outcome: 'denied' });
       throw new AppError(403, 'csrf', 'This request did not come from the Midstep page. Reload and try again.');
     }
+    return session;
+  };
+
+  /** The public page is this installation's own. A guest has no say in what is on it. */
+  const owner = (request: FastifyRequest): Session => {
+    const session = writer(request);
+    if (session.user.role !== 'owner') throw new AppError(403, 'owners_only', 'Only an owner of this installation can do this.');
     return session;
   };
 
@@ -190,7 +202,11 @@ export async function buildServer({ runtime, identity, commit = null, logger = f
   });
   app.get('/api/me', async (request) => {
     const { user, csrfToken, expiresAt } = signedIn(request);
-    return { user: { id: user.id, login: user.login, kind: user.kind }, csrfToken, expiresAt: new Date(expiresAt).toISOString() };
+    return {
+      user: { id: user.id, login: user.login, kind: user.kind, role: user.role },
+      csrfToken,
+      expiresAt: new Date(expiresAt).toISOString(),
+    };
   });
   app.post('/api/logout', async (request, reply) => {
     writer(request);
@@ -198,7 +214,10 @@ export async function buildServer({ runtime, identity, commit = null, logger = f
     return reply.clearCookie(sessionCookie, cookieOptions).status(204).send();
   });
 
-  // Owner.
+  /** Each of these goes to GitHub, which counts what one App asks for all of its repositories together. */
+  const asksGitHub = { config: { rateLimit: { max: 60, timeWindow: 60_000 } } };
+
+  // Owners and guests, each for the repositories they have connected.
   app.get('/api/overview', async (request) => overview.overview(signedIn(request).user));
   app.get('/api/runs', async (request) => overview.runs(signedIn(request).user, runsQuery.parse(request.query)));
   app.get('/api/runs/:key/jobs', async (request) => overview.jobsOf(signedIn(request).user, param(request, 'key')));
@@ -236,6 +255,7 @@ export async function buildServer({ runtime, identity, commit = null, logger = f
     const id = await patches.create(session.user, job, json(request, patchRequest).targetSha);
     return reply.status(201).send(views.patch(id));
   });
+  app.get('/api/jobs/:id/commits', asksGitHub, async (request) => patches.later(jobFor(signedIn(request), param(request, 'id'))));
   app.get('/api/jobs/:id/patches/:patch', async (request) => {
     const job = jobFor(signedIn(request), param(request, 'id'));
     const found = db.prepare('SELECT id FROM patches WHERE id = ? AND job_id = ?').get(param(request, 'patch'), job.id);
@@ -243,11 +263,11 @@ export async function buildServer({ runtime, identity, commit = null, logger = f
     return views.patch((found as { id: string }).id);
   });
   app.post('/api/jobs/:id/publish', async (request) => {
-    const session = writer(request);
+    const session = owner(request);
     return evidence.publish(jobFor(session, param(request, 'id')).id, session.user.id);
   });
   app.delete('/api/jobs/:id/publish', async (request, reply) => {
-    const session = writer(request);
+    const session = owner(request);
     evidence.unpublish(jobFor(session, param(request, 'id')).id, session.user.id);
     return reply.status(204).send();
   });
@@ -283,7 +303,22 @@ export async function buildServer({ runtime, identity, commit = null, logger = f
   });
   app.patch('/api/repos/:id', async (request) => {
     const session = writer(request);
-    return views.repo(repos.update(session.user, repoFor(session, param(request, 'id')), json(request, updateRepoRequest)));
+    return views.repo(await repos.update(session.user, repoFor(session, param(request, 'id')), json(request, updateRepoRequest)));
+  });
+  app.post('/api/repos/:id/check', asksGitHub, async (request) => {
+    const session = writer(request);
+    return views.repo(await repos.check(session.user, repoFor(session, param(request, 'id'))));
+  });
+  app.get('/api/repos/:id/setup', asksGitHub, async (request) => {
+    const repo = repos.get(repoFor(signedIn(request), param(request, 'id')));
+    return { repo: views.repo(repo), ...(await setup.of(repo)), lastJob: views.lastJob(repo.id, clock.now()) };
+  });
+  // What could be connected, as GitHub said at the last sign-in.
+  app.get('/api/github', async (request) => setup.github(signedIn(request).user));
+  app.get('/api/github/repositories/:id/workflows', asksGitHub, async (request) => {
+    const { user } = signedIn(request);
+    const { branch } = workflowsQuery.parse(request.query);
+    return setup.workflows(user, Number(param(request, 'id')), branch);
   });
 
   // Machines.

@@ -109,7 +109,7 @@ export class Console {
 
   overview(user: User): OverviewResponse {
     const cleanup = { going: 0, stuck: 0, foreign: 0 };
-    for (const { state } of this.#cleanup()) cleanup[state] += 1;
+    for (const { state } of this.#cleanup(user)) cleanup[state] += 1;
     const recent = this.#d.db.prepare(`${RUNS} SELECT * FROM runs ORDER BY queued_at DESC, key DESC LIMIT ?`);
     return {
       limits: this.#d.ledger.view(),
@@ -168,19 +168,23 @@ export class Console {
     }[];
     return {
       limits: ledger.view(),
-      machines: held.map((row) => ({
-        purpose: row.purpose,
-        since: iso(row.created_at),
-        endsBy: iso(row.expires_at),
-        cpus: row.cpus,
-        memoryMiB: row.memory_mib,
-        job: row.job_id === null ? null : { id: row.job_id, name: printable(row.job_name ?? '') },
-      })),
-      cleanup: this.#cleanup(),
+      // A guest sees that places are taken, in the limits. What by is for those who run the cluster.
+      machines: held
+        .filter((row) => user.role === 'owner' || row.job_id !== null)
+        .map((row) => ({
+          purpose: row.purpose,
+          since: iso(row.created_at),
+          endsBy: iso(row.expires_at),
+          cpus: row.cpus,
+          memoryMiB: row.memory_mib,
+          job: row.job_id === null ? null : { id: row.job_id, name: printable(row.job_name ?? '') },
+        })),
+      cleanup: this.#cleanup(user),
     };
   }
 
-  #cleanup(): CleanupView[] {
+  #cleanup(user: User): CleanupView[] {
+    if (user.role !== 'owner') return [];
     return this.#d.resources.cleanup().map((row) => {
       // Only what we recorded making has an operation. See `Resources.reconcile`.
       const state = row.operation_id === null ? 'foreign' : row.state === 'quarantined' ? 'stuck' : 'going';

@@ -10,7 +10,18 @@ import { openDatabase, type Db } from '../src/db/open.ts';
 import { CAPABILITIES, type CapabilityKey } from '../src/domain/capabilities.ts';
 import { sha256, type Clock } from '../src/domain/core.ts';
 import type { JobRow, PointRow, StepRow } from '../src/domain/rows.ts';
-import { GitHubError, type CheckRunInput, type GitHubApi, type Position, type RepoRef, type WorkflowRun } from '../src/github/client.ts';
+import {
+  GitHubError,
+  type CheckRunInput,
+  type Commit,
+  type GitHubApi,
+  type Grant,
+  type Installation,
+  type Position,
+  type RepoRef,
+  type WorkflowRun,
+} from '../src/github/client.ts';
+import { PERMISSIONS } from '../src/github/app-setup.ts';
 import type { WorkflowJob } from '../src/github/webhook.ts';
 import { Runtime } from '../src/runtime.ts';
 import type { VirtaxPort } from '../src/virtax/port.ts';
@@ -24,6 +35,14 @@ export const SECRET = {
 export const OWNER = 4242;
 export const REPO = { id: 1001, installation: 77, name: 'owner/fixture' };
 export const SHA = 'a'.repeat(40);
+/** What GitHub says of the repository to somebody who administers it. */
+export const GRANT: Grant = {
+  githubRepoId: REPO.id,
+  installationId: REPO.installation,
+  fullName: REPO.name,
+  defaultBranch: 'main',
+  private: false,
+};
 
 export class TestClock implements Clock {
   #offset = 0;
@@ -55,13 +74,23 @@ export class FakeGitHub implements GitHubApi {
   /** Where one commit or branch stands, seen from another. By default everything is in its place. */
   position_: (base: string, head: string) => Position = () => 'ahead';
   failure: GitHubError | null = null;
+  readonly files = new Map<string, string>();
+  commits_: Commit[] = [];
+  installation_: Installation | null = {
+    id: REPO.installation,
+    permissions: PERMISSIONS,
+    events: ['workflow_job', 'check_run'],
+    suspended: false,
+  };
+  /** Repositories by number, where one is not the usual. */
+  readonly names = new Map<number, string>();
   #next = 500;
 
   #ok<T>(value: T): Promise<T> {
     return this.failure === null ? Promise.resolve(value) : Promise.reject(this.failure);
   }
   repository(repo: RepoRef) {
-    return this.#ok({ id: repo.githubRepoId, fullName: REPO.name });
+    return this.#ok({ id: repo.githubRepoId, fullName: this.names.get(repo.githubRepoId) ?? REPO.name });
   }
   run(_repo: RepoRef, id: number) {
     return this.#ok({ ...this.run_, id });
@@ -87,10 +116,29 @@ export class FakeGitHub implements GitHubApi {
   position(_repo: RepoRef, base: string, head: string) {
     return this.#ok(this.position_(base, head));
   }
+  commits() {
+    return this.#ok(this.commits_);
+  }
+  folder(_repo: RepoRef, path: string, ref: string) {
+    const names = [...this.files.keys()].flatMap((file) => (file.startsWith(`${path}/`) ? [file.slice(path.length + 1)] : []));
+    return this.#ok(ref !== 'main' || (path !== '' && names.length === 0) ? null : names);
+  }
+  file(_repo: RepoRef, path: string, ref: string) {
+    return this.#ok(ref === 'main' ? (this.files.get(path) ?? null) : null);
+  }
+  app() {
+    return this.#ok({ name: 'Midstep test', installUrl: 'https://github.com/apps/midstep-test/installations/new' });
+  }
+  installation(): Promise<Installation | null> {
+    return this.#ok(this.installation_);
+  }
+  installed() {
+    return this.#ok([GRANT]);
+  }
 }
 
 export class FakeIdentity implements IdentityProvider {
-  who: Identity = { githubUserId: OWNER, login: 'owner' };
+  who: Identity = { githubUserId: OWNER, login: 'owner', repositories: [GRANT] };
   readonly exchanged: { code: string; verifier: string }[] = [];
   authorizeUrl(input: { state: string; challenge: string }): string {
     return `https://github.example/authorize?state=${input.state}&code_challenge=${input.challenge}`;
@@ -266,8 +314,6 @@ export class Harness {
     if (this.cookie === '') await this.signIn();
     const response = await this.write('POST', '/api/repos', {
       githubRepoId: REPO.id,
-      installationId: REPO.installation,
-      fullName: REPO.name,
       trustedRef: 'refs/heads/main',
       trustedWorkflow: '.github/workflows/ci.yml',
       confirmsNoSecrets: true,

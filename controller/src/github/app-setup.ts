@@ -39,6 +39,8 @@ const conversion = z.object({
   pem: z.string().regex(/^-----BEGIN (RSA )?PRIVATE KEY-----\n[\w+/=\n]+-----END (RSA )?PRIVATE KEY-----\n?$/),
 });
 
+export const PERMISSIONS = { actions: 'read', administration: 'write', checks: 'write', contents: 'read', metadata: 'read' } as const;
+
 export const manifest = (origin: string, name: string, redirectUrl: string) => ({
   name,
   url: origin,
@@ -47,7 +49,7 @@ export const manifest = (origin: string, name: string, redirectUrl: string) => (
   redirect_url: redirectUrl,
   callback_urls: [`${origin}/auth/github/callback`],
   hook_attributes: { url: `${origin}/webhooks/github`, active: true },
-  default_permissions: { actions: 'read', administration: 'write', checks: 'write', contents: 'read', metadata: 'read' },
+  default_permissions: PERMISSIONS,
   default_events: ['workflow_job', 'check_run'],
 });
 

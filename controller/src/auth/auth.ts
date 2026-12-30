@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Config } from '../config.ts';
 import type { Db } from '../db/open.ts';
 import { AppError, audit, newId, randomToken, safeEqual, sha256, type Clock } from '../domain/core.ts';
+import type { Grants } from './grants.ts';
 import type { IdentityProvider } from './identity.ts';
 
 const SESSION_MS = 8 * 3_600_000;
@@ -12,15 +13,27 @@ export interface User {
   readonly login: string;
   readonly kind: 'github' | 'local-operator';
   readonly github_user_id: number | null;
+  readonly role: Role;
 }
+/** An owner runs this installation. A guest may use it for their own repositories, and nothing else. */
+export type Role = 'owner' | 'guest';
 export interface Session {
   readonly user: User;
   readonly csrfToken: string;
   readonly expiresAt: number;
 }
 
+type Named = { readonly kind: User['kind']; readonly github_user_id: number | null };
+
+/** What the configuration says about somebody now. Null: nothing here is for them, whatever it was before. */
+export function roleOf(config: Pick<Config, 'github' | 'localLogin'>, { kind, github_user_id: id }: Named): Role | null {
+  if (kind === 'local-operator') return config.localLogin ? 'owner' : null;
+  if (id === null) return null;
+  return config.github.ownerIds.includes(id) ? 'owner' : config.github.guestIds.includes(id) ? 'guest' : null;
+}
+
 /**
- * Who may use the private side. An owner is somebody named, by numeric GitHub id, in this installation's own
+ * Who may use the private side. Owners and guests are named, by numeric GitHub id, in this installation's own
  * configuration. Being a collaborator on a repository gives nothing here. With no sign-in configured, nobody gets in.
  */
 export class Auth {
@@ -28,12 +41,14 @@ export class Auth {
   readonly #clock: Clock;
   readonly #config: Config;
   readonly #identity: IdentityProvider | null;
+  readonly #grants: Grants;
 
-  constructor(deps: { db: Db; clock: Clock; config: Config; identity: IdentityProvider | null }) {
+  constructor(deps: { db: Db; clock: Clock; config: Config; identity: IdentityProvider | null; grants: Grants }) {
     this.#db = deps.db;
     this.#clock = deps.clock;
     this.#config = deps.config;
     this.#identity = deps.identity;
+    this.#grants = deps.grants;
   }
 
   get #redirectUri(): string {
@@ -58,15 +73,15 @@ export class Auth {
     const attempt = this.#useAttempt(input.state, 'oauth');
     if (attempt?.code_verifier == null) throw invalid;
     const who = await this.#identity.exchange({ code: input.code, verifier: attempt.code_verifier, redirectUri: this.#redirectUri });
-    if (!this.#config.github.ownerIds.includes(who.githubUserId)) {
+    if (roleOf(this.#config, { kind: 'github', github_user_id: who.githubUserId }) === null) {
       audit(this.#db, this.#clock, {
         actor: `github:${who.githubUserId}`,
         action: 'sign_in',
         target: 'controller',
         outcome: 'denied',
-        detail: 'not_an_owner',
+        detail: 'not_approved',
       });
-      throw new AppError(403, 'not_an_owner', 'This GitHub account is not an owner of this installation.');
+      throw new AppError(403, 'not_approved', 'This GitHub account has not been approved for this installation.');
     }
     const user = this.#db
       .prepare(
@@ -74,6 +89,7 @@ export class Auth {
          ON CONFLICT (github_user_id) DO UPDATE SET login = excluded.login RETURNING id`,
       )
       .get(newId('usr'), who.githubUserId, who.login, this.#clock.now()) as { id: string };
+    this.#grants.remember(user.id, who.repositories);
     return this.#open(user.id);
   }
 
@@ -119,15 +135,12 @@ export class Auth {
         `SELECT s.csrf_token, s.expires_at, u.id, u.login, u.kind, u.github_user_id FROM web_sessions s JOIN users u ON u.id = s.user_id
          WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?`,
       )
-      .get(sha256(token), this.#clock.now()) as (User & { csrf_token: string; expires_at: number }) | undefined;
+      .get(sha256(token), this.#clock.now()) as (Omit<User, 'role'> & { csrf_token: string; expires_at: number }) | undefined;
     if (row === undefined) return null;
-    const allowed =
-      row.kind === 'local-operator'
-        ? this.#config.localLogin
-        : row.github_user_id !== null && this.#config.github.ownerIds.includes(row.github_user_id);
-    if (!allowed) return null;
+    const role = roleOf(this.#config, row);
+    if (role === null) return null;
     const { csrf_token, expires_at, ...user } = row;
-    return { user, csrfToken: csrf_token, expiresAt: expires_at };
+    return { user: { ...user, role }, csrfToken: csrf_token, expiresAt: expires_at };
   }
 
   end(token: string): void {

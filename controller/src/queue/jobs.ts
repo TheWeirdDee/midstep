@@ -1,4 +1,5 @@
 import type { CaptureMode, JobState } from '@midstep/contract';
+import { RUNNER_LABELS } from '@midstep/contract/workflow';
 import type { Config } from '../config.ts';
 import type { Db } from '../db/open.ts';
 import type { Capabilities } from '../domain/capabilities.ts';
@@ -13,7 +14,6 @@ import type { Retention } from '../retention/retention.ts';
 import { providerCode, ProviderError, type BootSpec, type VirtaxPort } from '../virtax/port.ts';
 import type { Ledger } from './ledger.ts';
 
-export const RUNNER_LABEL = 'midstep';
 export const JIT_PATH = '/run/midstep/jit.b64';
 const BOOT_MS = 180_000;
 /** A machine also stops when its job has ended, a moment before GitHub says so. */
@@ -295,7 +295,7 @@ export class Jobs {
       db.prepare('UPDATE jobs SET machine_id = ? WHERE slot = ?').run(machine, slot);
       await port.untilRunning(machine, signal);
       const { runner_name } = db.prepare('SELECT runner_name FROM jobs WHERE slot = ?').get(slot) as { runner_name: string };
-      const jit = await github.jitConfig(refOf(repo), { name: runner_name, labels: ['self-hosted', RUNNER_LABEL] });
+      const jit = await github.jitConfig(refOf(repo), { name: runner_name, labels: RUNNER_LABELS });
       db.prepare('UPDATE jobs SET runner_id = ? WHERE slot = ?').run(jit.runnerId, slot);
       // The image's entrypoint waits for this file, reads it once and deletes it before the runner starts. The newline
       // tells it that the file is complete.

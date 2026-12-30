@@ -6,11 +6,13 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { WebSocket } from 'ws';
 import {
   batchView,
+  githubResponse,
   jobDetail,
   meResponse,
   publicResults,
   reposResponse,
   sessionView,
+  setupResponse,
   statusResponse,
   type BatchView,
   type ErrorBody,
@@ -18,10 +20,13 @@ import {
   type RepoView,
   type SessionView,
 } from '@midstep/contract';
+import { workflowFile } from '@midstep/contract/workflow';
 import { makeLocalLink } from '../src/auth/auth.ts';
+import { Grants } from '../src/auth/grants.ts';
 import { Repos } from '../src/domain/repos.ts';
+import { PERMISSIONS } from '../src/github/app-setup.ts';
 import { GitHubError } from '../src/github/client.ts';
-import { Harness, OWNER, REPO, SHA } from './harness.ts';
+import { GRANT, Harness, OWNER, REPO, SHA } from './harness.ts';
 
 let h: Harness;
 afterEach(() => h.stop());
@@ -39,9 +44,9 @@ describe('sign-in', () => {
 
   test('refuses people who are not on the list, and ends sessions of people taken off it', async () => {
     h = await Harness.start();
-    h.identity.who = { githubUserId: OWNER + 1, login: 'stranger' };
-    await expect(h.signIn()).rejects.toThrow('sign-in=not_an_owner');
-    h.identity.who = { githubUserId: OWNER, login: 'owner' };
+    h.identity.who = { githubUserId: OWNER + 1, login: 'stranger', repositories: null };
+    await expect(h.signIn()).rejects.toThrow('sign-in=not_approved');
+    h.identity.who = { githubUserId: OWNER, login: 'owner', repositories: [GRANT] };
     await h.signIn();
     (h.config.github as { ownerIds: readonly number[] }).ownerIds = [1];
     expect((await h.get('/api/me')).statusCode).toBe(401);
@@ -119,6 +124,11 @@ describe('access', () => {
       ['POST', '/api/sessions/ses_x/terminal-ticket'],
       ['POST', '/api/repos'],
       ['PATCH', '/api/repos/repo_x'],
+      ['POST', '/api/repos/repo_x/check'],
+      ['GET', '/api/repos/repo_x/setup'],
+      ['GET', '/api/github'],
+      ['GET', '/api/github/repositories/1/workflows'],
+      ['GET', '/api/jobs/job_x/commits'],
     ];
     for (const [method, url] of routes) {
       const response = await h.app.inject({ method, url });
@@ -139,7 +149,7 @@ describe('access', () => {
     h = await Harness.start({ env: { MIDSTEP_OWNER_GITHUB_IDS: `${OWNER},7` } });
     const { job, failed } = await h.failedJob();
     const asked = await h.write('POST', `/api/jobs/${job.id}/steps/${failed.id}/replays`, { count: 1 });
-    h.identity.who = { githubUserId: 7, login: 'second' };
+    h.identity.who = { githubUserId: 7, login: 'second', repositories: null };
     await h.signIn();
     const body = async (url: string) => {
       const response = await h.get(url);
@@ -373,39 +383,76 @@ describe('the broker channel', () => {
 });
 
 describe('repositories', () => {
-  test('are enrolled when GitHub agrees that they are what the owner said', async () => {
+  const input = (extra: object = {}) => ({
+    githubRepoId: REPO.id,
+    trustedRef: 'refs/heads/main',
+    trustedWorkflow: '.github/workflows/ci.yml',
+    confirmsNoSecrets: true,
+    ...extra,
+  });
+  const settings = (extra: object = {}) => ({
+    active: true,
+    trustedRef: 'refs/heads/main',
+    trustedWorkflow: '.github/workflows/ci.yml',
+    captureMode: 'rolling',
+    retentionHours: 24,
+    policyVersion: 1,
+    ...extra,
+  });
+  const list = async () => (await h.get('/api/repos')).json<{ repos: RepoView[] }>().repos;
+
+  test('are connected by number, and GitHub gives the name and the installation', async () => {
     h = await Harness.start();
     await h.signIn();
-    const input = (extra: object) => ({
-      githubRepoId: REPO.id,
-      installationId: REPO.installation,
-      fullName: REPO.name,
-      trustedRef: 'refs/heads/main',
-      trustedWorkflow: '.github/workflows/ci.yml',
-      confirmsNoSecrets: true,
-      ...extra,
-    });
-    const post = async (extra: object) => (await h.write('POST', '/api/repos', input(extra))).json<RepoView>();
-    expect(await post({ fullName: 'owner/renamed', githubRepoId: 2 })).toMatchObject({
-      eligibility: 'blocked',
-      eligibilityReason: 'repository_mismatch',
-    });
-    expect(await post({ fullName: 'owner/none', githubRepoId: 3, installationId: null })).toMatchObject({ eligibility: 'pending' });
-    expect(await post({})).toMatchObject({ eligibility: 'eligible', policyVersion: 1 });
-    expect(code(await h.write('POST', '/api/repos', input({})))).toBe('already_enrolled');
+    const made = await h.write('POST', '/api/repos', input());
+    expect(made.json()).toMatchObject({ fullName: REPO.name, eligibility: 'eligible', policyVersion: 1 });
+    expect(h.db.prepare('SELECT installation_id FROM repos').get()).toEqual({ installation_id: REPO.installation });
+    expect(code(await h.write('POST', '/api/repos', input()))).toBe('already_enrolled');
     for (const extra of [
       { confirmsNoSecrets: false },
       { trustedRef: 'refs/pull/1/merge' },
       { trustedWorkflow: '../x.yml' },
-      { extra: 1 },
+      // What a browser says about either of these counts for nothing, so it may not say it.
+      { fullName: 'somebody/else' },
+      { installationId: 1 },
     ]) {
       expect(code(await h.write('POST', '/api/repos', input(extra)))).toBe('invalid_request');
     }
   });
 
+  test('that GitHub did not list for this person cannot be named', async () => {
+    h = await Harness.start();
+    await h.signIn();
+    expect(code(await h.write('POST', '/api/repos', input({ githubRepoId: 2 })))).toBe('not_granted');
+    expect(code(await h.get('/api/github/repositories/2/workflows?branch=main'))).toBe('not_granted');
+    expect(h.db.prepare(`SELECT target, detail FROM audit_events WHERE outcome = 'denied'`).all()).toEqual([
+      { target: 'github:2', detail: 'not_granted' },
+    ]);
+    expect(await list()).toEqual([]);
+  });
+
+  test('whose number belongs to another name by now are blocked', async () => {
+    h = await Harness.start();
+    await h.signIn();
+    h.github.names.set(REPO.id, 'owner/renamed');
+    expect((await h.write('POST', '/api/repos', input())).json()).toMatchObject({
+      eligibility: 'blocked',
+      eligibilityReason: 'repository_mismatch',
+    });
+    // The new name comes with a list that was read again, and not before.
+    const [repo] = await list();
+    expect((await h.write('POST', `/api/repos/${repo!.id}/check`)).json()).toMatchObject({ eligibility: 'blocked' });
+    h.identity.who = { ...h.identity.who, repositories: [{ ...GRANT, fullName: 'owner/renamed' }] };
+    await h.signIn();
+    expect((await h.write('POST', `/api/repos/${repo!.id}/check`)).json()).toMatchObject({
+      eligibility: 'eligible',
+      fullName: 'owner/renamed',
+    });
+  });
+
   test('enrolled on the server are there for its owners, once they have signed in', async () => {
     h = await Harness.start();
-    const input = {
+    const asked = {
       githubRepoId: REPO.id,
       installationId: REPO.installation,
       fullName: REPO.name,
@@ -415,34 +462,279 @@ describe('repositories', () => {
       retentionHours: 24,
       confirmsNoSecrets: true as const,
     };
-    const repos = new Repos(h.db, h.clock, h.github);
-    expect(await repos.enrollOnServer([OWNER, OWNER + 1], input)).toMatchObject({ eligibility: 'eligible' });
+    const repos = new Repos(h.db, h.clock, h.github, new Grants(h.github, h.clock));
+    expect(await repos.enrollOnServer([OWNER, OWNER + 1], asked)).toMatchObject({ eligibility: 'eligible' });
     // Once more changes what is trusted. Another repository cannot take the name.
-    const other = { ...input, trustedWorkflow: '.github/workflows/other.yml', retentionHours: 1 };
+    const other = { ...asked, trustedWorkflow: '.github/workflows/other.yml', retentionHours: 1 };
     expect(await repos.enrollOnServer([OWNER], other)).toMatchObject({
       trusted_workflow: '.github/workflows/other.yml',
       retention_hours: 1,
       policy_version: 2,
     });
-    await expect(repos.enrollOnServer([OWNER], { ...input, githubRepoId: 5 })).rejects.toMatchObject({ code: 'already_enrolled' });
+    await expect(repos.enrollOnServer([OWNER], { ...asked, githubRepoId: 5 })).rejects.toMatchObject({ code: 'already_enrolled' });
     expect(h.count('SELECT COUNT(*) AS n FROM repos')).toBe(1);
     expect(h.db.prepare(`SELECT actor, outcome FROM audit_events WHERE action = 'repo.enroll'`).all()).toEqual([
       { actor: 'server', outcome: 'allowed' },
     ]);
     expect((await h.get('/api/repos')).statusCode).toBe(401);
     await h.signIn();
-    expect((await h.get('/api/repos')).json<{ repos: RepoView[] }>().repos.map((r) => r.fullName)).toEqual([REPO.name]);
+    expect((await list()).map((r) => r.fullName)).toEqual([REPO.name]);
   });
 
   test('settings changed in two tabs do not undo each other', async () => {
     h = await Harness.start();
     const repo = await h.enroll();
-    const change = { captureMode: 'failure-only', retentionHours: 4, policyVersion: 1 };
+    const change = settings({ captureMode: 'failure-only', retentionHours: 4, trustedWorkflow: '.github/workflows/two.yml' });
     expect((await h.write('PATCH', `/api/repos/${repo.id}`, change)).json()).toMatchObject({
       captureMode: 'failure-only',
+      trustedWorkflow: '.github/workflows/two.yml',
       policyVersion: 2,
     });
     expect(code(await h.write('PATCH', `/api/repos/${repo.id}`, change))).toBe('policy_changed');
+  });
+
+  test('that are turned off take no jobs until they are turned on again', async () => {
+    h = await Harness.start();
+    const repo = await h.enroll();
+    const turn = (active: boolean, policyVersion: number) => h.write('PATCH', `/api/repos/${repo.id}`, settings({ active, policyVersion }));
+    expect((await turn(false, 1)).json()).toMatchObject({ eligibility: 'blocked', eligibilityReason: 'turned_off' });
+    // Asking GitHub again does not turn it on behind the back of whoever turned it off.
+    expect((await h.write('POST', `/api/repos/${repo.id}/check`)).json()).toMatchObject({ eligibilityReason: 'turned_off' });
+    await h.webhook('workflow_job', { action: 'queued', workflow_job: h.workflowJob() });
+    await h.rounds(1);
+    expect(h.count('SELECT COUNT(*) AS n FROM jobs')).toBe(0);
+    expect((await turn(true, 2)).json()).toMatchObject({ eligibility: 'eligible', eligibilityReason: null });
+    await h.webhook('workflow_job', { action: 'queued', workflow_job: h.workflowJob() });
+    await h.rounds(1);
+    expect(h.count('SELECT COUNT(*) AS n FROM jobs')).toBe(1);
+  });
+
+  test('that lose the App are blocked, and what waited for a machine ends', async () => {
+    h = await Harness.start();
+    const repo = await h.enroll();
+    const standing = async () => (await list()).map((r) => r.eligibilityReason);
+    const removed = (id: number, more: object = {}) =>
+      h.webhook('installation_repositories', { action: 'removed', repositories_removed: [{ id }], ...more });
+    // Neither another repository nor another installation says anything about this one.
+    await removed(5);
+    await removed(REPO.id, { installation: { id: 5 } });
+    await h.webhook('installation', { action: 'deleted', installation: { id: 5 } });
+    await h.rounds(1);
+    expect(await standing()).toEqual([null]);
+
+    const again = async (reason: string) => {
+      await h.rounds(1);
+      expect(await standing()).toEqual([reason]);
+      expect((await h.write('POST', `/api/repos/${repo.id}/check`)).json()).toMatchObject({ eligibility: 'eligible' });
+    };
+    await removed(REPO.id);
+    await again('app_removed');
+    await h.webhook('installation', { action: 'suspend' });
+    await again('app_suspended');
+
+    h.db.prepare(`INSERT INTO reservations VALUES ('other', 'original', 1, 1, ?, ?, NULL)`).run(h.clock.now(), h.clock.now() + 1e9);
+    await h.webhook('workflow_job', { action: 'queued', workflow_job: h.workflowJob() });
+    await h.rounds(1);
+    expect(h.job().state).toBe('queued');
+    await h.webhook('installation', { action: 'deleted' });
+    await h.rounds(2);
+    expect(h.job()).toMatchObject({ state: 'infra_error', error_code: 'repo_not_eligible' });
+  });
+
+  test('say what stands between them and their first job', async () => {
+    h = await Harness.start();
+    const repo = await h.enroll();
+    const setup = async () => setupResponse.parse((await h.get(`/api/repos/${repo.id}/setup`)).json());
+    expect(await setup()).toMatchObject({ app: { findings: [] }, workflow: { found: false }, events: [], lastJob: null });
+
+    h.github.files.set('.github/workflows/ci.yml', workflowFile('main'));
+    h.github.installation_ = { ...h.github.installation_!, id: 5, permissions: { ...PERMISSIONS, administration: 'read' }, events: [] };
+    expect(await setup()).toMatchObject({
+      workflow: { found: true, findings: [], jobs: [{ name: 'test', covered: 1, steps: 2 }] },
+      app: {
+        findings: [
+          { level: 'problem', message: expect.stringContaining('installed again') },
+          { level: 'problem', message: expect.stringContaining('administration: write') },
+          { level: 'problem', message: expect.stringContaining('Workflow job') },
+          { level: 'note', message: expect.stringContaining('Check run') },
+        ],
+      },
+    });
+    h.github.installation_ = null;
+    expect((await setup()).app?.findings.map((f) => f.level)).toEqual(['problem']);
+
+    await h.webhook('workflow_job', { action: 'queued', workflow_job: h.workflowJob({ id: 1, labels: ['ubuntu-latest'] }) });
+    h.github.run_ = { ...h.github.run_, headBranch: 'dev' };
+    await h.webhook('workflow_job', { action: 'queued', workflow_job: h.workflowJob({ id: 2, name: 'elsewhere' }) });
+    await h.rounds(1);
+    h.github.run_ = { ...h.github.run_, headBranch: 'main' };
+    await h.webhook('workflow_job', { action: 'queued', workflow_job: h.workflowJob({ id: 3 }) });
+    await h.rounds(1);
+    const after = await setup();
+    expect(after.events.map(({ job, outcome, reason }) => [job, outcome, reason])).toEqual([
+      ['test', 'taken', null],
+      ['elsewhere', 'refused', 'untrusted_ref'],
+    ]);
+    expect(after.lastJob).toMatchObject({ name: 'test' });
+
+    // GitHub is away. What the controller knows itself is still there.
+    h.github.failure = new GitHubError(503, null);
+    expect(await setup()).toMatchObject({ app: null, workflow: null, events: [{}, {}] });
+  });
+
+  test('can be chosen from what GitHub lists, with the workflow files that are there', async () => {
+    h = await Harness.start();
+    h.identity.who = { ...h.identity.who, repositories: [GRANT, { ...GRANT, githubRepoId: 9, fullName: 'owner/another', private: true }] };
+    await h.enroll();
+    const github = async () => githubResponse.parse((await h.get('/api/github')).json());
+    expect(await github()).toMatchObject({
+      app: { name: 'Midstep test', installUrl: 'https://github.com/apps/midstep-test/installations/new' },
+      repositories: [
+        { fullName: 'owner/another', private: true, connected: 'no' },
+        { fullName: REPO.name, connected: 'mine' },
+      ],
+      readAt: expect.any(String),
+    });
+    h.github.files.set('.github/workflows/ci.yml', '');
+    h.github.files.set('.github/workflows/README.md', '');
+    const files = async (branch: string) => (await h.get(`/api/github/repositories/${REPO.id}/workflows?branch=${branch}`)).json<unknown>();
+    expect(await files('main')).toEqual({ branchFound: true, files: ['ci.yml'] });
+    expect(await files('nowhere')).toEqual({ branchFound: false, files: [] });
+    // The list was never written down, so a controller that starts again does not have it.
+    await h.crash();
+    expect(await github()).toMatchObject({ repositories: [], readAt: null });
+    expect(JSON.stringify(h.db.prepare('SELECT * FROM users').all())).not.toContain('another');
+  });
+
+  test('are listed for the operator of a local installation as the App sees them', async () => {
+    h = await Harness.start({ env: { MIDSTEP_LOCAL_LOGIN: 'true' } });
+    const done = await h.app.inject(
+      new URL(makeLocalLink(h.db, h.clock, h.config)).pathname + new URL(makeLocalLink(h.db, h.clock, h.config)).search,
+    );
+    h.cookie = done.cookies.map((c) => `${c.name}=${c.value}`).join('; ');
+    const { user, csrfToken } = meResponse.parse((await h.get('/api/me')).json());
+    h.csrf = csrfToken;
+    expect(user).toMatchObject({ kind: 'local-operator', role: 'owner' });
+    expect((await h.write('POST', '/api/repos', input())).json()).toMatchObject({ fullName: REPO.name, eligibility: 'eligible' });
+  });
+});
+
+describe('a guest', () => {
+  const GUEST = 7;
+  const theirs = { ...GRANT, githubRepoId: 2002, installationId: 88, fullName: 'guest/project' };
+  const env = { MIDSTEP_GUEST_GITHUB_IDS: String(GUEST) };
+  const enter = async () => {
+    h.identity.who = { githubUserId: GUEST, login: 'guest', repositories: [theirs] };
+    h.github.names.set(theirs.githubRepoId, theirs.fullName);
+    await h.signIn();
+  };
+
+  test('connects a repository of their own, and gets its jobs and nobody else’s', async () => {
+    h = await Harness.start({ env });
+    const { job, failed } = await h.failedJob();
+    await enter();
+    expect(meResponse.parse((await h.get('/api/me')).json()).user.role).toBe('guest');
+    // The owner's repository, its runs, points and machines do not exist for them.
+    expect((await h.get('/api/repos')).json()).toEqual({ repos: [] });
+    expect((await h.get('/api/points')).json()).toEqual({ points: [] });
+    const { id } = h.db.prepare('SELECT id FROM repos').get() as { id: string };
+    for (const url of [`/api/jobs/${job.id}`, `/api/jobs/${job.id}/commits`, `/api/repos/${id}/setup`]) {
+      expect([url, (await h.get(url)).statusCode]).toEqual([url, 404]);
+    }
+    for (const [method, url] of [
+      ['POST', `/api/jobs/${job.id}/steps/${failed.id}/inspect`],
+      ['POST', `/api/jobs/${job.id}/steps/${failed.id}/replays`],
+      ['POST', `/api/jobs/${job.id}/patches`],
+      ['POST', `/api/repos/${id}/check`],
+      ['PATCH', `/api/repos/${id}`],
+    ] as const) {
+      expect([url, (await h.write(method, url, { count: 1 })).statusCode]).toEqual([url, 404]);
+    }
+    const asked = {
+      githubRepoId: REPO.id,
+      trustedRef: 'refs/heads/main',
+      trustedWorkflow: '.github/workflows/ci.yml',
+      confirmsNoSecrets: true,
+    };
+    expect(code(await h.write('POST', '/api/repos', asked))).toBe('not_granted');
+    const mine = await h.write('POST', '/api/repos', { ...asked, githubRepoId: theirs.githubRepoId });
+    expect(mine.json()).toMatchObject({ fullName: 'guest/project', eligibility: 'eligible' });
+
+    h.github.run_ = { ...h.github.run_, headRepositoryId: theirs.githubRepoId };
+    await h.webhook('workflow_job', {
+      action: 'queued',
+      workflow_job: h.workflowJob({ id: 77, run_id: 9 }),
+      repository: { id: theirs.githubRepoId, full_name: theirs.fullName },
+      installation: { id: theirs.installationId },
+    });
+    await h.rounds(1);
+    const { runs } = (await h.get('/api/runs')).json<{ runs: { job: { repo: string } }[] }>();
+    expect(runs.map((run) => run.job.repo)).toEqual(['guest/project']);
+  });
+
+  test('has no say over the public page, and does not see how the cluster is run', async () => {
+    h = await Harness.start({ env });
+    const { job } = await h.failedJob();
+    h.db.prepare(`INSERT INTO reservations VALUES ('other', 'driver', 1, 1, ?, ?, NULL)`).run(h.clock.now(), h.clock.now() + 1e9);
+    h.db
+      .prepare(
+        `INSERT INTO resources (provider_id, kind, role, holder, state, created_at) VALUES ('net_x', 'network', 'fork', 'x', 'quarantined', 1)`,
+      )
+      .run();
+    expect((await h.get('/api/cluster')).json()).toMatchObject({ machines: [{}], cleanup: [{}] });
+    await enter();
+    expect((await h.get('/api/cluster')).json()).toMatchObject({ machines: [], cleanup: [], limits: { machines: { used: 1 } } });
+    expect((await h.get('/api/overview')).json()).toMatchObject({ cleanup: { going: 0, stuck: 0, foreign: 0 } });
+    for (const method of ['POST', 'DELETE'] as const) {
+      expect(code(await h.write(method, `/api/jobs/${job.id}/publish`))).toBe('owners_only');
+    }
+  });
+
+  test('connects a few repositories, not all of an organisation', async () => {
+    h = await Harness.start({ env });
+    const many = [1, 2, 3, 4].map((n) => ({ ...theirs, githubRepoId: 3000 + n, fullName: `guest/p${n}` }));
+    for (const { githubRepoId, fullName } of many) h.github.names.set(githubRepoId, fullName);
+    h.identity.who = { githubUserId: GUEST, login: 'guest', repositories: many };
+    await h.signIn();
+    const outcomes: number[] = [];
+    for (const { githubRepoId } of many) {
+      const asked = { githubRepoId, trustedRef: 'refs/heads/main', trustedWorkflow: '.github/workflows/ci.yml', confirmsNoSecrets: true };
+      outcomes.push((await h.write('POST', '/api/repos', asked)).statusCode);
+    }
+    expect(outcomes).toEqual([201, 201, 201, 409]);
+  });
+
+  test('who is taken off the list loses the session, the jobs and the button on GitHub', async () => {
+    h = await Harness.start({ env });
+    await enter();
+    const asked = {
+      githubRepoId: theirs.githubRepoId,
+      trustedRef: 'refs/heads/main',
+      trustedWorkflow: '.github/workflows/ci.yml',
+      confirmsNoSecrets: true,
+    };
+    expect((await h.write('POST', '/api/repos', asked)).statusCode).toBe(201);
+    (h.config.github as { guestIds: readonly number[] }).guestIds = [];
+    expect((await h.get('/api/repos')).statusCode).toBe(401);
+    h.github.run_ = { ...h.github.run_, headRepositoryId: theirs.githubRepoId };
+    const from = {
+      repository: { id: theirs.githubRepoId, full_name: theirs.fullName },
+      installation: { id: theirs.installationId },
+      sender: { id: GUEST },
+    };
+    await h.webhook('workflow_job', { action: 'queued', workflow_job: h.workflowJob(), ...from });
+    await h.webhook('check_run', {
+      action: 'requested_action',
+      check_run: { id: 1, external_id: 'job_x' },
+      requested_action: { identifier: 'midstep.replay' },
+      ...from,
+    });
+    await h.rounds(1);
+    expect(h.db.prepare('SELECT outcome FROM webhook_deliveries').all()).toEqual([
+      { outcome: 'nobody_approved' },
+      { outcome: 'nobody_approved' },
+    ]);
+    expect(h.count('SELECT COUNT(*) AS n FROM jobs')).toBe(0);
   });
 });
 

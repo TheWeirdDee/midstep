@@ -19,6 +19,27 @@ export interface RepoRef {
   readonly githubRepoId: number;
   readonly installationId: number;
 }
+/** A repository that the App is installed on, as GitHub lists it. */
+export interface Grant {
+  readonly githubRepoId: number;
+  readonly installationId: number;
+  readonly fullName: string;
+  readonly defaultBranch: string;
+  readonly private: boolean;
+}
+/** What an installation of the App may do on a repository. */
+export interface Installation {
+  readonly id: number;
+  readonly permissions: Readonly<Record<string, string>>;
+  readonly events: readonly string[];
+  readonly suspended: boolean;
+}
+export interface Commit {
+  readonly sha: string;
+  readonly message: string;
+  readonly author: string;
+  readonly at: string;
+}
 export interface CheckRunInput {
   readonly headSha: string;
   readonly externalId: string;
@@ -41,6 +62,18 @@ export interface GitHubApi {
   diff(repo: RepoRef, base: string, head: string): Promise<string>;
   /** Where `head` stands, seen from `base`. Either can be a commit or a branch. */
   position(repo: RepoRef, base: string, head: string): Promise<Position>;
+  /** The last commits of a branch, newest first. */
+  commits(repo: RepoRef, branch: string, count: number): Promise<Commit[]>;
+  /** The names in a folder, or null when there is no such folder or branch. */
+  folder(repo: RepoRef, path: string, ref: string): Promise<string[] | null>;
+  /** The text of a file, or null when there is none. */
+  file(repo: RepoRef, path: string, ref: string): Promise<string | null>;
+  /** The App itself: what it is called, and where it can be installed. */
+  app(): Promise<{ name: string; installUrl: string }>;
+  /** How the App stands on a repository now, whatever was written down when it was enrolled. Null when it is not installed. */
+  installation(fullName: string): Promise<Installation | null>;
+  /** Every repository that the App is installed on. This is for whoever runs the App, and for nobody else. */
+  installed(): Promise<Grant[]>;
 }
 /** `ahead`: it contains the other one. `diverged`: each has commits that the other has not. */
 export type Position = (typeof POSITIONS)[number];
@@ -62,6 +95,31 @@ export class GitHubError extends Error {
 
 type Permissions = Readonly<Record<string, 'read' | 'write'>>;
 const MAX_DIFF = 512 * 1024;
+const MAX_FILE = 256 * 1024;
+const JSON_TYPE = 'application/vnd.github+json';
+/** Somebody with more than this has to name the repository on the server instead. */
+export const MAX_GRANTS = 500;
+export const MAX_PAGES = 10;
+
+/** One page of a list of repositories, in the form that GitHub gives an App and a signed-in person alike. */
+export const repositoryPage = z.object({
+  repositories: z.array(
+    z.object({
+      id: z.number(),
+      full_name: z.string(),
+      default_branch: z.string(),
+      private: z.boolean(),
+      permissions: z.object({ admin: z.boolean().default(false) }).optional(),
+    }),
+  ),
+});
+export const toGrant = (installationId: number, repo: z.infer<typeof repositoryPage>['repositories'][number]): Grant => ({
+  githubRepoId: repo.id,
+  installationId,
+  fullName: repo.full_name,
+  defaultBranch: repo.default_branch,
+  private: repo.private,
+});
 
 export class GitHubClient implements GitHubApi {
   readonly #appId: string;
@@ -242,6 +300,102 @@ export class GitHubClient implements GitHubApi {
   async position(repo: RepoRef, base: string, head: string): Promise<Position> {
     const body = await this.#json(repo, { contents: 'read' }, 'GET', `compare/${base}...${encodeURIComponent(head)}`);
     return z.object({ status: z.enum(POSITIONS) }).parse(body).status;
+  }
+
+  async commits(repo: RepoRef, branch: string, count: number): Promise<Commit[]> {
+    const author = z.object({ name: z.string(), date: z.string() }).nullable();
+    const body = z
+      .array(z.object({ sha: z.string(), commit: z.object({ message: z.string(), author }) }))
+      .parse(await this.#json(repo, { contents: 'read' }, 'GET', `commits?sha=${encodeURIComponent(branch)}&per_page=${count}`));
+    return body.map(({ sha, commit }) => ({
+      sha,
+      message: commit.message.split('\n')[0]!.slice(0, 200),
+      author: (commit.author?.name ?? '').slice(0, 100),
+      at: commit.author?.date ?? '',
+    }));
+  }
+
+  async folder(repo: RepoRef, path: string, ref: string): Promise<string[] | null> {
+    try {
+      const body = await this.#json(repo, { contents: 'read' }, 'GET', `contents/${path}?ref=${encodeURIComponent(ref)}`);
+      return z
+        .array(z.object({ name: z.string(), type: z.string() }))
+        .parse(body)
+        .flatMap(({ name, type }) => (type === 'file' ? [name] : []));
+    } catch (error) {
+      if (error instanceof GitHubError && error.status === 404) return null;
+      throw error;
+    }
+  }
+
+  async file(repo: RepoRef, path: string, ref: string): Promise<string | null> {
+    try {
+      const where = `contents/${path}?ref=${encodeURIComponent(ref)}`;
+      const response = await this.#request(repo, { contents: 'read' }, 'GET', where, undefined, 'application/vnd.github.raw+json');
+      const text = await response.text();
+      if (text.length > MAX_FILE) throw new GitHubError(413, null);
+      return text;
+    } catch (error) {
+      if (error instanceof GitHubError && error.status === 404) return null;
+      throw error;
+    }
+  }
+
+  async app(): Promise<{ name: string; installUrl: string }> {
+    const response = await this.#send('GET', '/app', `Bearer ${this.#jwt()}`, undefined, JSON_TYPE);
+    const { name, slug } = z.object({ name: z.string(), slug: z.string().regex(/^[\w.-]+$/) }).parse(await response.json());
+    return { name, installUrl: `https://github.com/apps/${slug}/installations/new` };
+  }
+
+  async installation(fullName: string): Promise<Installation | null> {
+    try {
+      const response = await this.#send('GET', `/repos/${fullName}/installation`, `Bearer ${this.#jwt()}`, undefined, JSON_TYPE);
+      const body = z
+        .object({
+          id: z.number(),
+          permissions: z.record(z.string(), z.string()),
+          events: z.array(z.string()),
+          suspended_at: z.string().nullable().optional(),
+        })
+        .parse(await response.json());
+      return { id: body.id, permissions: body.permissions, events: body.events, suspended: body.suspended_at != null };
+    } catch (error) {
+      if (error instanceof GitHubError && error.status === 404) return null;
+      throw error;
+    }
+  }
+
+  async installed(): Promise<Grant[]> {
+    const response = await this.#send('GET', '/app/installations?per_page=100', `Bearer ${this.#jwt()}`, undefined, JSON_TYPE);
+    const installations = z
+      .array(z.object({ id: z.number(), suspended_at: z.string().nullable().optional() }))
+      .parse(await response.json());
+    const grants: Grant[] = [];
+    for (const { id, suspended_at } of installations) {
+      if (suspended_at != null) continue;
+      const token = z
+        .object({ token: z.string() })
+        .parse(
+          await (
+            await this.#send(
+              'POST',
+              `/app/installations/${id}/access_tokens`,
+              `Bearer ${this.#jwt()}`,
+              { permissions: { metadata: 'read' } },
+              JSON_TYPE,
+            )
+          ).json(),
+        ).token;
+      for (let page = 1; grants.length < MAX_GRANTS && page <= MAX_PAGES; page += 1) {
+        const path = `/installation/repositories?per_page=100&page=${page}`;
+        const { repositories } = repositoryPage.parse(
+          await (await this.#send('GET', path, `Bearer ${token}`, undefined, JSON_TYPE)).json(),
+        );
+        grants.push(...repositories.map((repo) => toGrant(id, repo)));
+        if (repositories.length < 100) break;
+      }
+    }
+    return grants;
   }
 
   async #json(repo: RepoRef, permissions: Permissions, method: string, path: string, body?: unknown): Promise<unknown> {

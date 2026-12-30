@@ -1,8 +1,10 @@
+import type { CommitsResponse } from '@midstep/contract';
 import type { User } from '../auth/auth.ts';
 import type { Db } from '../db/open.ts';
 import { AppError, audit, newId, type Clock } from '../domain/core.ts';
 import type { JobRow, RepoRow } from '../domain/rows.ts';
-import { GitHubError, type GitHubApi, type Position } from '../github/client.ts';
+import { GitHubError, type GitHubApi, type Position, type RepoRef } from '../github/client.ts';
+import { asAppError } from '../github/setup.ts';
 import { refOf } from '../queue/jobs.ts';
 import { checkPatch } from './patch.ts';
 
@@ -13,6 +15,9 @@ const NOT_LATER: Record<Position, string | null> = {
   behind: 'That commit is older than the commit of the job. Name a later one.',
   diverged: 'The commit of the job is no longer part of the branch, so its changes since then cannot be told. Run the full workflow.',
 };
+
+/** More than this nobody reads in a list. An older commit can still be named. */
+const LISTED = 20;
 
 /** Reads what a later commit of the owner's choice changes in the job's commit, and records whether it may be replayed. */
 export class Patches {
@@ -26,7 +31,8 @@ export class Patches {
     this.#github = github;
   }
 
-  async create(user: User, job: JobRow, targetSha: string): Promise<string> {
+  /** Where a change for this job could come from. Everything that reads a change goes through here first. */
+  #source(job: JobRow): { github: GitHubApi; ref: RepoRef; branch: string; from: string } {
     if (this.#github === null)
       throw new AppError(503, 'github_app_not_configured', 'No GitHub App is configured, so the change cannot be read.');
     if (job.source !== 'github' || job.head_sha === null)
@@ -35,24 +41,42 @@ export class Patches {
     if (repo.eligibility !== 'eligible' || repo.installation_id === null) {
       throw new AppError(409, 'repo_not_eligible', 'This repository is not set up for Midstep.');
     }
-    const ref = refOf(repo);
+    const branch = repo.trusted_ref.replace(/^refs\/heads\//, '');
+    return { github: this.#github, ref: refOf(repo), branch, from: job.head_sha };
+  }
+
+  /** What was committed to the trusted branch after the job's own commit, newest first. */
+  async later(job: JobRow): Promise<CommitsResponse> {
+    const { github, ref, branch, from } = this.#source(job);
+    try {
+      const commits = await github.commits(ref, branch, LISTED + 1);
+      const own = commits.findIndex(({ sha }) => sha === from);
+      return { commits: commits.slice(0, own === -1 ? LISTED : own), branch, more: own === -1 };
+    } catch (error) {
+      if (error instanceof GitHubError && error.status === 404) return { commits: [], branch, more: false };
+      throw asAppError(error);
+    }
+  }
+
+  async create(user: User, job: JobRow, targetSha: string): Promise<string> {
+    const { github, ref, branch: trusted, from } = this.#source(job);
     let diff: string;
     try {
       // The branch has to contain the commit, so that a change can only come from where the owner trusts it.
-      const branch = await this.#github.position(ref, targetSha, repo.trusted_ref.replace(/^refs\/heads\//, ''));
+      const branch = await github.position(ref, targetSha, trusted);
       if (branch !== 'ahead' && branch !== 'identical') {
         throw new AppError(409, 'untrusted_commit', 'That commit is not on the trusted branch.');
       }
-      const refusal = NOT_LATER[await this.#github.position(ref, job.head_sha, targetSha)];
+      const refusal = NOT_LATER[await github.position(ref, from, targetSha)];
       if (refusal !== null) throw new AppError(409, 'commit_not_later', refusal);
-      diff = await this.#github.diff(ref, job.head_sha, targetSha);
+      diff = await github.diff(ref, from, targetSha);
     } catch (error) {
       if (!(error instanceof GitHubError)) throw error;
       if (error.status === 404) throw new AppError(404, 'commit_not_found', 'GitHub does not know that commit.');
       if (error.status === 413) throw new AppError(409, 'too_large', 'The change is too large to replay. Run the full workflow.');
       throw new AppError(503, 'github_unavailable', 'GitHub is not answering. Try again.', true);
     }
-    return this.record(user, job, { source: job.head_sha, target: targetSha, diff });
+    return this.record(user, job, { source: from, target: targetSha, diff });
   }
 
   /** Checks a change and writes down the outcome. The same check applies wherever the change came from. */

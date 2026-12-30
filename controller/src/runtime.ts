@@ -81,7 +81,7 @@ export class Runtime {
     this.replays = new Replays({ ...shared, forks: this.forks, capabilities: this.capabilities });
     this.inspections = new Inspections({ ...shared, forks: this.forks, capabilities: this.capabilities });
     this.jobs = new Jobs({ ...shared, ops: this.ops, capabilities: this.capabilities, github, config });
-    this.deliveries = new Deliveries({ db, clock, jobs: this.jobs, replays: this.replays, github });
+    this.deliveries = new Deliveries({ db, clock, jobs: this.jobs, replays: this.replays, github, config });
     this.checks = new Checks({ db, clock, github, publicOrigin: config.publicOrigin });
   }
 

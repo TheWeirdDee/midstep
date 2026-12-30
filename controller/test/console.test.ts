@@ -1,5 +1,6 @@
 import {
   clusterResponse,
+  commitsResponse,
   jobsResponse,
   overviewResponse,
   pointsResponse,
@@ -16,7 +17,8 @@ import {
 } from '@midstep/contract';
 import { afterEach, expect, test } from 'vitest';
 import { newId } from '../src/domain/core.ts';
-import { Harness, OWNER } from './harness.ts';
+import { GitHubError } from '../src/github/client.ts';
+import { Harness, OWNER, SHA } from './harness.ts';
 
 let h: Harness;
 afterEach(() => h.stop());
@@ -229,7 +231,7 @@ test('another owner sees that places are taken, and nothing about by whom', asyn
   const { job, failed } = await h.failedJob();
   await h.write('POST', `/api/jobs/${job.id}/steps/${failed.id}/inspect`);
   await h.rounds();
-  h.identity.who = { githubUserId: 7, login: 'second' };
+  h.identity.who = { githubUserId: 7, login: 'second', repositories: null };
   await h.signIn();
   expect((await read<ClusterResponse>('/api/cluster')).machines).toMatchObject([{ purpose: 'inspection', job: null }]);
   expect(await read<OverviewResponse>('/api/overview')).toMatchObject({ failures: [], recent: [] });
@@ -262,9 +264,25 @@ test('a change can be read again, by whoever may see the job it belongs to', asy
   const url = `/api/jobs/${job.id}/patches/${made.id}`;
   expect(await read(url)).toEqual(made);
   expect((await h.get(`/api/jobs/${job.id}/patches/pat_x`)).statusCode).toBe(404);
-  h.identity.who = { githubUserId: 7, login: 'second' };
+  h.identity.who = { githubUserId: 7, login: 'second', repositories: null };
   await h.signIn();
   expect((await h.get(url)).statusCode).toBe(404);
+});
+
+test('the commits after the job’s own are offered as changes, newest first', async () => {
+  h = await Harness.start();
+  const { job } = await h.failedJob();
+  const commit = (letter: string) => ({ sha: letter.repeat(40), message: `commit ${letter}`, author: 'dev', at: '2026-12-30T00:00:00Z' });
+  const listed = async () => commitsResponse.parse(await read(`/api/jobs/${job.id}/commits`));
+  h.github.commits_ = [commit('d'), commit('c'), { ...commit('a'), sha: SHA }, commit('b')];
+  expect(await listed()).toEqual({ commits: [commit('d'), commit('c')], branch: 'main', more: false });
+  // The job's commit is too far back to be in the list, or is not on the branch any more.
+  h.github.commits_ = [commit('d'), commit('c')];
+  expect(await listed()).toMatchObject({ commits: [{}, {}], more: true });
+  h.github.commits_ = [{ ...commit('a'), sha: SHA }];
+  expect(await listed()).toMatchObject({ commits: [], more: false });
+  h.github.failure = new GitHubError(503, null);
+  expect((await h.get(`/api/jobs/${job.id}/commits`)).statusCode).toBe(503);
 });
 
 test('the status names the running commit when it is known', async () => {

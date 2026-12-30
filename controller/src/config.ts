@@ -39,6 +39,7 @@ const schema = z.object({
   GITHUB_OAUTH_CLIENT_ID: optional,
   GITHUB_OAUTH_CLIENT_SECRET: optional,
   MIDSTEP_OWNER_GITHUB_IDS: optional,
+  MIDSTEP_GUEST_GITHUB_IDS: optional,
   MIDSTEP_LOCAL_LOGIN: bool,
 
   MIDSTEP_MAX_MACHINES: int(3, 1, 64),
@@ -75,6 +76,8 @@ export interface Config {
     readonly app: { id: string; privateKeyFile: string } | null;
     readonly oauth: { clientId: string; clientSecret: string } | null;
     readonly ownerIds: readonly number[];
+    /** People who may use this installation for repositories of their own. */
+    readonly guestIds: readonly number[];
   };
   readonly localLogin: boolean;
   readonly limits: Limits;
@@ -145,13 +148,15 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
   if (e.VIRTAX_API !== undefined && !/^(https:\/\/)?[A-Za-z0-9.-]+$/.test(e.VIRTAX_API)) {
     throw new ConfigError('VIRTAX_API is an address such as 10.0.0.5, or https:// and a name. The port is always the same and is left out');
   }
-  const ownerIds = (e.MIDSTEP_OWNER_GITHUB_IDS ?? '')
-    .split(',')
-    .filter((part) => part.trim() !== '')
-    .map((part) => {
-      if (!/^\s*\d+\s*$/.test(part)) throw new ConfigError('MIDSTEP_OWNER_GITHUB_IDS is a comma-separated list of numeric user ids');
-      return Number(part);
-    });
+  const people = (name: 'MIDSTEP_OWNER_GITHUB_IDS' | 'MIDSTEP_GUEST_GITHUB_IDS') =>
+    (e[name] ?? '')
+      .split(',')
+      .filter((part) => part.trim() !== '')
+      .map((part) => {
+        if (!/^\s*\d+\s*$/.test(part)) throw new ConfigError(`${name} is a comma-separated list of numeric user ids`);
+        return Number(part);
+      });
+  const ownerIds = people('MIDSTEP_OWNER_GITHUB_IDS');
   if (e.GITHUB_OAUTH_CLIENT_ID !== undefined && ownerIds.length === 0) {
     throw new ConfigError('sign-in is configured but MIDSTEP_OWNER_GITHUB_IDS names nobody who may use it');
   }
@@ -178,6 +183,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
           ? { clientId: e.GITHUB_OAUTH_CLIENT_ID, clientSecret: e.GITHUB_OAUTH_CLIENT_SECRET }
           : null,
       ownerIds,
+      guestIds: people('MIDSTEP_GUEST_GITHUB_IDS'),
     },
     localLogin: e.MIDSTEP_LOCAL_LOGIN,
     limits: {
