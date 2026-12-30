@@ -1,9 +1,9 @@
 import { lazy } from 'react';
-import { Link, NavLink, Outlet, Route, Routes } from 'react-router';
-import { SOURCE } from './format.ts';
+import { Route, Routes } from 'react-router';
 import Home from './pages/home.tsx';
-import { StatusProvider, useStatus } from './session.tsx';
-import { Brand, Part } from './ui.tsx';
+import { StatusProvider } from './session.tsx';
+import { Site } from './site.tsx';
+import { Part } from './ui.tsx';
 
 const Walkthrough = lazy(() => import('./pages/walkthrough.tsx'));
 const Recordings = lazy(() => import('./pages/recordings.tsx'));
@@ -58,59 +58,5 @@ export function App() {
         </Route>
       </Routes>
     </StatusProvider>
-  );
-}
-
-function Site() {
-  return (
-    <div className="site">
-      <header className="top">
-        <Brand to="/" />
-        <nav aria-label="Main">
-          <NavLink to="/walkthrough">Walkthrough</NavLink>
-          <NavLink to="/runs">Runs</NavLink>
-          <NavLink to="/report">Report</NavLink>
-          <NavLink to="/docs">Docs</NavLink>
-        </nav>
-        <Link className="button" to="/app">
-          Console
-        </Link>
-      </header>
-      <Part>
-        <Outlet />
-      </Part>
-      <Foot />
-    </div>
-  );
-}
-
-/** What on this site is live: nothing but this. */
-function Foot() {
-  const { data } = useStatus();
-  return (
-    <footer>
-      <p>
-        {data === null
-          ? 'The controller has not said yet whether a cluster is connected.'
-          : data.infrastructure.connected
-            ? 'This server is connected to a virtax cluster.'
-            : `Infrastructure not connected. ${data.infrastructure.message}`}{' '}
-        What the pages show is recorded.
-      </p>
-      <p>
-        <a href={SOURCE}>Source on GitHub</a>
-        {data !== null && (
-          <>
-            {' '}
-            · version {data.version}
-            {data.commit !== null && (
-              <>
-                , commit <span className="mono">{data.commit.slice(0, 10)}</span>
-              </>
-            )}
-          </>
-        )}
-      </p>
-    </footer>
   );
 }

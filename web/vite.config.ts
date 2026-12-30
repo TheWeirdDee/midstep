@@ -1,5 +1,7 @@
-import { basename } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
+import { comparison, evidenceReport, publicRun, walkthrough } from '@midstep/contract';
 import react from '@vitejs/plugin-react';
 import { Marked } from 'marked';
 import { defineConfig, type Plugin } from 'vite';
@@ -58,6 +60,53 @@ function docs(): Plugin {
   };
 }
 
+/** What the start page shows of the recorded job, picked from results/ when the app is built. Nobody types a number. */
+function recording(): Plugin {
+  const NAME = 'virtual:recording';
+  const file = (path: string): string => readFileSync(join(import.meta.dirname, '..', 'results', path), 'utf8');
+  const read = (path: string): unknown => JSON.parse(file(path));
+  const driver = (path: string) => {
+    const { generatedAt, gitSha, checks } = evidenceReport.parse(read(path));
+    return { at: generatedAt, sha: gitSha, passed: checks.filter((c) => c.result === 'pass').length, total: checks.length };
+  };
+  return {
+    name: 'midstep-recording',
+    resolveId: (id) => (id === NAME ? `\0${NAME}` : null),
+    load(id) {
+      if (id !== `\0${NAME}`) return null;
+      const report = evidenceReport.parse(read('github/summary.json'));
+      const run = publicRun.parse(read('github/run.json'));
+      const seen = walkthrough.parse(read('github/walkthrough.json'));
+      const jobs = comparison.parse(read('workflow/summary.json'));
+      const written = /^\| Written to its disk \(MiB\) \| (\d+) .*? \| (\d+) /m.exec(file('workflow/README.md'));
+      if (report.job === null || report.host === null || report.job.url !== run.runUrl || report.job.url !== seen.job.url)
+        throw new Error('the records in results/github are not all of one job');
+      if (written === null) throw new Error('results/workflow/README.md does not say how much was written to the disk');
+      const picked = {
+        url: report.job.url,
+        sha: report.job.sha,
+        at: report.generatedAt,
+        host: report.host,
+        checks: report.checks,
+        stats: report.stats,
+        steps: run.steps,
+        replays: run.replays,
+        // The list of names in the environment is long, and only the walkthrough shows it.
+        scenes: { ...seen.scenes, 'copy.step': undefined },
+        stock: driver('summary.json'),
+        broker: driver('broker/summary.json'),
+        comparison: {
+          url: jobs.run.url,
+          at: jobs.generatedAt,
+          writtenMiB: { on: Number(written[1]), off: Number(written[2]) },
+          stats: jobs.stats.filter((s) => /^compare_(job|short|medium|long)_(extra_)?ms/.test(s.metric)),
+        },
+      };
+      return { code: `export default ${JSON.stringify(picked)}`, moduleType: 'js' };
+    },
+  };
+}
+
 /** Each text file also as brotli and gzip, so that the controller sends a quarter of the bytes and never compresses. */
 function compressed(): Plugin {
   return {
@@ -82,7 +131,7 @@ function compressed(): Plugin {
 
 export default defineConfig({
   root: import.meta.dirname,
-  plugins: [react(), docs(), compressed()],
+  plugins: [react(), docs(), recording(), compressed()],
   // The page's policy allows no data: fonts or inline scripts, so nothing is inlined.
   build: { assetsInlineLimit: 0, modulePreload: { polyfill: false } },
   server: {

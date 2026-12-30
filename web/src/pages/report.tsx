@@ -5,7 +5,7 @@ import { Compared, Host, Measures } from '../measures.tsx';
 import { Capabilities } from '../capabilities.tsx';
 import { Loading, Mark, Page, Problem, Table } from '../ui.tsx';
 
-const RESULT = { pass: ['plain', 'Pass'], fail: ['bad', 'Fail'], not_run: ['off', 'Not run'] } as const;
+const RESULT = { pass: ['good', 'Pass'], fail: ['bad', 'Fail'], not_run: ['off', 'Not run'] } as const;
 
 function Checks({ report, name }: { report: EvidenceReport; name: string }) {
   if (report.checks.length === 0) {
@@ -75,8 +75,8 @@ export default function Report() {
   const github = results.data?.github ?? null;
   return (
     <Page
-      title="Report"
-      lead="Written from the last recorded run, by the command that ran it. A run that did not happen leaves an empty table, not an estimate."
+      title="Evidence"
+      lead="Written from the last recorded runs, by the commands that ran them. A run that did not happen leaves an empty table, not an estimate."
     >
       {results.loading && <Loading what="the report" />}
       {results.error !== null && <Problem error={results.error} retry={results.reload} />}

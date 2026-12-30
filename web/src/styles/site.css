@@ -1,38 +1,53 @@
-/* The site for everybody: wide, quiet, and nothing in it is live. */
-.site {
-  max-width: 77rem;
-  min-height: 100vh;
-  margin: 0 auto;
-  padding: 0 var(--gutter);
-  display: flex;
-  flex-direction: column;
+/*
+ * The site for everybody. Nothing in it is live. The bar at the top stays, so whatever is scrolled to stops below it. A
+ * page is at least as high as the screen, so the footer never jumps down when what the page shows arrives.
+ */
+:root:has(.site) {
+  --bar: 4rem;
+  scroll-padding-top: calc(var(--bar) + 1.5rem);
+}
+.site .wrap,
+.site > main:not(.home),
+.site > .docs {
+  width: 100%;
+  max-width: 82.5rem;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
 }
 .site > main,
 .site > .docs {
-  flex: 1;
-  min-width: 0;
+  min-height: calc(100vh - var(--bar));
 }
 .top {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--ground);
+  border-bottom: 1px solid var(--line);
+}
+.top .wrap {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem 1.75rem;
-  padding: 0.9rem 0;
+  gap: 0 2.5rem;
+  height: var(--bar);
 }
 .top nav {
+  flex: 1;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 1.5rem;
-  margin-right: auto;
+  align-items: center;
+  gap: 0 1.75rem;
 }
-.top nav a,
+.top nav .apart {
+  margin-left: auto;
+}
+.top nav a:not(.button),
 .docs nav a {
   display: inline-block;
   padding: 0.4rem 0;
   color: var(--soft);
   text-decoration: none;
 }
-.top nav a:hover,
+.top nav a:not(.button):hover,
 .top nav a.active,
 .docs nav a:hover,
 .docs nav a.active {
@@ -40,6 +55,9 @@
 }
 .top nav a.active {
   box-shadow: inset 0 -1px var(--ink);
+}
+.top .more {
+  display: none;
 }
 .site .title {
   padding: clamp(2.25rem, 5vw, 4rem) 0 clamp(1.75rem, 3vw, 2.5rem);
@@ -49,11 +67,6 @@
   font-size: clamp(2.25rem, 1.4rem + 3vw, 3.5rem);
   line-height: 1.05;
   letter-spacing: -0.04em;
-}
-.site .title:has(.actions) h1 {
-  font-size: clamp(2.5rem, 1.2rem + 5vw, 4.75rem);
-  line-height: 1;
-  letter-spacing: -0.045em;
 }
 .site .lead {
   margin: 1.4rem 0 0;
@@ -129,15 +142,48 @@
   padding-top: 0;
 }
 footer {
-  margin-top: clamp(4rem, 9vw, 7rem);
-  padding: 1.25rem 0 2.25rem;
+  margin-top: clamp(4rem, 7vw, 6rem);
   border-top: 1px solid var(--line);
   color: var(--soft);
   font-size: 0.9375rem;
+}
+footer .wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2rem;
+  padding-block: 2.5rem 2rem;
+}
+footer .brand {
+  color: var(--ink);
+}
+footer .who p {
+  margin-top: 0.5rem;
+  max-width: 24rem;
+}
+footer nav {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.25rem 2rem;
+  gap: 1.5rem clamp(2rem, 5vw, 5rem);
+}
+footer ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+footer nav a {
+  display: inline-block;
+  padding: 0.2rem 0;
+  text-decoration: none;
+}
+footer nav a:hover {
+  color: var(--ink);
+}
+footer .now {
+  grid-column: 1 / -1;
+  max-width: none;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
 }
 
 /* What says that a thing is a record. */
@@ -163,6 +209,41 @@ footer {
   max-width: none;
   color: var(--soft);
   font-size: 0.875rem;
+}
+
+/* A job, its two points and its copies, as a small picture. */
+.lifeline {
+  width: 9.5rem;
+  height: auto;
+}
+.lifeline path,
+.lifeline circle {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 2;
+}
+.lifeline .point {
+  fill: var(--edge);
+  stroke: none;
+}
+.lifeline .again,
+.lifeline .open {
+  stroke-dasharray: 3 3;
+}
+.lifeline .failed {
+  fill: var(--edge);
+  stroke: none;
+}
+.lifeline.capture .line,
+.lifeline.inspect .open,
+.lifeline.replay .again {
+  stroke: var(--ink);
+}
+.lifeline.capture .point {
+  fill: var(--ink);
+}
+.lifeline.capture .failed {
+  fill: var(--signal);
 }
 
 .figures {
@@ -210,116 +291,6 @@ footer {
   margin: 0;
   color: var(--soft);
 }
-.diff {
-  font-size: 0.9375rem;
-}
-
-/* The life of a job. */
-.track {
-  display: grid;
-  gap: 0;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--panel);
-}
-.drawing {
-  display: block;
-  width: 100%;
-  height: auto;
-  padding: 1rem clamp(0.75rem, 3vw, 2rem) 0;
-}
-.drawing.tall {
-  display: none;
-}
-.drawing path {
-  fill: none;
-  stroke-width: 2;
-}
-.drawing .bed {
-  stroke: var(--line);
-}
-.drawing .rail {
-  stroke: var(--ink);
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
-}
-.drawing .rail.off {
-  stroke-dashoffset: 1;
-}
-.drawing .way {
-  stroke: var(--signal);
-}
-.drawing .work {
-  fill: var(--panel);
-  stroke: var(--edge);
-  stroke-width: 1.5;
-}
-.drawing .work.on {
-  fill: var(--ink);
-  stroke: var(--ink);
-}
-.drawing .broke.on {
-  fill: var(--signal);
-  stroke: var(--signal);
-}
-.drawing .copy.on {
-  fill: var(--panel);
-}
-.drawing .look .copy.on {
-  fill: var(--signal-soft);
-}
-.drawing .end {
-  fill: var(--panel);
-  stroke: var(--edge);
-  stroke-width: 2;
-}
-.drawing .end.on {
-  stroke: var(--ink);
-}
-.drawing .diamond,
-.drawing .ring {
-  rotate: 45deg;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-.drawing .diamond {
-  fill: var(--panel);
-  stroke: var(--edge);
-  stroke-width: 1.5;
-}
-.drawing .diamond.on {
-  fill: var(--ink);
-  stroke: var(--ink);
-}
-.drawing .ring {
-  fill: none;
-  stroke: var(--ink);
-  opacity: 0;
-}
-.drawing .original.gone {
-  opacity: 0.38;
-}
-.drawing text {
-  font-size: 14px;
-  font-weight: 500;
-  fill: var(--ink);
-}
-.drawing .label.soft {
-  fill: var(--soft);
-  font-weight: 400;
-}
-.drawing .label.off {
-  fill: var(--faint);
-  font-weight: 400;
-}
-.stages {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
-  padding: 0 clamp(0.5rem, 3vw, 2rem);
-  border-bottom: 1px solid var(--line);
-}
 [role='tablist'] {
   display: grid;
   grid-auto-flow: column;
@@ -360,45 +331,6 @@ footer {
 [role='tab'][aria-selected='true']::after {
   scale: 1 1;
 }
-.stage {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 1.5rem clamp(1.5rem, 5vw, 4rem);
-  min-height: 15rem;
-  padding: clamp(1.25rem, 3vw, 2rem);
-}
-.stage h2 {
-  font-size: 1.375rem;
-}
-.stage h2 + p {
-  margin-top: 0.6rem;
-  color: var(--soft);
-}
-.stage .reasons {
-  margin-top: 1.25rem;
-}
-.stage .reasons > div {
-  display: grid;
-  grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
-  gap: 0 1rem;
-  padding: 0.45rem 0;
-  border-top: 1px solid var(--line);
-}
-.stage .reasons dt {
-  font-size: 0.9375rem;
-}
-.stage pre {
-  background: var(--ground);
-}
-.caption {
-  margin-top: 0.5rem;
-  font-size: 0.875rem;
-}
-.track .source {
-  padding: 0.75rem clamp(1.25rem, 3vw, 2rem);
-  border-top: 1px solid var(--line);
-}
-
 /* Charts are ink and grey. The one colour of the site is for what failed. */
 .chart {
   margin: 0;
@@ -555,8 +487,6 @@ footer {
   min-height: 21rem;
   align-content: start;
 }
-.source + .stages,
-.source + [role='tablist'],
 .source + .parts {
   margin-top: 1rem;
 }
@@ -618,6 +548,7 @@ footer {
 /* Documentation */
 .docs {
   display: grid;
+  align-content: start;
   grid-template-columns: 12rem minmax(0, 1fr);
   gap: 0 clamp(2rem, 5vw, 4.5rem);
 }
@@ -673,17 +604,9 @@ footer {
 
 @media (max-width: 60rem) {
   .aside,
-  .stage,
   .docs,
   .beside {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .drawing text {
-    font-size: 17px;
-  }
-  .stage {
-    min-height: 28rem;
-    align-content: start;
   }
   .docs nav ul {
     position: static;
@@ -694,44 +617,49 @@ footer {
   }
 }
 @media (max-width: 46rem) {
-  .top .button {
-    order: 1;
+  :root:has(.site) {
+    --bar: 3.5rem;
+  }
+  .top .more {
+    display: inline-flex;
+    margin-left: auto;
   }
   .top nav {
-    order: 2;
-    width: 100%;
-    justify-content: space-between;
-    gap: 0 0.75rem;
-    margin: 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .top .brand {
-    margin-right: auto;
-  }
-  .drawing.wide {
     display: none;
+  }
+  .top nav.open {
+    position: absolute;
+    inset: 100% 0 auto;
+    display: grid;
+    padding: 0.5rem var(--gutter) 1.25rem;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 1.5rem 2rem rgb(0 0 0 / 0.5);
+  }
+  .top nav a:not(.button) {
+    padding: 0.7rem 0;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+  }
+  .top nav a.active {
+    box-shadow: none;
+  }
+  .top nav .apart {
+    margin: 0;
+  }
+  .top nav .button {
+    margin-top: 1rem;
+    justify-self: start;
+  }
+  footer .wrap {
+    grid-template-columns: minmax(0, 1fr);
   }
   .tip {
     display: none;
   }
-  .drawing.tall {
-    display: block;
-    max-width: 24rem;
-    margin: 0 auto;
-  }
-  .stages {
-    flex-wrap: wrap;
-    gap: 0;
-  }
   [role='tablist'] {
     flex: 1 1 100%;
     gap: 0.35rem;
-  }
-  .stage {
-    min-height: 34rem;
-  }
-  .drawing text {
-    font-size: 14px;
   }
   [role='tab'] {
     flex-direction: column;
@@ -742,12 +670,6 @@ footer {
     font-size: 0.8125rem;
     line-height: 1.3;
   }
-  .stages > button {
-    order: -1;
-    margin-left: auto;
-    min-height: 2rem;
-  }
-  .stage .reasons > div,
   .claims > div {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -772,60 +694,7 @@ footer {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .drawing .rail {
-    transition: stroke-dashoffset 0.7s var(--ease);
-  }
-  .drawing .late {
-    transition-delay: 0.55s;
-  }
-  .drawing .work,
-  .drawing .diamond,
-  .drawing .end,
-  .drawing text {
-    transition:
-      fill 0.35s 0.15s,
-      stroke 0.35s 0.15s;
-  }
-  .drawing .original {
-    transition: opacity 0.6s;
-  }
-  .drawing .diamond.now {
-    animation: take 0.7s 0.35s var(--ease) backwards;
-  }
-  .drawing .ring.now {
-    animation: spread 1.1s 0.55s ease-out;
-  }
-  .drawing .fork.now .work {
-    transition-delay: 0.6s;
-  }
-  .drawing .fork.now .n1 {
-    transition-delay: 0.7s;
-  }
-  .drawing .fork.now .n2 {
-    transition-delay: 0.8s;
-  }
-  .drawing .fork.now .n3 {
-    transition-delay: 0.9s;
-  }
-  .drawing .fork.now .n4 {
-    transition-delay: 1.15s;
-  }
   [role='tab']::after {
     transition: scale 0.3s var(--ease);
-  }
-}
-@keyframes take {
-  from {
-    scale: 0;
-  }
-}
-@keyframes spread {
-  from {
-    opacity: 0.9;
-    scale: 1;
-  }
-  to {
-    opacity: 0;
-    scale: 3.2;
   }
 }

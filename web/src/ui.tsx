@@ -1,8 +1,8 @@
-import type { AttemptState, CaptureMode, JobState, PointView, SessionState, StepState } from '@midstep/contract';
+import type { AttemptState, CaptureMode, EvidenceReport, JobState, PointView, SessionState, StepState } from '@midstep/contract';
 import { Component, Suspense, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { Link, useLocation } from 'react-router';
 import type { ApiError } from './api.ts';
-import { clock, countdown, day } from './format.ts';
+import { brief, clock, countdown, day, githubUrl, short } from './format.ts';
 import type { Standing } from './points.ts';
 
 export const Brand = ({ to }: { to: string }) => (
@@ -16,6 +16,23 @@ export const Brand = ({ to }: { to: string }) => (
 );
 
 /** Every page has one title. It takes focus after a navigation, so a screen reader and the keyboard start there. */
+export function useTitle(tab: string): RefObject<HTMLHeadingElement | null> {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { hash, key } = useLocation();
+  useEffect(() => {
+    document.title = `${tab} · Midstep`;
+  }, [tab]);
+  useEffect(() => {
+    // Not on the first page of a visit, where the browser's own start is right.
+    if (window.history.state !== null && (window.history.state as { idx?: number }).idx) heading.current?.focus();
+  }, []);
+  // The browser goes to a place on a page only when it loads the page itself. Here the page is drawn later, or is there already.
+  useEffect(() => {
+    if (hash !== '') document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
+  }, [hash, key]);
+  return heading;
+}
+
 export function Page({
   title,
   tab,
@@ -32,14 +49,7 @@ export function Page({
   actions?: ReactNode;
   children: ReactNode;
 }) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    document.title = `${tab ?? title} · Midstep`;
-  }, [tab, title]);
-  useEffect(() => {
-    // Not on the first page of a visit, where the browser's own start is right.
-    if (window.history.state !== null && (window.history.state as { idx?: number }).idx) heading.current?.focus();
-  }, []);
+  const heading = useTitle(tab ?? title);
   return (
     <main id="main">
       <header className="title">
@@ -83,6 +93,26 @@ export const Recorded = ({ children }: { children?: ReactNode }) => (
     {children}
   </span>
 );
+
+/** Which job a recording was made of. */
+export function Source({ report }: { report: Pick<EvidenceReport, 'generatedAt' | 'gitSha' | 'job'> }) {
+  const url = githubUrl(report.job?.url ?? null);
+  return (
+    <p className="source">
+      <Recorded>{brief(report.generatedAt)} UTC</Recorded>
+      {report.gitSha !== null && (
+        <span>
+          commit <span className="mono">{short(report.gitSha)}</span>
+        </span>
+      )}
+      {url !== null && (
+        <a href={url} rel="noreferrer">
+          The job on GitHub
+        </a>
+      )}
+    </p>
+  );
+}
 
 export const Loading = ({ what }: { what: string }) => (
   <p className="muted" role="status">

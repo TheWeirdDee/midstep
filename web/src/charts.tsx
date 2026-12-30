@@ -1,4 +1,4 @@
-import type { Comparison, Stat } from '@midstep/contract';
+import type { Stat } from '@midstep/contract';
 import type { ReactNode } from 'react';
 import { duration } from './format.ts';
 
@@ -97,8 +97,8 @@ const PAIRS = [
 ] as const;
 
 /** The same work with and without capture: two medians, and how far apart the pairs were. */
-export function Pairs({ comparison }: { comparison: Comparison }) {
-  const of = (metric: string) => comparison.stats.find((s) => s.metric === metric)?.median ?? null;
+export function Pairs({ stats }: { stats: readonly Stat[] }) {
+  const of = (metric: string) => stats.find((s) => s.metric === metric)?.median ?? null;
   const shown = PAIRS.flatMap(([key, title]) => {
     const [off, on, extra] = [of(`compare_${key}_ms:off`), of(`compare_${key}_ms:on`), of(`compare_${key}_extra_ms`)];
     return off === null || on === null || extra === null ? [] : [{ key, title, off, on, extra }];

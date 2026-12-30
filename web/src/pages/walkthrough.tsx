@@ -3,16 +3,11 @@ import { summarize, together } from '@midstep/contract/outcome';
 import { useId, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useLoad } from '../api.ts';
-import { Source } from '../track.tsx';
-import { Diff, Loading, Output, Page, Problem, Tabs } from '../ui.tsx';
+import { Lifeline } from '../lifeline.tsx';
+import { Diff, Loading, Output, Page, Problem, Source, Tabs } from '../ui.tsx';
 
 /** What an owner can ask an open copy, in the order somebody would who wants to know why the step failed. */
 const LOOKS: readonly { scene: Scene; name: string; says: string }[] = [
-  {
-    scene: 'copy.step',
-    name: 'The step that failed',
-    says: 'The script, where it ran, and the names of its environment variables. Never their values.',
-  },
   {
     scene: 'copy.postgres',
     name: 'Rows in Postgres',
@@ -27,6 +22,11 @@ const LOOKS: readonly { scene: Scene; name: string; says: string }[] = [
     scene: 'copy.processes',
     name: 'Running processes',
     says: 'Postgres and the keeper are still up. No program of GitHub’s runner is.',
+  },
+  {
+    scene: 'copy.step',
+    name: 'The step that failed',
+    says: 'The script, where it ran, and the names of its environment variables. Never their values.',
   },
   {
     scene: 'copy.workspace',
@@ -91,6 +91,7 @@ function Recording({ recorded, report, runs }: { recorded: Recorded; report: Evi
       <div className="part" role="tabpanel" id={panel} aria-labelledby={`${panel}-${at}`} tabIndex={-1}>
         {at === 0 && (
           <>
+            <Lifeline part="capture" />
             <h2>The job fails on GitHub</h2>
             <div className="beside">
               <Shown scenes={scenes} scene="log.start" label="What the first step printed on GitHub">
@@ -106,6 +107,7 @@ function Recording({ recorded, report, runs }: { recorded: Recorded; report: Evi
         {at === 1 && <Machine scenes={scenes} />}
         {at === 2 && (
           <>
+            <Lifeline part="replay" />
             <h2>The step runs again</h2>
             <p>Every attempt starts a new copy from the point before the step, where the step has not run yet.</p>
             <div className="beside">
@@ -177,6 +179,7 @@ function Machine({ scenes }: { scenes: Recorded['scenes'] }) {
   const [chosen, setChosen] = useState(LOOKS[0]!);
   return (
     <>
+      <Lifeline part="inspect" />
       <h2>The failed machine is opened</h2>
       <p>The original machine is gone. This is a copy of it, started from the point after the failed step. Choose what to look at.</p>
       <div className="probes">

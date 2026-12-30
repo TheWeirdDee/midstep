@@ -126,7 +126,7 @@ export function Compared({ comparison, full = false }: { comparison: Comparison;
           </a>
         )}
       </p>
-      <Pairs comparison={comparison} />
+      <Pairs stats={stats} />
       {full && (
         <details className="numbers">
           <summary>All numbers, and how each was measured</summary>

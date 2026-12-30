@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { evidenceReport, publicRun, walkthrough } from '@midstep/contract';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { BARE, UNMEASURED } from '../playwright.config.ts';
 import { expect, NOBODY, openRun, signIn, test } from './fixtures.ts';
 
@@ -25,6 +25,13 @@ const PUBLIC = [
   ].map((name) => `/docs/${name}`),
   '/no/such/page',
 ];
+
+/** On a phone the links of the site are behind a button. */
+async function links(page: Page): Promise<Locator> {
+  const button = page.getByRole('button', { name: 'Menu', exact: true });
+  if ((await button.isVisible()) && (await button.getAttribute('aria-expanded')) === 'false') await button.click();
+  return page.getByRole('navigation', { name: 'Main' });
+}
 
 /** What has to hold on every page at every size. */
 async function holds(page: Page): Promise<void> {
@@ -108,12 +115,24 @@ test('a copy of the repository shows the run that is recorded in it, and nothing
   }
   await expect(page.getByRole('link', { name: 'The job on GitHub' })).toHaveAttribute('href', github.job!.url);
   await holds(page);
-  // The start page leads with the real job, not with the driver's timings.
+  // The start page says the same as the records, and tells the real job from the driver.
   await page.goto(BARE);
-  const real = page.getByRole('region', { name: 'A real GitHub job' });
-  await expect(real.getByRole('link', { name: 'The job on GitHub' })).toHaveAttribute('href', github.job!.url);
-  await expect(real.getByRole('link', { name: `${github.checks.length} of ${github.checks.length} checks` })).toBeVisible();
-  await holds(page);
+  const proof = page.getByRole('region', { name: 'Measured on a real virtax cluster.' });
+  await expect(proof.getByRole('link', { name: 'The job on GitHub' })).toHaveAttribute('href', github.job!.url);
+  const broker = evidenceReport.parse(JSON.parse(readFileSync('results/broker/summary.json', 'utf8')));
+  for (const [name, { checks, gitSha }] of [
+    ['A real job of GitHub Actions', github],
+    ['The driver, on a stock image', recorded],
+    ['The driver, through the host broker', broker],
+  ] as const) {
+    const row = proof.getByRole('row').filter({ has: page.getByRole('rowheader', { name, exact: true }) });
+    await expect(row).toContainText(`${checks.filter((c) => c.result === 'pass').length} of ${checks.length}`);
+    await expect(row).toContainText(gitSha!.slice(0, 7));
+  }
+  for (const metric of ['capture_ready_ms', 'inspect_launch_ms', 'replay_launch_ms']) {
+    const { median, n } = github.stats.find((s) => s.metric === metric)!;
+    await expect(proof.getByText(`${median} msmedian of ${n}`)).toBeVisible();
+  }
 });
 
 test('of a long run only what failed is open, and the runs can be told apart', async ({ page }) => {
@@ -167,7 +186,7 @@ test('anybody can walk through the recorded job, without signing in and without 
     if (request.method() !== 'GET' || /\/api\/(?!status$|public\/)/.test(request.url())) asked.push(request.url());
   });
   await page.goto(BARE);
-  await page.getByRole('link', { name: 'See inside a failed job' }).click();
+  await page.getByRole('link', { name: 'Explore a recorded run' }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Inside a failed job' })).toBeFocused();
   // One part at a time, with the arrow keys as in any row of tabs.
   await page.getByRole('tab', { name: 'It fails' }).focus();
@@ -202,15 +221,15 @@ test('when a part of the site cannot be loaded, the rest of it still works', asy
   quiet.allow.push(/ERR_FAILED|Failed to fetch dynamically imported module|error loading dynamically imported/i);
   await page.goto(BARE);
   await page.route('**/assets/report-*.js', (route) => route.abort());
-  await page.getByRole('link', { name: 'Report', exact: true }).click();
+  await (await links(page)).getByRole('link', { name: 'Evidence', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'This page could not be shown' })).toBeVisible();
   await holds(page);
-  await page.getByRole('link', { name: 'Runs', exact: true }).click();
+  await page.getByRole('link', { name: 'Recorded runs', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Recorded runs' })).toBeVisible();
   await page.goBack();
   await page.unroute('**/assets/report-*.js');
   await page.getByRole('button', { name: 'Load it again' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Report' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Evidence' })).toBeVisible();
 });
 
 test('without a recorded run the pages say so', async ({ page }) => {
@@ -219,9 +238,6 @@ test('without a recorded run the pages say so', async ({ page }) => {
   await holds(page);
   await page.goto(`${UNMEASURED}/walkthrough`);
   await expect(page.getByText('Nothing has been recorded yet.')).toBeVisible();
-  await holds(page);
-  await page.goto(UNMEASURED);
-  await expect(page.getByText('No job from GitHub has been looked at on this installation yet.')).toBeVisible();
   await holds(page);
   await page.goto(`${UNMEASURED}/runs`);
   await expect(page.getByText('No run has been published yet.')).toBeVisible();
@@ -235,7 +251,7 @@ test('the keyboard is enough', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#main$/);
   await page.keyboard.press('Tab');
-  const first = page.getByRole('link', { name: 'See inside a failed job' });
+  const first = page.getByRole('link', { name: 'Explore a recorded run' }).first();
   await expect(first).toBeFocused();
   expect(await first.evaluate((e) => getComputedStyle(e).outlineStyle)).not.toBe('none');
   await page.keyboard.press('Enter');
@@ -244,7 +260,7 @@ test('the keyboard is enough', async ({ page }) => {
 
 test('a box is a stop for the keyboard only while it has something to scroll to', async ({ page }) => {
   await page.goto(BARE);
-  const change = page.getByLabel('Change to a workflow file');
+  const change = page.getByLabel('What the failed step printed on GitHub');
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(change).toHaveAttribute('tabindex', '-1');
   await page.setViewportSize({ width: 320, height: 800 });
@@ -278,37 +294,129 @@ test('every link inside the site leads to a page', async ({ page, request }) => 
   expect((await request.get('/assets/no-such-file.js')).status()).toBe(404);
 });
 
-test('the life of a job can be stepped through, and shows only what was recorded', async ({ page }) => {
-  const { scenes } = walkthrough.parse(JSON.parse(readFileSync('results/github/walkthrough.json', 'utf8')));
+test('the start page opens with the recorded job, whole and still', async ({ page }) => {
+  const job = evidenceReport.parse(JSON.parse(readFileSync('results/github/summary.json', 'utf8'))).job!;
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    if (/\/api\/(?!status$)/.test(request.url())) asked.push(request.url());
+  });
   await page.goto(BARE);
-  const track = page.locator('.track');
-  const stages = track.getByRole('tab');
-  await expect(stages).toHaveCount(5);
-  await expect(track.getByText('Recording', { exact: true })).toBeVisible();
-  // Somebody who asked for less motion gets none that they did not start.
-  await expect(stages.first()).toHaveAttribute('aria-selected', 'true');
-  await expect(track.getByRole('button', { name: 'Play' })).toBeVisible();
-  await stages.first().focus();
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowRight');
-  await expect(track.getByRole('heading', { name: 'Captured again as it failed' })).toBeVisible();
-  await expect(track.getByLabel('What the failed step printed on GitHub')).toHaveText(scenes['log.failed']!.trim());
-  await page.keyboard.press('End');
-  await expect(stages.last()).toBeFocused();
+  const shown = page.getByRole('figure', { name: 'Job orders of Midstep demo' });
+  await expect(shown.getByText('Recorded demonstration')).toBeVisible();
+  await expect(shown.getByRole('link', { name: 'The job on GitHub' })).toHaveAttribute('href', job.url);
+  await expect(shown.locator('.stations > li')).toHaveCount(5);
+  await expect(shown.getByText('20 of 20 exit 1')).toBeVisible();
+  await expect(shown.getByText('refund -1250')).toBeVisible();
+  // On a screen as wide as a laptop's, all that somebody needs in order to go on is there without scrolling.
+  const { width, height } = page.viewportSize()!;
+  for (const what of [
+    page.getByRole('heading', { level: 1 }),
+    page.getByRole('link', { name: 'Explore a recorded run' }).first(),
+    ...(width >= 1024 ? [shown] : []),
+  ]) {
+    const box = (await what.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(height);
+  }
+  // What the page tells came with the page.
+  expect(asked).toEqual([]);
+});
+
+test('each step of the mechanism can be reached at once, and says where it is written', async ({ page }) => {
+  await page.goto(`${BARE}/#how-it-works`);
+  const flow = page.locator('.flow');
+  const steps = flow.locator('.node');
+  await expect(steps).toHaveCount(9);
+  await expect(flow.locator('[aria-expanded="true"]')).toHaveCount(0);
   await holds(page);
+  const documents = new Set<string>();
+  await flow.getByRole('button', { name: 'Go through it step by step' }).click();
+  for (let n = 1; n <= 9; n++) {
+    await expect(steps.nth(n - 1)).toHaveAttribute('aria-expanded', 'true');
+    await expect(flow.locator('[aria-expanded="true"]')).toHaveCount(1);
+    await expect(flow.getByRole('status')).toContainText(`Step ${n} of 9`);
+    await expect(flow.getByText('What has to hold')).toBeVisible();
+    const files = await flow.locator('.about a.mono').allInnerTexts();
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) expect(existsSync(file), file).toBe(true);
+    documents.add((await flow.locator('.about a:not(.mono)').getAttribute('href'))!);
+    // The button that was pressed is gone with the last step. The keyboard finds its successor in the same place.
+    if (n < 9) {
+      const next = flow.getByRole('button', { name: 'Next' });
+      await expect(next).toBeFocused();
+      await page.keyboard.press('Enter');
+    }
+  }
+  await holds(page);
+  await flow.getByRole('button', { name: 'Show full flow' }).click();
+  await expect(flow.locator('[aria-expanded="true"]')).toHaveCount(0);
+  await steps.nth(6).click();
+  await expect(flow.getByRole('heading', { name: 'A copy with no network' })).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(steps.nth(7)).toBeFocused();
+  await expect(steps.nth(7)).toHaveAttribute('aria-expanded', 'true');
+  for (const path of documents) {
+    await page.goto(BARE + path);
+    await expect(page.getByRole('heading', { level: 1, name: 'There is no such page' })).toHaveCount(0);
+    const hash = path.split('#')[1];
+    if (hash !== undefined) await expect(page.locator(`[id="${hash}"]`)).toBeInViewport();
+  }
+});
+
+test('the example is the workflow file, and can be copied', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BARE });
+  await page.goto(BARE);
+  const section = page.getByRole('region', { name: 'Add Midstep to a supported GitHub Actions job.' });
+  await section.getByRole('button', { name: 'Copy' }).click();
+  await expect(section.getByRole('status')).toHaveText('Copied');
+  const copied = (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n');
+  const file = readFileSync('.github/workflows/midstep-demo.yml', 'utf8').replaceAll('\r\n', '\n');
+  expect(copied).toMatch(/^jobs:\n/);
+  expect(file.endsWith(copied)).toBe(true);
+  await expect(section.locator('mark')).toHaveText([/runs-on: \[self-hosted, midstep\]/, /defaults:/, /run:/, /shell: \/opt\/midstep/]);
+});
+
+test('the links at the top lead to their places, and the menu of a phone gets out of the way', async ({ page }) => {
+  await page.goto(`${BARE}/docs/security`);
+  await (await links(page)).getByRole('link', { name: 'How it works' }).click();
+  await expect(page).toHaveURL(`${BARE}/#how-it-works`);
+  await expect(page.getByRole('heading', { name: 'A CI runner cannot be allowed to wake up twice.' })).toBeInViewport();
+  const button = page.getByRole('button', { name: 'Menu', exact: true });
+  if (!(await button.isVisible())) return;
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  await button.click();
+  await holds(page);
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'How it works' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  await expect(button).toBeFocused();
+  await button.click();
+  await page.getByRole('heading', { name: 'A CI runner cannot be allowed to wake up twice.' }).click();
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
 });
 
 test.describe('with motion', () => {
   test.use({ contextOptions: { reducedMotion: 'no-preference' } });
-  test('the life of a job plays once, and stops for whoever wants to look', async ({ page }) => {
+  test('the picture at the top plays once, in less than three seconds, and hides nothing meanwhile', async ({ page }) => {
     await page.goto(BARE);
-    const track = page.locator('.track');
-    await track.scrollIntoViewIfNeeded();
-    await expect(track.getByRole('tab', { name: 'Before' })).toHaveAttribute('aria-selected', 'true', { timeout: 10_000 });
-    await track.getByRole('button', { name: 'Pause' }).click();
-    await expect(track.getByRole('button', { name: 'Play' })).toBeVisible();
-    await track.getByRole('tab', { name: 'Open it' }).click();
-    await page.waitForTimeout(4_000);
-    await expect(track.getByRole('tab', { name: 'Open it' })).toHaveAttribute('aria-selected', 'true');
+    const again = page.getByRole('button', { name: 'Replay animation' });
+    await again.click();
+    const runs = await page.evaluate(() =>
+      document.getAnimations().map((animation) => {
+        const { endTime, iterations } = animation.effect!.getComputedTiming();
+        return { end: Number(endTime), iterations };
+      }),
+    );
+    expect(runs.length).toBeGreaterThan(5);
+    expect(Math.max(...runs.map(({ end }) => end))).toBeLessThan(3000);
+    expect(runs.every(({ iterations }) => iterations === 1)).toBe(true);
+    for (const text of await page.locator('.specimen').locator('.name, .says, dt, dd, h2').all()) {
+      expect(await text.evaluate((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))).toBe(true);
+    }
   });
+});
+test('without motion there is nothing to replay', async ({ page }) => {
+  await page.goto(BARE);
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  await expect(page.getByRole('button', { name: 'Replay animation' })).toHaveCount(0);
 });
