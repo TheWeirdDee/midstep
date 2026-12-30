@@ -34,6 +34,18 @@ Everything the controller does is written to its SQLite database before it does 
 - asks GitHub about jobs whose events it may have missed;
 - ends a job whose machine is gone, as after a restart of the whole server.
 
+## Stop the server and start it again
+
+There are two kinds of machines here, and Midstep looks after one of them. It starts and deletes the machines, copies and points **on** your server. The server itself is yours: Midstep never starts, stops or deletes it.
+
+Before you stop the server, let running jobs end, because a job that runs at that moment is lost. Then stop it the way your provider does it, and keep its disk. The disk holds the database, the imported image, and the points.
+
+After the start, virtax and the controller come up by themselves if their systemd units are enabled. Look at **Cluster** in the web app: it says whether the cluster answers. We tried this on 26 December 2026. The server was ready after about a minute, with the points from before, and the next real job passed all checks.
+
+What does not wait for you is time. A point has a date on which it is deleted, and it passes while the server is off too. The default is 24 hours, and you can set 1 to 72 for each repository. After that date the run stays in the console as history, the way it was recorded, but no copy can be started from it. To look into it again, start the workflow again on GitHub. That is a new job with new points, and not the old failure.
+
+If you delete the server or its disk, the points are gone for good, and with them every way to open those runs. Recorded evidence under `results/` does not depend on it.
+
 ## While something else is away
 
 - **virtax does not answer, or refuses to delete something.** The controller tries again after 2, 4, 8 seconds and so on, and then every five minutes for as long as it takes. A machine keeps its place until it is really gone, so there are never more machines than the limits say. After eight tries the log has a warning, and the thing is listed under **Cluster** in the web app as stuck. When virtax is back, everything is removed and the places are free again.

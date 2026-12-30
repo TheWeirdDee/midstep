@@ -33,4 +33,4 @@ A test holds this page to the code and to the recorded results: a part says "Yes
 
 This is not only a list. The controller keeps inspection, replay and the terminal off until each part they need has been shown live on the cluster it is connected to. `make judge` shows them. The evidence belongs to one virtax build, so an upgrade switches them off again. No setting overrides this.
 
-`GET /api/status` gives the current state of a running controller, and its web app shows it under **Report**.
+`GET /api/status` gives the current state of a running controller, and its web app shows it under **Evidence**.
