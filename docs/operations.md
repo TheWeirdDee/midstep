@@ -44,6 +44,18 @@ Before you stop the server, let running jobs end, because a job that runs at tha
 
 After the start, virtax and the controller come up by themselves if their systemd units are enabled. Look at **Cluster** in the web app: it says whether the cluster answers. We tried this on 26 December 2026. The server was ready after about a minute, with the points from before, and the next real job passed all checks.
 
+**Then open one copy.** That the cluster answers does not mean that it can start machines. virtax keeps the memory of machines in a kernel module that is built for one kernel, and a provider can start your server with a newer one. This happened to us on 30 December 2026: the server came back with kernel `6.18.0-boxd7` instead of `6.18.0-boxd6`, and without the headers of it. The control plane answered, so the console said that the cluster is connected, but no copy opened. `systemctl status virtax-worker` had the reason: `Module virtax_host not found`. With the headers of the new kernel, the module is built again:
+
+```sh
+sudo apt-get update && sudo apt-get install linux-headers-$(uname -r)
+sudo modprobe virtax_host
+sudo systemctl restart virtax-worker
+```
+
+After that, the points from before the stop opened as they had before.
+
+If your provider can put a server to sleep with its memory, and wakes it when somebody calls, that is quicker than a stop. We tried it on 31 December 2026: the site answered 1.6 seconds after the first request, and a failed machine opened from its point. While the server sleeps, points past their date are not deleted. That happens after it wakes.
+
 What does not wait for you is time. A point has a date on which it is deleted, and it passes while the server is off too. The default is 24 hours, and you can set 1 to 72 for each repository. After that date the run stays in the console as history, the way it was recorded, but no copy can be started from it. To look into it again, start the workflow again on GitHub. That is a new job with new points, and not the old failure.
 
 If you delete the server or its disk, the points are gone for good, and with them every way to open those runs. Recorded evidence under `results/` does not depend on it.

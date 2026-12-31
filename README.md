@@ -2,9 +2,11 @@
 
 **Inspect a failed GitHub Actions step where it failed, then replay it in an isolated copy.**
 
-[Video](https://github.com/TheWeirdDee/midstep/releases/download/v0.2.0/midstep-demo.mp4) · [Recorded walkthrough](https://midstep.midstep-host.boxd.sh/walkthrough) · [How to run it](#self-hosting) · [What is new](#what-was-built-during-the-hackathon) · [How it uses virtax](docs/virtax.md) · [Evidence](#real-verification-results)
+[Video](https://youtu.be/t3sHB9mVunk) · [Recorded walkthrough](https://midstep.midstep-host.boxd.sh/walkthrough) · [How to run it](#self-hosting) · [What is new](#what-was-built-during-the-hackathon) · [How it uses virtax](docs/virtax.md) · [Evidence](#real-verification-results)
 
 Built for the Virtax Holiday Hackathon, December 2026.
+
+<a href="https://youtu.be/t3sHB9mVunk"><img src="docs/images/demo-video.png" width="760" alt="Watch the demo video on YouTube, 2 minutes 16 seconds. The picture says: Midstep. Debug the failure. Not the entire pipeline."></a>
 
 ## What it does
 
@@ -38,14 +40,14 @@ After the machine of the recorded job was deleted, a copy of it still had the sa
 
 ## Product demonstration
 
-| Time   | What to do                                                                                                                                                                                                                                                                                                                                                                                 |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 2 min  | **Look inside a failed job.** The [walkthrough](https://midstep.midstep-host.boxd.sh/walkthrough) shows what was in the machine of a real GitHub job after it had failed, and what the failed step did when it ran again. No sign-in. It is a recording. The live site is not on all the time. If it does not open, [start the same pages on your computer](#look-at-it-without-a-cluster) |
-| 1 min  | **Compare it with GitHub.** [This job](https://github.com/TheWeirdDee/midstep/actions/runs/52780285988/job/163367164075) failed on purpose. The hash, the process and the start time in its log are the ones in the walkthrough. GitHub shows logs only to people who are signed in there                                                                                                  |
-| 3 min  | **Watch the [video](https://github.com/TheWeirdDee/midstep/releases/download/v0.2.0/midstep-demo.mp4)**: 2 minutes 25 seconds, captions, no sound. It shows an earlier look of the web app                                                                                                                                                                                                 |
-| 5 min  | **Read [how it uses virtax](docs/virtax.md)**: each call, what it is for, what happens when it fails, and the check that shows it                                                                                                                                                                                                                                                          |
-| 5 min  | **Run the same pages yourself**, from the evidence in this repository and [without a cluster](#look-at-it-without-a-cluster). This also works when the live site is off                                                                                                                                                                                                                    |
-| 10 min | **Repeat it on your own virtax server** with [`make judge`](#prove-the-mechanism-on-your-own-cluster)                                                                                                                                                                                                                                                                                      |
+| Time   | What to do                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2 min  | **Look inside a failed job.** The [walkthrough](https://midstep.midstep-host.boxd.sh/walkthrough) shows what was in the machine of a real GitHub job after it had failed, and what the failed step did when it ran again. No sign-in. It is a recording. The live site sleeps when nobody uses it, and wakes in a few seconds. If it does not open, [start the same pages on your computer](#look-at-it-without-a-cluster) |
+| 1 min  | **Compare it with GitHub.** [This job](https://github.com/TheWeirdDee/midstep/actions/runs/52780285988/job/163367164075) failed on purpose. The hash, the process and the start time in its log are the ones in the walkthrough. GitHub shows logs only to people who are signed in there                                                                                                                                  |
+| 3 min  | **Watch the [video](https://youtu.be/t3sHB9mVunk)**: 2 minutes 16 seconds, with a voice. A real job of [another repository](https://github.com/TheWeirdDee/shop-example) on the live server, from the failure to a replay with the fix. Also [as a file](https://github.com/TheWeirdDee/midstep/releases/download/v0.3.0/midstep-demo.mp4), with subtitles                                                                 |
+| 5 min  | **Read [how it uses virtax](docs/virtax.md)**: each call, what it is for, what happens when it fails, and the check that shows it                                                                                                                                                                                                                                                                                          |
+| 5 min  | **Run the same pages yourself**, from the evidence in this repository and [without a cluster](#look-at-it-without-a-cluster). This also works when the live site is off                                                                                                                                                                                                                                                    |
+| 10 min | **Repeat it on your own virtax server** with [`make judge`](#prove-the-mechanism-on-your-own-cluster)                                                                                                                                                                                                                                                                                                                      |
 
 ## How it works
 
@@ -139,9 +141,9 @@ The [code map](docs/architecture.md) covers the rest.
 
 The live site at [midstep.midstep-host.boxd.sh](https://midstep.midstep-host.boxd.sh) shows recordings to everybody. Its console, with real machines, is for people whom its owner has named, because whoever connects a repository there runs code on that server.
 
-- **It is one small server**, with room for three machines and eight points at a time. Jobs of several repositories take turns.
+- **It is one small server**, with room for three machines and 24 points at a time. Jobs of several repositories take turns.
 - **A named guest** can connect up to three repositories of their own, and sees and uses nothing else. They have one open copy at a time and half of the places for points. The owner adds them by hand.
-- **It is not a hosting service**, and it is not on all the time. All that the site shows is in this repository too, and you can run all of it yourself.
+- **It is not a hosting service**, and it sleeps when nobody uses it. All that the site shows is in this repository too, and you can run all of it yourself.
 
 ## Self-hosting
 
