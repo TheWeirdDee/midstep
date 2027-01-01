@@ -1,5 +1,6 @@
 import type { JobDetail, MeResponse } from '@midstep/contract';
 import type { Page } from '@playwright/test';
+import { AxeBuilder } from '@axe-core/playwright';
 import { expect, menu, NOBODY, openRun, signIn, test } from './fixtures.ts';
 
 /** From now on the server says that every point of the job has run out. */
@@ -159,6 +160,53 @@ test('a step can be run again, and each attempt is counted as it ended', async (
   });
   await page.getByText('Output of attempt 1').click();
   await expect(page.getByLabel('Output of attempt 1')).toHaveText(/order 7 has the kind refund|every order is accounted for/);
+});
+
+test('the moment at which a step was lost is found, shown as a picture and in words, and kept with the run', async ({ page }, info) => {
+  test.slow();
+  await signIn(page);
+  const run = await openRun(page);
+  await page.getByRole('link', { name: 'Find the moment it was lost' }).last().click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Find the moment it was lost' })).toBeVisible();
+  await page.getByRole('button', { name: 'Find the moment' }).click();
+  await expect(page.getByRole('button', { name: 'Cancel the search' })).toBeVisible();
+  const answer = page.getByRole('heading', { name: /^The pass was lost between 0\.\d\d s and \d\.\d\d s\.$/ });
+  await expect(answer).toBeVisible({ timeout: 60_000 });
+
+  const moments = page.getByRole('list', { name: 'Moments of the recorded run' });
+  const rows = await moments.getByRole('listitem').allInnerTexts();
+  const lost = rows.findIndex((row) => row.includes('The pass was lost in here'));
+  expect(rows[0]).toMatch(/Before the step\s+\d+ of 12 passed, a plain replay/);
+  expect(rows[lost - 1]).toMatch(/[1-9]\d* of 12 passed/);
+  expect(rows[lost + 1]).toMatch(/\b0 of 12 passed/);
+  // On a phone the list is the picture.
+  await expect(page.locator('.run-picture')).toBeVisible({ visible: info.project.name !== 'phone' });
+  const changed = page.getByRole('region', { name: /^What changed from/ });
+  await expect(changed.getByText('reporter')).toBeVisible();
+  await expect(changed.getByText('/work/counter')).toBeVisible();
+
+  // Nothing is wider than the screen, and nothing is hidden from a screen reader that the picture shows.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+
+  await page.goto(run);
+  await page
+    .getByRole('region', { name: 'Copies made from this run' })
+    .getByText(/The pass was lost between/)
+    .first()
+    .waitFor();
+});
+
+test('a search for the moment can be canceled', async ({ page }) => {
+  await signIn(page);
+  await openRun(page);
+  await page.getByRole('link', { name: 'Find the moment it was lost' }).last().click();
+  await page.getByRole('spinbutton', { name: 'Copies of each moment' }).fill('40');
+  await page.getByRole('button', { name: 'Find the moment' }).click();
+  await page.getByRole('button', { name: 'Cancel the search' }).click();
+  await page.getByRole('button', { name: 'Stop it', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Canceled' })).toBeVisible();
 });
 
 test('a source change is checked before it can be used', async ({ page }) => {

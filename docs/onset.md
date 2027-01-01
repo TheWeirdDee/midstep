@@ -1,0 +1,91 @@
+# Find the moment
+
+Some steps fail only sometimes. Running such a step again says how often. It does not say when in the run it was decided, and that can be long before the step reports it: a lost update, a lock that two processes took, a wrong answer that is only checked at the end.
+
+Midstep can look for that moment. It runs the step in a copy, captures the copy again and again while the step is running, and asks of each capture: **can this still pass?**
+
+## How it works
+
+1. **Record.** A copy of the [point before the step](mechanism.md#one-step-from-start-to-end) runs the step. Midstep captures it up to 16 times, spread over the time that the step took in the job, and never more often than every 100 ms. If the run passes, its captures are deleted and another one is recorded, 12 times at most.
+2. **Search.** Once a run has failed, copies are started from its captures. The step goes on in each of them from where it was, and runs to its end. If one copy of a capture passes, the run was not lost yet at that capture. If none of them does, it was. Halving the run each time, a few captures are enough to find two next to each other, one on each side.
+3. **Count.** Those two get all their copies, 12 unless you ask for another number. So does the capture behind them, because a small chance that is still there would show in it.
+4. **Compare.** The same number of copies runs the step from the start, with no capture while it runs. That is a plain replay. If it passes much more often than the first capture does, being copied changed the step, and the answer is worth less.
+5. **Look.** One copy of each side is stopped where it is, and Midstep lists what is different: processes, files and what the step printed.
+
+A capture lies between two looks at the machine's own clock, just before and just after it. The answer goes from the earlier look of the one to the later look of the other, so it is a little too wide rather than too narrow.
+
+## What the answers mean
+
+| Answer                            | What was seen                                                                                                                  |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| The pass was lost between A and B | Some copies of the capture at A passed, and none from B                                                                        |
+| There is no one moment            | A later capture passed after an earlier one had not. Something after the captures still decides, or something outside the step |
+| No copy passed, from any moment   | Not even the first capture. Either the step always fails from here on, or it was lost before that                              |
+| The failure did not come back     | No recorded run failed, or every copy of the one that did passed                                                               |
+| Too little was seen               | The cluster could not run enough copies. What was lost to the cluster is never counted for or against the step                 |
+
+"None of 12" does not mean never. A step that still passes in 22 of 100 cases fails 12 times in a row in 5 of 100 cases. So the answer names the chance that it rules out, at 95%, and how often chance alone would show a difference like this one.
+
+It says **between which moments** a pass was lost. It does not say why. What changed in between is a list to read, and the reason may be something that is not on it, such as a value in memory.
+
+## The memory of a copy
+
+A new copy has all of its memory, but each page is only fetched when something touches it, and a page is copied when something writes to it. Inside the copy that is time which passes at places where none passed before. Who wins a race between two processes can depend on nothing else.
+
+So before the step in a copy counts, [midstep-settle](../shim/bin/midstep-settle) touches every page of the step's processes:
+
+- It reads them while the step goes on.
+- It then stops the step for a moment, and writes each page that is the process's own back as it was. It only does that while every thread is seen to be stopped. Writing to the memory of a program that runs would undo what the program wrote in between.
+- It leaves out memory that is shared or belongs to a file, and processes that have asked the kernel to fill their memory for them.
+
+How long the step stood still is measured in each copy, and is part of the result. If something lets the step go on in the middle of this, the copy does not count.
+
+A stop is not free. The clock goes on, so a timer that runs out meanwhile fires as soon as the step goes on, and a program that waits with `epoll_wait` or `nanosleep` can see its call end early. A step that measures its own time may notice. You can turn this off, and the result says which way it was done. The page cache and the kernel's own memory are not made ready in either case.
+
+TODO-LIVE: how often copies of a narrow race pass with this on and off, next to plain replays.
+
+## What it cannot say
+
+- **Whether it is the same failure.** The recorded run may fail in another way than the job did. Both exit codes are shown.
+- **Anything about the network.** A copy has none, and neither has the run that is recorded.
+- **Anything about a decision outside the machine**, such as the time of day.
+- **When numbers were drawn, if they were drawn before.** A program that takes its random numbers from a seed it chose at the start has decided everything at that moment, and so has every copy of it. The answer is then the moment of the seed. Numbers that the kernel gives out can differ from copy to copy.
+- **Anything finer than the captures.** A machine stands still while it is captured. More captures in the same time would make it another run.
+- **Something a service did.** Only processes that were started after the step began are made ready and stopped. A database that the job started before is in every copy, but it is not stopped.
+
+## What it takes
+
+A search starts many copies, one or two at a time. It only takes a machine when no job, replay or open copy is waiting for one, and it leaves one free as long as no job runs. The captures count toward the [limit on points](operations.md#settings), and three places are kept for each job that may run. With little room there are fewer captures, and with room for fewer than three the search waits. There is one search at a time.
+
+Captures are deleted as soon as nothing will be started from them any more. When a search ends, is canceled or gives up, its machines and captures go with it. After a restart of the controller the copies that were running are started again, and the search goes on.
+
+## Without GitHub
+
+```sh
+npm run judge
+MIDSTEP_MAX_POINTS=24 npm run onset -- --fixture draw
+npm run onset -- --script ./my-test.sh --copies 20 --json var/my-test.json
+```
+
+The second and third command boot a stock Postgres image on a [cluster that you approved](install.md), run the script once as a step, and search. They need `npm run judge` first, because copies stay switched off until it has shown that they are isolated on this cluster. `--help` lists the rest. The limits are those of the driver and not shared with a controller that is running, so use it while no job is.
+
+[fixtures/onset](../fixtures/onset) has steps that note the true moment for themselves:
+
+| Name            | What happens in it                                                       |
+| --------------- | ------------------------------------------------------------------------ |
+| `draw`          | Decides by a random number, at a moment that is different in every run   |
+| `race`          | Two processes add to one counter, and one of the two updates can be lost |
+| `lock`          | Two processes look for a lock and then take it, so that both can get it  |
+| `always-fails`  | Nothing is left to chance                                                |
+| `always-passes` | The failure does not come back                                           |
+
+The search does not know that there is such a note. It is read by another program and compared when the answer is there.
+
+TODO-LIVE: the answer next to the true moment, for each of these.
+
+## How we know
+
+- The search and its words: [onset-search.test.ts](../controller/test/onset-search.test.ts) plays it against hundreds of pretend steps whose moment is known.
+- The machines, points, limits, restarts and clean-up: [onset.test.ts](../controller/test/onset.test.ts), against the fake control plane of the virtax SDK with a pretend step in its machines.
+- The two programs in the machine: [track.sh](../shim/test/track.sh) runs them on a real Linux kernel. Four programs write to all of their memory while it is written back, and check every write. The same test without the stop has to find lost writes, and does.
+- On a cluster: TODO-LIVE.

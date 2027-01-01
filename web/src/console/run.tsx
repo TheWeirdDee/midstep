@@ -1,5 +1,5 @@
 import type { JobDetail, PointView, StepView } from '@midstep/contract';
-import { jobEnded } from '@midstep/contract/states';
+import { isTerminal, jobEnded } from '@midstep/contract/states';
 import { Link, useParams } from 'react-router';
 import { send, useAction, useLoad, useNow } from '../api.ts';
 import { duration, githubUrl, reason, short } from '../format.ts';
@@ -280,6 +280,14 @@ function sidings(
             Run this step again
           </Action>
         )}
+        {step.state === 'failed' && (
+          <Action
+            to={`${base}/moment?step=${step.id}`}
+            blocked={blockers.replay ?? closed(before, now, 'There is no point before this step, so no run of it can be recorded.')}
+          >
+            Find the moment it was lost
+          </Action>
+        )}
         <details>
           <summary>Points of this step</summary>
           <dl className="reasons">
@@ -309,7 +317,7 @@ function sidings(
 }
 
 function Copies({ run }: { run: JobDetail }) {
-  if (run.batches.length === 0 && run.sessions.length === 0) return null;
+  if (run.batches.length + run.sessions.length + run.onsets.length === 0) return null;
   const base = `/app/runs/${run.job.id}`;
   const step = (id: string) => {
     const found = run.steps.find((s) => s.id === id);
@@ -339,6 +347,12 @@ function Copies({ run }: { run: JobDetail }) {
           />
         </>
       )}
+      {run.onsets.length > 0 && (
+        <>
+          <h3>Searches for the moment</h3>
+          <Searches run={run} />
+        </>
+      )}
       {run.sessions.length > 0 && (
         <>
           <h3>The failed machine, opened</h3>
@@ -355,6 +369,31 @@ function Copies({ run }: { run: JobDetail }) {
         </>
       )}
     </section>
+  );
+}
+
+const SEARCH = {
+  queued: 'Waiting',
+  recording: 'Recording',
+  searching: 'Searching',
+  completed: 'Ended',
+  canceled: 'Canceled',
+  failed: 'Gave up',
+};
+/** Every search of a run, with its answer in one sentence. */
+export function Searches({ run }: { run: JobDetail }) {
+  return (
+    <ul className="list">
+      {run.onsets.map((search) => {
+        const step = run.steps.find((s) => s.id === search.stepId);
+        return (
+          <li key={search.id}>
+            <Link to={`/app/runs/${run.job.id}/moment?search=${search.id}`}>{step === undefined ? 'A step' : stepName(step)}</Link>:{' '}
+            {search.headline ?? <Mark tone={isTerminal('onset', search.state) ? 'off' : 'busy'}>{SEARCH[search.state]}</Mark>}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

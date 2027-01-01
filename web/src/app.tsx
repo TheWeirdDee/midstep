@@ -17,6 +17,7 @@ const Runs = lazy(() => import('./console/runs.tsx'));
 const Run = lazy(() => import('./console/run.tsx'));
 const Inspect = lazy(() => import('./console/inspect.tsx'));
 const Replays = lazy(() => import('./console/replays.tsx'));
+const Moment = lazy(() => import('./console/moment.tsx'));
 const Repositories = lazy(() => import('./console/repositories.tsx'));
 const Connect = lazy(() => import('./console/connect.tsx'));
 const Repository = lazy(() => import('./console/repository.tsx'));
@@ -46,6 +47,7 @@ export function App() {
           <Route path="runs/:jobId" element={<Run />} />
           <Route path="runs/:jobId/inspect" element={<Inspect />} />
           <Route path="runs/:jobId/replays" element={<Replays />} />
+          <Route path="runs/:jobId/moment" element={<Moment />} />
           <Route path="repositories" element={<Repositories />} />
           <Route path="repositories/connect" element={<Connect />} />
           <Route path="repositories/:id" element={<Repository />} />

@@ -83,6 +83,10 @@ const REASONS: Record<string, string> = {
   outside_repository: 'Its commit comes from another repository.',
   sha_mismatch: 'GitHub’s record of the run names another commit.',
   processing_error: 'Midstep could not work with this event. The controller’s log says why.',
+  search_timeout: 'It took longer than a search may take.',
+  no_captures: 'No capture of the recorded run could be used.',
+  settle_disturbed: 'The step went on while the memory of its copy was written, so that copy does not count.',
+  helper_failed: 'The step could not be followed in its copy.',
   driver_stopped: 'The driver stopped before the job ended.',
 };
 export function reason(code: string | null): string {

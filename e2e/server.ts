@@ -7,6 +7,7 @@ import { resolve } from 'node:path';
 import type { TerminalStream } from '../controller/src/virtax/port.ts';
 import { workflowFile } from '../contract/src/workflow.ts';
 import { GRANT, Harness, REPO } from '../controller/test/harness.ts';
+import { PretendSteps } from '../controller/test/pretend-steps.ts';
 
 const port = Number(process.env['PORT'] ?? 8791);
 const origin = `http://127.0.0.1:${port}`;
@@ -40,13 +41,20 @@ const ATTEMPTS = [
   { exit: 1, output: 'order 7 has the kind refund, which is not expected\n' },
   { exit: 0, output: 'every order is accounted for\n' },
 ];
+/** A step that is decided 0.85 s after its start, for the search for that moment. */
+let seed = 7;
+const dice = () => (seed = (seed * 48_271) % 2_147_483_647) / 2_147_483_647;
+const steps = new PretendSteps({ endMs: 1600, lostAt: () => 850, passes: () => dice() < 0.5 });
 const h = await Harness.start({
+  steps,
   env: {
     MIDSTEP_PORT: String(port),
     MIDSTEP_PUBLIC_ORIGIN: origin,
     MIDSTEP_WEB_DIST: resolve(import.meta.dirname, '../web/dist'),
     // Each test says it is somebody else, so that they do not share one rate limit.
     MIDSTEP_TRUST_PROXY: 'true',
+    // With fewer, a search for a moment has no room for its captures.
+    MIDSTEP_MAX_POINTS: '24',
   },
   wrapPort: (real) => ({
     ...real,
@@ -56,6 +64,7 @@ const h = await Harness.start({
       if (h.replayResults.length === 0) h.replayResults.push(...ATTEMPTS);
       // A replay takes a moment, so that a person, or a test, can still cancel the ones that wait.
       if (JSON.stringify(args).includes('midstep-replay')) await new Promise((done) => setTimeout(done, 700));
+      if (args[1][0]?.endsWith('midstep-track') && args[1][1] === 'wait') await new Promise((done) => setTimeout(done, 150));
       return real.exec(...args);
     },
   }),
