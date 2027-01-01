@@ -53,6 +53,10 @@ export type BatchState = (typeof BATCH_STATES)[number];
 export const SESSION_STATES = ['queued', 'opening', 'ready', 'closing', 'closed', 'expired', 'canceled', 'failed'] as const;
 export type SessionState = (typeof SESSION_STATES)[number];
 
+/** A search for the moment at which a flaky step was lost: first a run is recorded until one fails, then copies of it are tried. */
+export const ONSET_STATES = ['queued', 'recording', 'searching', 'completed', 'canceled', 'failed'] as const;
+export type OnsetState = (typeof ONSET_STATES)[number];
+
 /** How a whole workflow run stands: `incomplete` is one that has jobs which neither passed nor failed. */
 export const RUN_OUTCOMES = ['active', 'failed', 'incomplete', 'passed'] as const;
 export type RunOutcome = (typeof RUN_OUTCOMES)[number];
@@ -134,6 +138,16 @@ export const SESSION_EDGES: Edges<SessionState> = {
   failed: [],
 };
 
+export const ONSET_EDGES: Edges<OnsetState> = {
+  queued: ['recording', 'canceled', 'failed'],
+  // Straight to its end when no recorded run failed.
+  recording: ['searching', 'completed', 'canceled', 'failed'],
+  searching: ['completed', 'canceled', 'failed'],
+  completed: [],
+  canceled: [],
+  failed: [],
+};
+
 export const RESOURCE_EDGES: Edges<ResourceState> = {
   live: ['deleting', 'quarantined'],
   deleting: ['deleted', 'quarantined'],
@@ -151,6 +165,10 @@ export const EDGES = {
   batch: BATCH_EDGES,
   session: SESSION_EDGES,
   resource: RESOURCE_EDGES,
+  onset: ONSET_EDGES,
+  // A run of a search goes the way of an attempt, and a capture of it the way of a point.
+  onsetRun: ATTEMPT_EDGES,
+  onsetCapture: POINT_EDGES,
 } as const;
 export type Machine = keyof typeof EDGES;
 

@@ -148,8 +148,30 @@ export class ProviderError extends Error {
   }
 }
 
+/**
+ * A machine is held still for some milliseconds while it is captured, and a call that arrives just then is refused before
+ * anything of it runs. Whoever talks to a machine that is being captured meets that, and asks again.
+ */
+export async function unlessHeld<T>(call: () => Promise<T>): Promise<T> {
+  for (let left = 40; ; left -= 1) {
+    try {
+      return await call();
+    } catch (error) {
+      if (left === 0 || !(error instanceof ProviderError && error.code === 'wrong-phase')) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+}
+
 /** Said by Midstep about a copy it refused to use, and not by the cluster. An owner has to be able to tell these apart. */
-const OURS: ReadonlySet<string> = new Set(['isolation-unverified', 'quarantine-failed']);
+const OURS: ReadonlySet<string> = new Set([
+  'isolation-unverified',
+  'quarantine-failed',
+  'helper-failed',
+  'look-failed',
+  'settle-failed',
+  'settle-disturbed',
+]);
 
 /** What an owner gets to see of an error. The cluster's own text never is. */
 export function providerCode(error: unknown): string {

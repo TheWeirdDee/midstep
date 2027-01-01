@@ -234,7 +234,8 @@ export class Replays {
 
 const decode = (bytes: Uint8Array): string => new TextDecoder().decode(bytes);
 
-function rejectOnAbort(signal: AbortSignal): Promise<never> {
+/** For a race with something that does not know of the signal. */
+export function rejectOnAbort(signal: AbortSignal): Promise<never> {
   return new Promise((_, reject) => {
     const stop = () => reject(new Error('aborted'));
     if (signal.aborted) stop();

@@ -153,7 +153,9 @@ export class Console {
          LEFT JOIN inspection_sessions s ON s.id = r.holder
          LEFT JOIN replay_attempts a ON a.id = r.holder
          LEFT JOIN replay_batches b ON b.id = a.batch_id
-         LEFT JOIN jobs j ON (j.slot = r.holder OR j.id = COALESCE(s.job_id, b.job_id))
+         LEFT JOIN onset_runs o ON o.id = r.holder
+         LEFT JOIN onset_searches f ON f.id = o.search_id
+         LEFT JOIN jobs j ON (j.slot = r.holder OR j.id = COALESCE(s.job_id, b.job_id, f.job_id))
            AND EXISTS (SELECT 1 FROM repo_members m WHERE m.repo_id = j.repo_id AND m.user_id = ?)
          WHERE r.released_at IS NULL ORDER BY r.created_at`,
       )

@@ -31,8 +31,16 @@ export class Forks {
     this.#resources = resources;
   }
 
-  /** `beforeQuarantine` is for the live test that watches the copied step shell being held. Isolation is checked first. */
-  async open(holder: string, point: PointRow, signal: AbortSignal, beforeQuarantine?: (machine: string) => Promise<void>): Promise<Fork> {
+  /**
+   * `beforeQuarantine` is for the live test that watches the copied step shell being held, and for a copy of a copy, which
+   * has no runner left to end and a step in it that goes on meanwhile. Isolation is checked first.
+   */
+  async open(
+    holder: string,
+    point: Pick<PointRow, 'provider_id'>,
+    signal: AbortSignal,
+    beforeQuarantine?: (machine: string) => Promise<void>,
+  ): Promise<Fork> {
     if (point.provider_id === null) throw new ProviderError('missing', 'no-point', 'the point has no provider id');
     const source = await this.#port.point(point.provider_id);
     const made = (key: string, kind: 'network' | 'disk' | 'machine') =>

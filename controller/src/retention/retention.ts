@@ -119,7 +119,12 @@ export class Retention {
     return (
       this.#db
         .prepare(
-          `SELECT COUNT(*) AS n FROM points p JOIN jobs j ON j.id = p.job_id LEFT JOIN resources r ON r.provider_id = p.provider_id
+          `SELECT COUNT(*) AS n FROM (
+             SELECT p.state, p.job_id, p.provider_id FROM points p
+             UNION ALL
+             SELECT c.state, s.job_id, c.provider_id
+             FROM onset_captures c JOIN onset_runs r ON r.id = c.run_id JOIN onset_searches s ON s.id = r.search_id
+           ) p JOIN jobs j ON j.id = p.job_id LEFT JOIN resources r ON r.provider_id = p.provider_id
            WHERE p.state IN ('evicted', 'deleting') AND r.state IS NOT 'quarantined' AND (@repo IS NULL OR j.repo_id = @repo)`,
         )
         .get({ repo: repoId }) as { n: number }

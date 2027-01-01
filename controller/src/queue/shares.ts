@@ -47,6 +47,9 @@ export class Shares {
            UNION ALL
            SELECT j.repo_id, r.released_at, r.created_at FROM reservations r JOIN inspection_sessions s ON s.id = r.holder
              JOIN jobs j ON j.id = s.job_id
+           UNION ALL
+           SELECT j.repo_id, r.released_at, r.created_at FROM reservations r JOIN onset_runs o ON o.id = r.holder
+             JOIN onset_searches s ON s.id = o.search_id JOIN jobs j ON j.id = s.job_id
          ) GROUP BY repo_id`,
       )
       .all() as { repo_id: string; now: number; last: number }[];

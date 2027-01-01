@@ -68,12 +68,19 @@ export class Ledger {
     ).at;
   }
 
-  /** Points that take up room on the cluster, whether or not they are usable yet. Of one repository, or of all. */
+  /**
+   * Points that take up room on the cluster, whether or not they are usable yet. Of one repository, or of all. The captures
+   * of a search for a moment take up as much as any other.
+   */
   livePoints(repoId: string | null = null): number {
     return (
       this.#db
         .prepare(
-          `SELECT COUNT(*) AS n FROM points p JOIN jobs j ON j.id = p.job_id
+          `SELECT COUNT(*) AS n FROM (
+             SELECT p.state, p.job_id FROM points p
+             UNION ALL
+             SELECT c.state, s.job_id FROM onset_captures c JOIN onset_runs r ON r.id = c.run_id JOIN onset_searches s ON s.id = r.search_id
+           ) p JOIN jobs j ON j.id = p.job_id
            WHERE p.state IN ('requested', 'capturing', 'ready', 'evicted', 'deleting') AND (@repo IS NULL OR j.repo_id = @repo)`,
         )
         .get({ repo: repoId }) as { n: number }
@@ -91,7 +98,8 @@ export class Ledger {
       queued:
         count(`SELECT COUNT(*) AS n FROM jobs WHERE state = 'queued'`) +
         count(`SELECT COUNT(*) AS n FROM replay_attempts WHERE state = 'queued'`) +
-        count(`SELECT COUNT(*) AS n FROM inspection_sessions WHERE state = 'queued'`),
+        count(`SELECT COUNT(*) AS n FROM inspection_sessions WHERE state = 'queued'`) +
+        count(`SELECT COUNT(*) AS n FROM onset_searches WHERE state = 'queued'`),
       minutes: {
         job: this.#limits.jobTtlMs / 60_000,
         queue: this.#limits.queueTtlMs / 60_000,

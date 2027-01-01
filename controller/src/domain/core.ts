@@ -9,7 +9,8 @@ export interface Clock {
 }
 export const systemClock: Clock = { now: () => Date.now(), monotonic: () => performance.now() };
 
-export type IdPrefix = 'job' | 'step' | 'pt' | 'bar' | 'op' | 'bat' | 'att' | 'ses' | 'usr' | 'repo' | 'pat' | 'lease' | 'slot';
+export type IdPrefix =
+  'job' | 'step' | 'pt' | 'bar' | 'op' | 'bat' | 'att' | 'ses' | 'usr' | 'repo' | 'pat' | 'lease' | 'slot' | 'ons' | 'run' | 'cap';
 export function newId(prefix: IdPrefix): string {
   return `${prefix}_${randomBytes(12).toString('hex')}`;
 }
@@ -47,6 +48,9 @@ const TABLES = {
   batch: 'replay_batches',
   session: 'inspection_sessions',
   resource: 'resources',
+  onset: 'onset_searches',
+  onsetRun: 'onset_runs',
+  onsetCapture: 'onset_captures',
 } as const satisfies Record<Machine, string>;
 
 type Value = string | number | null;

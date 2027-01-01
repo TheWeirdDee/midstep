@@ -45,6 +45,28 @@ export const onsetVerdict = z.strictObject({
 });
 export type OnsetVerdict = z.infer<typeof onsetVerdict>;
 
+const onsetText = z.string().nullable();
+/** What one capture of a run has that an earlier one has not, seen from inside a copy of each. */
+export const onsetDifferences = z.strictObject({
+  /** Names of programs. Arguments are left out, because one can be a credential. */
+  processes: z.strictObject({ started: z.array(z.string()), ended: z.array(z.string()) }),
+  files: z.array(
+    z.strictObject({
+      path: z.string(),
+      change: z.enum(['created', 'changed', 'removed']),
+      directory: z.boolean(),
+      /** What was in it, if that was short. */
+      before: onsetText,
+      after: onsetText,
+    }),
+  ),
+  /** What the step printed between the two, or the end of it. */
+  output: z.string(),
+  /** More files were written than are compared, or more was printed than is shown. */
+  partial: z.boolean(),
+});
+export type OnsetDifferences = z.infer<typeof onsetDifferences>;
+
 export const completedOf = ({ passed, failed }: OnsetTally): number => passed + failed;
 
 /** With none of `n` passing, a true share above this would have shown a pass in 95 of 100 cases. */

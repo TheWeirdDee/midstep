@@ -201,5 +201,16 @@ export class Resources {
              WHERE p.state = 'requested')`,
       )
       .run();
+    // The same for the captures of a recorded run, which only a fork can have.
+    this.#db
+      .prepare(
+        `UPDATE resources SET state = 'deleting', next_attempt_at = 0
+         WHERE state = 'live' AND kind = 'point' AND role = 'fork'
+           AND provider_id NOT IN (SELECT provider_id FROM onset_captures WHERE provider_id IS NOT NULL AND state IN ('capturing', 'ready'))
+           AND operation_id NOT IN (
+             SELECT o.id FROM operations o JOIN onset_captures c ON o.key LIKE 'fork:' || c.run_id || ':capture:' || c.id || ':%'
+             WHERE c.state = 'requested')`,
+      )
+      .run();
   }
 }

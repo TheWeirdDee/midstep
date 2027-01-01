@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ProviderError, type ExecResult, type VirtaxPort } from '../../controller/src/virtax/port.ts';
+import { unlessHeld, type ExecResult, type VirtaxPort } from '../../controller/src/virtax/port.ts';
 import { CheckFailed } from './checks.ts';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -15,21 +15,6 @@ export interface Facts {
   readonly postgresStarted: string;
   readonly checkRuns: number;
   readonly orders: readonly string[];
-}
-
-/**
- * A machine is held still for some milliseconds while it is captured, and a call that arrives just then is refused before
- * anything of it runs. The driver watches a machine all the time, so it meets that, and asks again.
- */
-async function unlessHeld<T>(call: () => Promise<T>): Promise<T> {
-  for (let left = 40; ; left -= 1) {
-    try {
-      return await call();
-    } catch (error) {
-      if (left === 0 || !(error instanceof ProviderError && error.code === 'wrong-phase')) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
-  }
 }
 
 /** One machine of the driver's, original or fork, reached only over the management channel. */

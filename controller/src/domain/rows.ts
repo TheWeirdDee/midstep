@@ -5,6 +5,7 @@ import type {
   CaptureMode,
   JobState,
   MachineRole,
+  OnsetState,
   PointRole,
   PointState,
   ResourceKind,
@@ -151,4 +152,59 @@ export interface SessionRow {
   error_code: string | null;
   created_at: number;
   expires_at: number;
+}
+
+export type OnsetStop = 'never' | 'write' | 'all';
+export interface OnsetRow {
+  id: string;
+  job_id: string;
+  step_id: string;
+  point_id: string;
+  actor_id: string;
+  copies: number;
+  max_recordings: number;
+  interval_ms: number | null;
+  settle: 'guest' | 'none';
+  settle_stop: OnsetStop;
+  state: OnsetState;
+  recording_id: string | null;
+  verdict_json: string | null;
+  differences_json: string | null;
+  error_code: string | null;
+  created_at: number;
+  started_at: number | null;
+  finished_at: number | null;
+}
+
+export interface OnsetRunRow {
+  id: string;
+  search_id: string;
+  kind: 'recording' | 'copy' | 'plain' | 'look';
+  capture_id: string | null;
+  ordinal: number;
+  state: AttemptState;
+  exit_code: number | null;
+  error_code: string | null;
+  queued_at: number;
+  launch_ms: number | null;
+  run_ms: number | null;
+  finished_at: number | null;
+  interval_ms: number | null;
+  settle_json: string | null;
+  scene_json: string | null;
+  log: string | null;
+  log_truncated: 0 | 1;
+}
+
+export interface OnsetCaptureRow {
+  id: string;
+  run_id: string;
+  ordinal: number;
+  state: PointState;
+  provider_id: string | null;
+  at_ms: number;
+  until_ms: number | null;
+  requested_at: number;
+  ready_ms: number | null;
+  reason: string | null;
 }
