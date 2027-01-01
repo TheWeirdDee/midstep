@@ -1,13 +1,8 @@
-import {
-  describeOnset,
-  onsetDifferences,
-  onsetVerdict,
-  completedOf,
-  type OnsetDifferences,
-  type OnsetVerdict,
-} from '@midstep/contract/onset';
+import { describeOnset, completedOf } from '@midstep/contract/moment';
+import { onsetDifferences, onsetVerdict, type OnsetDifferences, type OnsetVerdict } from '@midstep/contract/onset';
 import { newId, sha256 } from '../../controller/src/domain/core.ts';
 import type { OnsetCaptureRow, OnsetRow, OnsetRunRow, OnsetStop } from '../../controller/src/domain/rows.ts';
+import { progressOf } from '../../controller/src/onset/progress.ts';
 import type { Progress } from '../../controller/src/onset/search.ts';
 import type { Runtime } from '../../controller/src/runtime.ts';
 import type { VirtaxPort } from '../../controller/src/virtax/port.ts';
@@ -149,7 +144,7 @@ export async function findOnset(runtime: Runtime, options: OnsetRun): Promise<{ 
     const search = () => db.prepare('SELECT * FROM onset_searches WHERE id = ?').get(searchId) as OnsetRow;
     let said = '';
     while (['queued', 'recording', 'searching'].includes(search().state) && options.signal?.aborted !== true) {
-      const now = standing(onset.progress(search()));
+      const now = standing(progressOf(db, search()));
       if (now !== said) log(now);
       said = now;
       await sleep(pace.lookMs);

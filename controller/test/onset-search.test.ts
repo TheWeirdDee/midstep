@@ -1,4 +1,5 @@
-import { completedOf, describeOnset, onsetVerdict, upperLimit, type OnsetVerdict } from '@midstep/contract/onset';
+import { completedOf, describeOnset, upperLimit } from '@midstep/contract/moment';
+import { onsetVerdict, type OnsetVerdict } from '@midstep/contract/onset';
 import { describe, expect, test } from 'vitest';
 import {
   byChance,

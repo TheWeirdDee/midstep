@@ -13,8 +13,9 @@ import { rejectOnAbort } from '../replay/replays.ts';
 import { unusable, type Retention } from '../retention/retention.ts';
 import { ProviderError, providerCode, type VirtaxPort } from '../virtax/port.ts';
 import { TrackedStep, type Look } from './guest.ts';
+import { progressOf } from './progress.ts';
 import { differences, scene } from './scene.ts';
-import { CAPTURES_MAX, conclude, finished, intervalFor, next, type Moment, type Progress, type Tally } from './search.ts';
+import { CAPTURES_MAX, conclude, finished, intervalFor, next } from './search.ts';
 
 const LAUNCH_MS = 60_000;
 /** With fewer captures than this there is nothing to search in. */
@@ -26,7 +27,6 @@ const CAPTURE_TRIES = 3;
 /** The longest that one search may take. What holds it up then is not the step. */
 const SEARCH_MS = 3 * 3_600_000;
 const WAIT_SECONDS = 5;
-const LOOK_TRIES = 2;
 const OPEN: readonly AttemptState[] = ['launching', 'running'];
 
 export interface OnsetRequest {
@@ -213,34 +213,6 @@ export class Onset {
     }
   }
 
-  /** What has been seen of a search so far, which decides everything that comes after. */
-  progress(search: OnsetRow): Progress {
-    const runs = this.#runs(search.id);
-    const recording = runs.find(({ id }) => id === search.recording_id);
-    const captures = recording === undefined ? [] : this.#captures(recording.id);
-    return {
-      copies: search.copies,
-      maxRecordings: search.max_recordings,
-      recordings: tally(runs.filter(({ kind }) => kind === 'recording')),
-      endMs: recording?.run_ms ?? null,
-      control: tally(runs.filter(({ kind }) => kind === 'plain')),
-      moments: captures
-        .filter(({ ready_ms, until_ms }) => ready_ms !== null && until_ms !== null)
-        .map((capture): Moment => {
-          const own = runs.filter(({ capture_id }) => capture_id === capture.id);
-          const looks = own.filter(({ kind }) => kind === 'look');
-          return {
-            id: capture.id,
-            ordinal: capture.ordinal,
-            atMs: capture.at_ms,
-            untilMs: capture.until_ms!,
-            tally: tally(own.filter(({ kind }) => kind === 'copy')),
-            looked: looks.some(({ state }) => state !== 'infra_failed') || looks.length >= LOOK_TRIES,
-          };
-        }),
-    };
-  }
-
   #advance(given: OnsetRow): void {
     const { db, clock } = this.#d;
     let search = given;
@@ -253,7 +225,7 @@ export class Onset {
       search = this.#search(search.id);
     }
     for (;;) {
-      const progress = this.progress(search);
+      const progress = progressOf(db, search);
       for (const id of finished(progress)) this.#giveBack(id);
       const step = next(progress);
       if (step.do === 'wait') return;
@@ -601,15 +573,4 @@ export class Onset {
   #captures(runId: string): OnsetCaptureRow[] {
     return this.#d.db.prepare('SELECT * FROM onset_captures WHERE run_id = ? ORDER BY ordinal').all(runId) as OnsetCaptureRow[];
   }
-}
-
-/** Counts runs of one kind. A time limit that was reached is a failure of the step, and a lost machine is none. */
-export function tally(runs: readonly Pick<OnsetRunRow, 'state'>[]): Tally {
-  const count = (...states: AttemptState[]) => runs.filter(({ state }) => states.includes(state)).length;
-  return {
-    passed: count('passed'),
-    failed: count('command_failed', 'timed_out'),
-    infra: count('infra_failed', 'canceled'),
-    open: count('queued', ...OPEN),
-  };
 }

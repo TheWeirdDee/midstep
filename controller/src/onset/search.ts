@@ -1,4 +1,5 @@
-import { completedOf, upperLimit, type OnsetMoment, type OnsetTally, type OnsetVerdict } from '@midstep/contract/onset';
+import { completedOf, upperLimit } from '@midstep/contract/moment';
+import type { OnsetMoment, OnsetTally, OnsetVerdict } from '@midstep/contract/onset';
 
 /**
  * Which copy to start next, and what may be said at the end. There is no I/O here and nothing is remembered: both are worked

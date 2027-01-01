@@ -3,16 +3,23 @@ import type {
   BatchView,
   JobDetail,
   JobSummary,
+  OnsetSummary,
+  OnsetView,
   PatchView,
   PointView,
   RepoView,
   SessionView,
   StepView,
 } from '@midstep/contract';
+import { describeOnset } from '@midstep/contract/moment';
+import { onsetDifferences, onsetVerdict } from '@midstep/contract/onset';
 import { summarize } from '@midstep/contract/outcome';
 import type { Db } from '../db/open.ts';
 import { notFound, VISITOR } from '../domain/core.ts';
-import type { AttemptRow, BatchRow, JobRow, PointRow, RepoRow, SessionRow, StepRow } from '../domain/rows.ts';
+import type { AttemptRow, BatchRow, JobRow, OnsetRow, OnsetRunRow, PointRow, RepoRow, SessionRow, StepRow } from '../domain/rows.ts';
+import type { Settled } from '../onset/guest.ts';
+import { progressOf } from '../onset/progress.ts';
+import type { Tally } from '../onset/search.ts';
 import { DEMO_PROBES, PROBES, printable } from '../replay/inspect.ts';
 import { countAttempts } from '../replay/outcome.ts';
 import { unusable } from '../retention/retention.ts';
@@ -20,6 +27,9 @@ import { unusable } from '../retention/retention.ts';
 export const iso = (at: number): string => new Date(at).toISOString();
 const DEMO_WORKFLOW = '.github/workflows/midstep-demo.yml';
 const isoOrNull = (at: number | null): string | null => (at === null ? null : iso(at));
+
+const parsed = <T>(schema: { parse: (value: unknown) => T }, json: string | null): T | null =>
+  json === null ? null : schema.parse(JSON.parse(json));
 
 /** Rows as the owner sees them. Provider ids never leave the controller. */
 export class Views {
@@ -94,6 +104,7 @@ export class Views {
       steps: steps.map((step) => this.step(step, now)),
       batches: batches.map((batch) => this.batch(batch)),
       sessions: sessions.map((session) => this.session(session)),
+      onsets: this.#onsets(job.id),
       published: this.#db.prepare('SELECT 1 FROM published_runs WHERE job_id = ?').get(job.id) !== undefined,
     };
   }
@@ -170,6 +181,58 @@ export class Views {
         log: a.log === null ? null : printable(a.log),
         logTruncated: a.log_truncated === 1,
       })),
+    };
+  }
+
+  #onsets(jobId: string): OnsetSummary[] {
+    const rows = this.#db.prepare('SELECT * FROM onset_searches WHERE job_id = ? ORDER BY created_at DESC').all(jobId) as OnsetRow[];
+    return rows.map((row) => {
+      const verdict = parsed(onsetVerdict, row.verdict_json);
+      return {
+        id: row.id,
+        stepId: row.step_id,
+        state: row.state,
+        createdAt: iso(row.created_at),
+        kind: verdict?.kind ?? null,
+        headline: verdict === null ? null : describeOnset(verdict).headline,
+      };
+    });
+  }
+
+  onset(search: OnsetRow): OnsetView {
+    const { moments, control, endMs } = progressOf(this.#db, search);
+    const runs = this.#db.prepare('SELECT * FROM onset_runs WHERE search_id = ? ORDER BY ordinal').all(search.id) as OnsetRunRow[];
+    const settled = runs.flatMap(({ settle_json }) => (settle_json === null ? [] : [JSON.parse(settle_json) as Settled]));
+    const stops = settled.map(({ stoppedMs }) => stoppedMs).sort((a, b) => a - b);
+    const shown = ({ open, ...tally }: Tally) => ({ ...tally, running: open });
+    return {
+      id: search.id,
+      jobId: search.job_id,
+      stepId: search.step_id,
+      state: search.state,
+      errorCode: search.error_code,
+      createdAt: iso(search.created_at),
+      finishedAt: isoOrNull(search.finished_at),
+      copies: search.copies,
+      maxRecordings: search.max_recordings,
+      settle: search.settle,
+      recordings: runs
+        .filter(({ kind }) => kind === 'recording')
+        .map((run) => ({ state: run.state, exitCode: run.exit_code, runMs: run.run_ms })),
+      moments: moments.map(({ ordinal, atMs, untilMs, tally }) => ({ ordinal, atMs, untilMs, ...shown(tally) })),
+      control: shown(control),
+      endMs,
+      settled:
+        stops.length === 0
+          ? null
+          : {
+              copies: stops.length,
+              stoppedMs: stops[Math.ceil(stops.length / 2) - 1]!,
+              stoppedMsMax: stops.at(-1)!,
+              partial: settled.filter(({ partial }) => partial).length,
+            },
+      verdict: parsed(onsetVerdict, search.verdict_json),
+      differences: parsed(onsetDifferences, search.differences_json),
     };
   }
 

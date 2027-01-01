@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./moment": "./src/moment.ts",
     "./onset": "./src/onset.ts",
     "./outcome": "./src/outcome.ts",
     "./states": "./src/states.ts",

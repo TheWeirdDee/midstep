@@ -38,26 +38,28 @@ Public:
 
 For somebody who is signed in, about their own repositories only:
 
-| Request                                                                          | Does                                                                            |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `GET /api/me`, `POST /api/logout`                                                | The session                                                                     |
-| `GET /api/overview`                                                              | What is in use, the last failures that can still be opened, and the newest runs |
-| `GET /api/runs?q=…&outcome=…&page=…`, `GET /api/runs/KEY/jobs`                   | Workflow runs, 20 on a page, and the jobs of one                                |
-| `GET /api/jobs/ID`                                                               | One job with its steps, points and copies                                       |
-| `GET /api/points`                                                                | Every point that is kept                                                        |
-| `GET /api/cluster`                                                               | Machines, limits, and what could not be deleted yet                             |
-| `POST /api/jobs/ID/steps/STEP/inspect`                                           | Opens a copy of the failed machine                                              |
-| `GET /api/sessions/ID`, `POST …/probe`, `POST …/terminal-ticket`, `POST …/close` | Uses and ends that copy                                                         |
-| `GET /api/jobs/ID/commits`                                                       | The commits of the branch since the job's own, from GitHub                      |
-| `POST /api/jobs/ID/patches`, `GET /api/jobs/ID/patches/PATCH`                    | Checks a source change, and shows it again                                      |
-| `POST /api/jobs/ID/steps/STEP/replays`                                           | Runs a step again, 1 to 20 times                                                |
-| `GET /api/replays/ID`, `POST …/cancel`                                           | Follows and cancels the attempts                                                |
-| `POST` or `DELETE /api/jobs/ID/publish`                                          | Puts a run on the public page, or takes it off. Owners only                     |
-| `GET /api/github`, `GET /api/github/repositories/ID/workflows?branch=…`          | The App, the repositories that can be connected, and their workflow files       |
-| `GET` or `POST /api/repos`, `PATCH /api/repos/ID`                                | Connects a repository, and changes what is trusted and kept                     |
-| `GET /api/repos/ID/setup`, `POST …/check`                                        | What is missing for its jobs to be taken, and asks GitHub again                 |
+| Request                                                                          | Does                                                                             |
+| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `GET /api/me`, `POST /api/logout`                                                | The session                                                                      |
+| `GET /api/overview`                                                              | What is in use, the last failures that can still be opened, and the newest runs  |
+| `GET /api/runs?q=…&outcome=…&page=…`, `GET /api/runs/KEY/jobs`                   | Workflow runs, 20 on a page, and the jobs of one                                 |
+| `GET /api/jobs/ID`                                                               | One job with its steps, points and copies                                        |
+| `GET /api/points`                                                                | Every point that is kept                                                         |
+| `GET /api/cluster`                                                               | Machines, limits, and what could not be deleted yet                              |
+| `POST /api/jobs/ID/steps/STEP/inspect`                                           | Opens a copy of the failed machine                                               |
+| `GET /api/sessions/ID`, `POST …/probe`, `POST …/terminal-ticket`, `POST …/close` | Uses and ends that copy                                                          |
+| `GET /api/jobs/ID/commits`                                                       | The commits of the branch since the job's own, from GitHub                       |
+| `POST /api/jobs/ID/patches`, `GET /api/jobs/ID/patches/PATCH`                    | Checks a source change, and shows it again                                       |
+| `POST /api/jobs/ID/steps/STEP/replays`                                           | Runs a step again, 1 to 20 times                                                 |
+| `GET /api/replays/ID`, `POST …/cancel`                                           | Follows and cancels the attempts                                                 |
+| `POST /api/jobs/ID/steps/STEP/onsets`                                            | Looks for the [moment](onset.md) from which a flaky step could not pass any more |
+| `GET /api/onsets/ID`, `POST …/cancel`                                            | Follows and cancels that search                                                  |
+| `POST` or `DELETE /api/jobs/ID/publish`                                          | Puts a run on the public page, or takes it off. Owners only                      |
+| `GET /api/github`, `GET /api/github/repositories/ID/workflows?branch=…`          | The App, the repositories that can be connected, and their workflow files        |
+| `GET` or `POST /api/repos`, `PATCH /api/repos/ID`                                | Connects a repository, and changes what is trusted and kept                      |
+| `GET /api/repos/ID/setup`, `POST …/check`                                        | What is missing for its jobs to be taken, and asks GitHub again                  |
 
-Every change needs the session cookie, the header `X-Midstep-CSRF` with the token from `/api/me`, and an `Origin` that is the controller's own. Opening a copy and asking for replays also need an `Idempotency-Key`; repeating a request with the same key returns the first result, and using the key for something else is refused.
+Every change needs the session cookie, the header `X-Midstep-CSRF` with the token from `/api/me`, and an `Origin` that is the controller's own. Opening a copy, asking for replays and looking for a moment also need an `Idempotency-Key`; repeating a request with the same key returns the first result, and using the key for something else is refused.
 
 Errors have one form:
 

@@ -9,6 +9,7 @@ import {
   enrollRequest,
   jobEventRequest,
   liveReplayRequest,
+  onsetRequest,
   patchRequest,
   probeRequest,
   replayRequest,
@@ -26,7 +27,7 @@ import type { IdentityProvider } from '../auth/identity.ts';
 import { databaseHealthy } from '../db/open.ts';
 import { AppError, audit, notFound, safeEqual } from '../domain/core.ts';
 import { Repos } from '../domain/repos.ts';
-import type { BatchRow, JobRow, SessionRow } from '../domain/rows.ts';
+import type { BatchRow, JobRow, OnsetRow, SessionRow } from '../domain/rows.ts';
 import { Evidence } from '../evidence/evidence.ts';
 import { Setup } from '../github/setup.ts';
 import { parseDelivery, verifySignature } from '../github/webhook.ts';
@@ -155,6 +156,12 @@ export async function buildServer({ runtime, identity, commit = null, logger = f
     if (batch === undefined) throw notFound('The replay');
     jobFor(session, batch.job_id);
     return batch;
+  };
+  const onsetFor = (session: Session, id: string): OnsetRow => {
+    const search = db.prepare('SELECT * FROM onset_searches WHERE id = ?').get(id) as OnsetRow | undefined;
+    if (search === undefined) throw notFound('The search');
+    jobFor(session, search.job_id);
+    return search;
   };
   const sessionFor = (session: Session, id: string): SessionRow => {
     const row = db.prepare('SELECT * FROM inspection_sessions WHERE id = ?').get(id) as SessionRow | undefined;
@@ -286,6 +293,23 @@ export async function buildServer({ runtime, identity, commit = null, logger = f
     });
     return reply.status(202).send(views.batch(batchFor(session, id)));
   });
+  app.post('/api/jobs/:id/steps/:step/onsets', async (request, reply) => {
+    const session = writer(request);
+    const job = jobFor(session, param(request, 'id'));
+    const { copies, recordings, settle } = json(request, onsetRequest);
+    const id = runtime.onset.request({
+      jobId: job.id,
+      stepId: param(request, 'step'),
+      copies,
+      recordings,
+      intervalMs: null,
+      settle,
+      stop: 'write',
+      actor: session.user.id,
+      key: idempotencyKey(request),
+    });
+    return reply.status(202).send(views.onset(onsetFor(session, id)));
+  });
   app.post('/api/jobs/:id/patches', async (request, reply) => {
     const session = writer(request);
     const job = jobFor(session, param(request, 'id'));
@@ -314,6 +338,13 @@ export async function buildServer({ runtime, identity, commit = null, logger = f
     const { id } = batchFor(session, param(request, 'id'));
     runtime.replays.cancel(id, session.user.id);
     return views.batch(batchFor(session, id));
+  });
+  app.get('/api/onsets/:id', async (request) => views.onset(onsetFor(signedIn(request), param(request, 'id'))));
+  app.post('/api/onsets/:id/cancel', async (request) => {
+    const session = writer(request);
+    const { id } = onsetFor(session, param(request, 'id'));
+    runtime.onset.cancel(id, session.user.id);
+    return views.onset(onsetFor(session, id));
   });
   app.get('/api/sessions/:id', async (request) => views.session(sessionFor(signedIn(request), param(request, 'id'))));
   app.post('/api/sessions/:id/close', async (request) => {

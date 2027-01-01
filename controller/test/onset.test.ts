@@ -2,14 +2,15 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { onsetDifferences, onsetVerdict, type OnsetVerdict } from '@midstep/contract/onset';
+import { jobDetail } from '@midstep/contract';
+import { onsetDifferences, onsetVerdict, onsetView, type OnsetVerdict, type OnsetView } from '@midstep/contract/onset';
 import { afterEach, describe, expect, test } from 'vitest';
 import { openDatabase } from '../src/db/open.ts';
 import { AppError } from '../src/domain/core.ts';
 import type { JobRow, OnsetCaptureRow, OnsetRow, OnsetRunRow, StepRow } from '../src/domain/rows.ts';
 import type { OnsetRequest } from '../src/onset/onset.ts';
 import { differences, parseScene } from '../src/onset/scene.ts';
-import { Harness, type Options } from './harness.ts';
+import { Harness, OWNER, type Options } from './harness.ts';
 import { PretendSteps, type Plan } from './pretend-steps.ts';
 
 let h: Harness;
@@ -373,6 +374,60 @@ describe('next to everything else', () => {
     expect(ask(found, { key: 'the-same' })).toBe(id);
     expect(code({ key: 'the-same', copies: 7 })).toBe('idempotency_mismatch');
     expect(code({ key: 'another' })).toBe('queue_full');
+  });
+});
+
+describe('over HTTP', () => {
+  const key = { 'idempotency-key': 'a-key-of-sixteen-characters' };
+
+  test('an owner asks for a search, follows it, and finds it with the run', async () => {
+    const { job, failed } = await begin(flaky([false, true]));
+    const url = `/api/jobs/${job.id}/steps/${failed.id}/onsets`;
+    const asked = await h.write('POST', url, { copies: 6, recordings: 5 }, key);
+    expect(asked.statusCode).toBe(202);
+    const { id, ...rest } = onsetView.parse(asked.json());
+    expect(rest).toMatchObject({ state: 'queued', copies: 6, moments: [], verdict: null, settled: null, settle: 'guest' });
+    // Pressed twice, it is still one search.
+    expect((await h.write('POST', url, { copies: 6, recordings: 5 }, key)).json<OnsetView>().id).toBe(id);
+    await finish(id);
+    const answer = await h.get(`/api/onsets/${id}`);
+    const view = onsetView.parse(answer.json());
+    expect(view).toMatchObject({
+      state: 'completed',
+      endMs: 8000,
+      verdict: { kind: 'between' },
+      recordings: [{ state: 'passed' }, { exitCode: 7 }],
+    });
+    expect(view.moments).toHaveLength(16);
+    expect(view.settled).toMatchObject({ stoppedMs: 2.5, partial: 0 });
+    expect(view.differences!.processes.started).toEqual(['reporter']);
+    const { onsets } = jobDetail.parse((await h.get(`/api/jobs/${job.id}`)).json());
+    expect(onsets).toMatchObject([{ id, stepId: failed.id, state: 'completed', kind: 'between' }]);
+    expect(onsets[0]!.headline).toMatch(/^The pass was lost between 3\.\d\d s and 4\.\d\d s\.$/);
+    for (const { provider_id } of captures()) expect(answer.body).not.toContain(provider_id);
+  });
+
+  test('it can be canceled, and its numbers have limits', async () => {
+    const { job, failed } = await begin(flaky());
+    const url = `/api/jobs/${job.id}/steps/${failed.id}/onsets`;
+    for (const body of [{ copies: 0 }, { copies: 41 }, { recordings: 13 }, { settle: 'twice' }, { interval: 1 }]) {
+      expect((await h.write('POST', url, body, key)).statusCode).toBe(400);
+    }
+    const { id } = (await h.write('POST', url, {}, key)).json<OnsetView>();
+    expect((await h.write('POST', `/api/onsets/${id}/cancel`)).json()).toMatchObject({ state: 'canceled', errorCode: 'canceled_by_owner' });
+    await h.rounds();
+    await expectClean();
+  });
+
+  test('somebody else’s search looks like one that does not exist', async () => {
+    const found = await begin(flaky(), { env: { MIDSTEP_OWNER_GITHUB_IDS: `${OWNER},7` } });
+    const id = ask(found);
+    h.identity.who = { githubUserId: 7, login: 'second', repositories: null };
+    await h.signIn();
+    expect((await h.get(`/api/onsets/${id}`)).statusCode).toBe(404);
+    expect((await h.write('POST', `/api/onsets/${id}/cancel`)).statusCode).toBe(404);
+    expect((await h.write('POST', `/api/jobs/${found.job.id}/steps/${found.failed.id}/onsets`, {}, key)).statusCode).toBe(404);
+    expect(search(id).state).toBe('queued');
   });
 });
 

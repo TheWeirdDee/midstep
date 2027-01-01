@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { onsetSummary } from './onset.ts';
 import {
   ATTEMPT_STATES,
   BATCH_STATES,
@@ -183,6 +184,7 @@ export const jobDetail = z.strictObject({
   steps: z.array(stepView),
   batches: z.array(batchView),
   sessions: z.array(sessionView),
+  onsets: z.array(onsetSummary),
   published: z.boolean(),
 });
 export type JobDetail = z.infer<typeof jobDetail>;
