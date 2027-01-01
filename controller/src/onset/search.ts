@@ -166,6 +166,6 @@ export const CAPTURES_MAX = 16;
 export const INTERVAL_MIN_MS = 100;
 
 /** One capture at the start of the step and the rest spread over the time that it took in the job. */
-export function intervalFor(durationMs: number | null, captures: number): number {
-  return Math.max(INTERVAL_MIN_MS, Math.ceil((durationMs ?? 0) / Math.max(1, captures)));
+export function intervalFor(durationMs: number, captures: number): number {
+  return Math.max(INTERVAL_MIN_MS, Math.ceil(durationMs / Math.max(1, captures)));
 }

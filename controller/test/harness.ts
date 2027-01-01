@@ -1,7 +1,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import type { FastifyInstance, InjectOptions } from 'fastify';
 import { connect, type Client } from 'virtax';
-import { control, type Control, type FakeExec } from 'virtax/testing';
+import { control, type Control, type FakeExec, type FakeRan } from 'virtax/testing';
 import { BROKER_HEADERS, brokerSigningInput, type CheckpointResponse } from '@midstep/contract';
 import { buildServer } from '../src/api/server.ts';
 import type { Identity, IdentityProvider } from '../src/auth/identity.ts';
@@ -27,6 +27,7 @@ import { Runtime } from '../src/runtime.ts';
 import type { VirtaxPort } from '../src/virtax/port.ts';
 import { sdkPort } from '../src/virtax/sdk.ts';
 import { unavailablePort } from '../src/virtax/unavailable.ts';
+import type { PretendSteps } from './pretend-steps.ts';
 
 export const SECRET = {
   webhook: 'test-only-webhook-secret-0000000000000',
@@ -157,6 +158,8 @@ export interface Options {
   readonly connected?: boolean;
   readonly database?: string;
   readonly wrapPort?: (port: VirtaxPort) => VirtaxPort;
+  /** What happens in a machine in which a step is tracked, and in the copies that are taken of it meanwhile. */
+  readonly steps?: PretendSteps;
 }
 
 const text = new TextDecoder();
@@ -214,7 +217,8 @@ export class Harness {
       options.connected === false
         ? unavailablePort({ code: 'infra_not_approved', message: 'not approved' })
         : sdkPort(h.client, h.config.infra.namespace);
-    h.port = options.wrapPort?.(real) ?? real;
+    const carrying = options.steps?.carry(real) ?? real;
+    h.port = options.wrapPort?.(carrying) ?? carrying;
     h.db = openDatabase(options.database ?? ':memory:');
     await h.boot();
     return h;
@@ -222,7 +226,9 @@ export class Harness {
 
   /** Builds a controller on the same database and cluster, which is what a restart is. */
   async boot(): Promise<void> {
-    this.runtime = new Runtime({ db: this.db, config: this.config, clock: this.clock, port: this.port, github: this.github });
+    const { steps } = this.#options;
+    const onset = steps === undefined ? {} : { pause: steps.pause };
+    this.runtime = new Runtime({ db: this.db, config: this.config, clock: this.clock, port: this.port, github: this.github, onset });
     this.app = await buildServer({ runtime: this.runtime, identity: this.identity });
     if (this.#options.connected !== false) {
       await this.runtime.capabilities.refresh();
@@ -243,16 +249,19 @@ export class Harness {
     await this.app.close();
     this.runtime.replays.abortAll();
     this.runtime.inspections.abortAll();
+    this.runtime.onset.abortAll();
     await this.runtime.idle();
     await this.client.close();
     await this.cluster.close();
     this.db.close();
   }
 
-  #exec(exec: FakeExec): { output?: string; errors?: string; code: number } {
+  #exec(exec: FakeExec): FakeRan | Promise<FakeRan> {
     this.execs.push(exec);
     const custom = this.onExec?.(exec);
     if (custom !== undefined) return { code: 0, ...custom };
+    const tracked = this.#options.steps?.exec(exec.machine, exec.command);
+    if (tracked !== undefined) return tracked;
     const name = exec.command[0]?.split('/').at(-1);
     if (name === 'midstep-replay') {
       const result = this.replayResults.shift() ?? { exit: 1 };

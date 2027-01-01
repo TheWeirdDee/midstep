@@ -12,6 +12,7 @@ import { Checks } from './github/checks.ts';
 import type { GitHubApi } from './github/client.ts';
 import { Deliveries } from './github/deliveries.ts';
 import { Jobs } from './queue/jobs.ts';
+import { Onset, type OnsetOptions } from './onset/onset.ts';
 import { Ledger, type Purpose } from './queue/ledger.ts';
 import { Shares } from './queue/shares.ts';
 import { Forks } from './replay/forks.ts';
@@ -50,6 +51,7 @@ export class Runtime {
   readonly replays: Replays;
   readonly inspections: Inspections;
   readonly visitors: Visitors;
+  readonly onset: Onset;
   readonly jobs: Jobs;
   readonly deliveries: Deliveries;
   readonly checks: Checks;
@@ -64,7 +66,7 @@ export class Runtime {
   #nudged = false;
   #stopping = false;
 
-  constructor(deps: { db: Db; config: Config; clock: Clock; port: VirtaxPort; github: GitHubApi | null; log?: Log }) {
+  constructor(deps: { db: Db; config: Config; clock: Clock; port: VirtaxPort; github: GitHubApi | null; log?: Log; onset?: OnsetOptions }) {
     const { db, config, clock, port, github } = deps;
     const { limits } = config;
     this.db = db;
@@ -84,6 +86,13 @@ export class Runtime {
     this.checkpoints = new Checkpoints({ ...shared, ops: this.ops });
     this.replays = new Replays({ ...shared, forks: this.forks, capabilities: this.capabilities });
     this.inspections = new Inspections({ ...shared, forks: this.forks, capabilities: this.capabilities });
+    this.onset = new Onset({
+      ...shared,
+      ops: this.ops,
+      forks: this.forks,
+      capabilities: this.capabilities,
+      options: deps.onset ?? {},
+    });
     this.visitors = new Visitors({
       db,
       clock,
@@ -121,6 +130,8 @@ export class Runtime {
     if (!this.#stopping) {
       await this.#part('replays', () => this.replays.startQueued());
       await this.#part('sessions', () => this.inspections.startQueued());
+      // The last in the round, because it takes only what nobody else wants.
+      await this.#part('onset', () => this.onset.startQueued());
     }
     await this.#part('retention', () => this.retention.apply());
     // A machine takes seconds to stop, and nothing else in a round has to wait for that.
@@ -190,6 +201,7 @@ export class Runtime {
     await this.#ticking;
     this.replays.abortAll();
     this.inspections.abortAll();
+    this.onset.abortAll();
     await this.idle();
     for (const timer of this.#timers) clearInterval(timer);
     this.db.prepare('DELETE FROM leader WHERE owner = ?').run(this.#owner);
@@ -199,7 +211,8 @@ export class Runtime {
   async idle(): Promise<void> {
     // GitHub's lane goes first, because it can start a job.
     await this.#lanes.get('github');
-    await Promise.all([this.jobs.idle(), this.checkpoints.idle(), this.replays.idle(), this.inspections.idle(), ...this.#lanes.values()]);
+    const parts = [this.jobs, this.checkpoints, this.replays, this.inspections, this.onset];
+    await Promise.all([...parts.map((part) => part.idle()), ...this.#lanes.values()]);
   }
 
   /** Starts work next to the round, unless the last of its kind still goes on. */
@@ -246,6 +259,7 @@ export class Runtime {
     this.#log.warn({}, 'another controller holds the lock, so this one has stopped working');
     this.replays.abortAll();
     this.inspections.abortAll();
+    this.onset.abortAll();
   }
 
   /** What the last process left half done. Runs once, before any new work, and only by the leader. */
@@ -255,6 +269,7 @@ export class Runtime {
     this.jobs.recover();
     this.replays.recover();
     this.inspections.recover();
+    this.onset.recover();
     await this.capabilities.refresh();
   }
 
@@ -280,7 +295,8 @@ export class Runtime {
       case 'original':
         return this.jobs.isActive(holder);
       case 'replay': {
-        if (this.replays.isActive(holder)) return true;
+        // The runs of a search for a moment are copies that run a step too, and have the same purpose in the ledger.
+        if (this.replays.isActive(holder) || this.onset.holds(holder)) return true;
         const row = this.db.prepare('SELECT state FROM replay_attempts WHERE id = ?').get(holder) as Pick<AttemptRow, 'state'> | undefined;
         return row !== undefined && ['queued', 'launching', 'running'].includes(row.state);
       }

@@ -342,5 +342,5 @@ test('what the numbers say', () => {
 test('captures are spread over the time that the step took, and never come closer than the machine can bear', () => {
   expect(intervalFor(8000, 16)).toBe(500);
   expect(intervalFor(40, 16)).toBe(100);
-  expect(intervalFor(null, 16)).toBe(100);
+  expect(intervalFor(0, 16)).toBe(100);
 });

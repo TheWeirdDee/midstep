@@ -1,0 +1,90 @@
+import { z } from 'zod';
+import type { OnsetDifferences } from '@midstep/contract/onset';
+import { printable } from '../replay/inspect.ts';
+
+const FILES_SHOWN = 40;
+const OUTPUT_SHOWN = 2000;
+/** As many as the helper lists before it stops. See `show` in shim/bin/midstep-track. */
+const FILES_LISTED = 400;
+
+/** What was in a machine at one moment of a step, as far as it can be compared with another moment of the same run. */
+export const scene = z.strictObject({
+  processes: z.array(z.strictObject({ key: z.string(), name: z.string() })),
+  files: z.array(
+    z.strictObject({
+      path: z.string(),
+      type: z.string(),
+      /** Changes with every write. In a copy it is still the time of the original's last write. */
+      version: z.string(),
+      /** Whether it came into being after the step began. */
+      born: z.boolean(),
+      text: z.string().nullable(),
+    }),
+  ),
+  output: z.strictObject({ bytes: z.number(), tail: z.string() }),
+});
+export type Scene = z.infer<typeof scene>;
+
+const plain = (base64: string): string => printable(Buffer.from(base64, 'base64').toString('utf8'));
+
+/** Reads the answer of `midstep-track show`. Null when it is not whole. */
+export function parseScene(answer: string): Scene | null {
+  const records = answer.split('\0').map((record) => record.split('\t'));
+  const began = records.find(([kind]) => kind === 'end')?.[1];
+  if (began === undefined) return null;
+  const found: Scene = { processes: [], files: [], output: { bytes: 0, tail: '' } };
+  for (const [kind, ...fields] of records) {
+    if (kind === 'process') {
+      const [pid = '', start = '', name = ''] = fields;
+      found.processes.push({ key: `${pid}:${start}`, name: plain(name) });
+    } else if (kind === 'output') {
+      found.output = { bytes: Number(fields[0]), tail: plain(fields[1] ?? '') };
+    } else if (kind === 'file') {
+      const [type = '', size = '', written = '', born = '', text = '', path = ''] = fields;
+      // A file system that does not know when a file was made leaves this empty. Then it counts as new.
+      const isNew = !(Number.parseFloat(born) <= Number.parseFloat(began));
+      found.files.push({ path: plain(path), type, version: `${size}:${written}`, born: isNew, text: text === '' ? null : plain(text) });
+    }
+  }
+  return found;
+}
+
+/** Each name once, with how often it is there. */
+function counted(names: readonly string[]): string[] {
+  const times = new Map<string, number>();
+  for (const name of names) times.set(name, (times.get(name) ?? 0) + 1);
+  return [...times].map(([name, n]) => (n === 1 ? name : `${name} ×${n}`)).sort();
+}
+
+/** What changed between two moments of one run. It says what is different, and not what of it matters. */
+export function differences(before: Scene, after: Scene): OnsetDifferences {
+  const keys = (of: Scene) => new Set(of.processes.map(({ key }) => key));
+  const [had, has] = [keys(before), keys(after)];
+  const earlier = new Map(before.files.map((file) => [file.path, file]));
+  const later = new Set(after.files.map(({ path }) => path));
+  const files: OnsetDifferences['files'] = [];
+  for (const file of after.files) {
+    const old = earlier.get(file.path);
+    const directory = file.type === 'd';
+    // A directory also counts as written when something in it comes or goes, and that is listed by itself.
+    if (old === undefined ? directory && !file.born : directory || old.version === file.version) continue;
+    const change = old === undefined && file.born ? 'created' : 'changed';
+    files.push({ path: file.path, change, directory, before: old?.text ?? null, after: file.text });
+  }
+  for (const file of before.files) {
+    if (later.has(file.path) || (file.type === 'd' && !file.born)) continue;
+    files.push({ path: file.path, change: 'removed', directory: file.type === 'd', before: file.text, after: null });
+  }
+  files.sort((a, b) => a.path.localeCompare(b.path, 'en'));
+  const printed = Math.max(0, after.output.bytes - before.output.bytes);
+  const output = printed === 0 ? '' : after.output.tail.slice(-Math.min(printed, OUTPUT_SHOWN));
+  return {
+    processes: {
+      started: counted(after.processes.filter(({ key }) => !had.has(key)).map(({ name }) => name)),
+      ended: counted(before.processes.filter(({ key }) => !has.has(key)).map(({ name }) => name)),
+    },
+    files: files.slice(0, FILES_SHOWN),
+    output,
+    partial: files.length > FILES_SHOWN || printed > OUTPUT_SHOWN || Math.max(before.files.length, after.files.length) >= FILES_LISTED,
+  };
+}
