@@ -1,0 +1,27 @@
+#!/bin/bash
+# draw: a step that decides by chance how it ends, at a moment that it does not show, and only ends much later.
+set -eu
+note() { # the true moment, for a reader that is not the search. A step of somebody else has nothing like this
+  read -r up _ </proc/uptime
+  echo "$up" >/run/midstep/driver/truth
+}
+byte() { od -An -N1 -tu1 /dev/urandom | tr -d ' '; }
+
+echo 'draw: working'
+# Between 3.0 and 5.5 seconds, another one in every run.
+hundredths=$((300 + $(byte) % 250))
+for ((i = 0; i < hundredths / 10; i++)); do sleep 0.1; done
+
+half=$(($(byte) % 2))
+note
+echo "$half" >/work/drawn
+
+for i in 1 2 3; do
+  sleep 1
+  echo "draw: still working ($i)"
+done
+if [[ $(</work/drawn) == 0 ]]; then
+  echo 'draw: the result is wrong'
+  exit 7
+fi
+echo 'draw: the result is right'

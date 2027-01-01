@@ -44,10 +44,24 @@ if (open my $conf, '<', ($home // '') . '/etc/shim.conf') {
   while (<$conf>) { $state = $1 if /^state=(.*)$/ }
 }
 
-# Milliseconds that never go backwards. Without the module there is only the kernel's uptime, in steps of ten.
-my $fine = eval { require Time::HiRes; Time::HiRes::clock_gettime(Time::HiRes::CLOCK_MONOTONIC()); 1 };
+# Milliseconds that never go backwards. The module for them is not in the perl that is always there, so the kernel is asked
+# directly (clock_gettime, whose number is another one on each kind of processor). Where that is not known there is only
+# the kernel's uptime, in steps of ten.
+my $gettime = { 'x86_64' => 228, 'aarch64' => 113 }->{machine()};
+sub machine {
+  # uname: six fields of 65 bytes each, and the fifth is the machine.
+  my $fields = "\0" x 390;
+  for my $number (63, 160) {
+    return unpack 'x260 Z65', $fields if syscall($number, $fields) == 0 && $fields =~ /^Linux\0/;
+  }
+  return '';
+}
 sub now {
-  return 1000 * Time::HiRes::clock_gettime(Time::HiRes::CLOCK_MONOTONIC()) if $fine;
+  if ($gettime) {
+    my $time = pack 'q2', 0, 0;
+    my ($seconds, $nanos) = syscall($gettime, 1, $time) == 0 ? unpack('q2', $time) : ();
+    return 1000 * $seconds + $nanos / 1e6 if $seconds;
+  }
   open my $up, '<', '/proc/uptime' or return 0;
   return 1000 * (split ' ', <$up>)[0];
 }
@@ -82,13 +96,16 @@ for (my $up = getppid; $up > 1 && !$ours{$up}; ) {
   $ours{$up} = 1;
   $up = $above->{parent};
 }
+my %kernel;
 sub processes {
   my %found;
   opendir my $proc, '/proc' or die "no /proc\n";
   for my $pid (grep { /^\d+$/ } readdir $proc) {
-    next if $ours{$pid};
+    next if $ours{$pid} || $kernel{$pid};
     my $one = status("/proc/$pid") or next;
-    next if $one->{state} =~ /[ZX]/ || $one->{flags} & $KERNEL_THREAD || $one->{start} < $first->{start};
+    # There are many of these, and none of them ever becomes a program.
+    if ($one->{flags} & $KERNEL_THREAD) { $kernel{$pid} = 1; next }
+    next if $one->{state} =~ /[ZX]/ || $one->{start} < $first->{start};
     $found{$pid} = $one;
   }
   # How far below the top each is, for the order in which they are stopped.
@@ -121,15 +138,17 @@ sub stop {
     my $found = processes();
     my @new = grep { !exists $stopped{$_} && !still_before($_, $found) } keys %$found;
     return 1 if !@new;
-    my ($level) = sort { $a <=> $b } map { $found->{$_}{depth} } @new;
-    for my $pid (grep { $found->{$_}{depth} == $level } @new) {
-      $stopped{$pid} = $level if kill 'STOP', $pid;
+    my %level;
+    push @{$level{$found->{$_}{depth}}}, $_ for @new;
+    for my $depth (sort { $a <=> $b } keys %level) {
+      my @moving = grep { kill('STOP', $_) && defined($stopped{$_} = $depth) } @{$level{$depth}};
+      my $until = now() + $STILL_MS;
+      while (@moving = grep { !still($_) } @moving) {
+        return 0 if now() > $until;
+        pause(0.1);
+      }
     }
-    my $until = now() + $STILL_MS;
-    while (my @moving = grep { !still($_) } keys %stopped) {
-      return 0 if now() > $until;
-      pause(0.2);
-    }
+    # Those that were started while this went on are found in the next pass. In the last one there are none.
   }
 }
 # Stopped by somebody else, perhaps by the step itself. It stays as it is, also when the others go on.

@@ -1,0 +1,11 @@
+#!/bin/bash
+# always-fails: nothing is left to chance. What is wrong was wrong before the step began.
+set -eu
+read -r up _ </proc/uptime
+echo "$up" >/run/midstep/driver/truth
+for i in 1 2 3 4; do
+  sleep 1
+  echo "always-fails: working ($i)"
+done
+echo 'always-fails: this never works'
+exit 1

@@ -1,0 +1,37 @@
+#!/bin/bash
+# lock: two processes look whether a lock is there, and take it if it is not. That is two steps, so both can come to have
+# it. The one that came second finds its work spoiled, and says so only when everything is over.
+set -eu
+lock=/work/lock
+note() { # the true moment, for a reader that is not the search: when the first one has looked
+  read -r up _ </proc/uptime
+  (set -C && echo "$up" >/run/midstep/driver/truth) 2>/dev/null || true
+}
+nap() { sleep "0.$(printf %03d $(($(od -An -N2 -tu2 /dev/urandom | tr -d ' ') % $1)))"; }
+
+worker() {
+  sleep 4
+  nap 60
+  while [[ -e $lock ]]; do sleep 0.05; done
+  note
+  sleep 0.02
+  mkdir -p "$lock" # says nothing when it is there by now, which is the mistake
+  echo "$1" >"$lock/owner"
+  sleep 0.5
+  # Whoever finds the name of another one in its lock was not alone.
+  [[ $(cat "$lock/owner" 2>/dev/null) == "$1" ]] || touch "/work/spoiled-$1"
+  rm -rf "$lock"
+}
+
+echo 'lock: two processes start'
+worker one &
+first=$!
+worker two &
+second=$!
+wait "$first" "$second"
+sleep 2
+if compgen -G '/work/spoiled-*' >/dev/null; then
+  echo 'lock: two had the lock at the same time'
+  exit 1
+fi
+echo 'lock: one after the other'

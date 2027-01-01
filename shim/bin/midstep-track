@@ -84,13 +84,17 @@ case ${1-} in
     done
     printf 'output\t%s\t%s\0' "$(stat -c %s "$track/out" 2>/dev/null || echo 0)" "$(tail -c 2048 "$track/out" 2>/dev/null | base64 -w0)"
     # What was written since the step began. The time of a file is the one it was written at, also in a copy.
+    # Their birth is asked of `stat`, because the `find` of Debian 12 does not know it.
     timeout 20 find / \( -path /proc -o -path /sys -o -path /dev -o -path "$state" -o -path "$home" \) -prune -o \
-      -newer "$track/began" \( -type f -o -type d -o -type l -o -type p -o -type s \) -printf '%y\t%s\t%T@\t%B@\t%p\0' 2>/dev/null |
-      head -z -n 400 | while IFS=$'\t' read -r -d '' type size written born path; do
-      text=''
-      [[ $type == f ]] && ((size > 0 && size <= 256)) && text=$(base64 -w0 -- "$path" 2>/dev/null)
-      printf 'file\t%s\t%s\t%s\t%s\t%s\t%s\0' "$type" "$size" "$written" "$born" "$text" "$(printf %s "$path" | base64 -w0)"
-    done
+      -newer "$track/began" \( -type f -o -type d -o -type l -o -type p -o -type s \) -print0 2>/dev/null |
+      head -z -n 400 | xargs -0 -r stat --printf '%f\t%s\t%.Y\t%.W\t%n\0' 2>/dev/null |
+      while IFS=$'\t' read -r -d '' mode size written born path; do
+        text=''
+        case $mode in 8???) type=f ;; 4???) type=d ;; a???) type=l ;; c???) type=s ;; *) type=p ;; esac
+        [[ $born == [1-9]* ]] || born='-'
+        [[ $type == f ]] && ((size > 0 && size <= 256)) && text=$(base64 -w0 -- "$path" 2>/dev/null)
+        printf 'file\t%s\t%s\t%s\t%s\t%s\t%s\0' "$type" "$size" "$written" "$born" "$text" "$(printf %s "$path" | base64 -w0)"
+      done
     printf 'end\t%s\0' "$(stat -c %.Y "$track/began")"
     ;;
   *) refuse 'unknown question' ;;

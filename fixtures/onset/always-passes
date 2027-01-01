@@ -1,0 +1,8 @@
+#!/bin/bash
+# always-passes: a failure that does not come back, however often the step runs again. There is no moment in it.
+set -eu
+for i in 1 2 3 4; do
+  sleep 1
+  echo "always-passes: working ($i)"
+done
+echo 'always-passes: nothing is wrong'

@@ -1,0 +1,53 @@
+#!/usr/bin/perl
+# race: two workers each add one to a counter, five seconds after the start. Each reads it, works for a moment and writes
+# it. When both have read it before one has written, one of the two is lost. Nobody looks at the counter until two seconds
+# later.
+use strict;
+use warnings;
+
+my $counter = '/work/counter';
+my $truth = '/run/midstep/driver/truth';
+$| = 1;
+
+# Seconds since the machine started, from the kernel itself (clock_gettime on x86_64): the module for it is not everywhere.
+sub now { my $time = pack 'q2', 0, 0; syscall(228, 1, $time); my ($s, $ns) = unpack 'q2', $time; return $s + $ns / 1e9 }
+sub nap { select undef, undef, undef, $_[0] }
+sub chance { open my $file, '<:raw', '/dev/urandom' or die; sysread $file, my $bytes, 4; return unpack('L', $bytes) / 2**32 }
+sub get { open my $file, '<', $_[0] or die "race: $_[0]: $!\n"; my $n = <$file>; return 0 + $n }
+sub put { open my $file, '>', $_[0] or die "race: $_[0]: $!\n"; print $file "$_[1]\n" }
+# The true moment, for a reader that is not the search: when the first of the two has read.
+sub note {
+  open my $up, '<', '/proc/uptime' or return;
+  my ($now) = split ' ', <$up>;
+  sysopen my $file, $truth, 0301, 0644 or return;    # the first one only: O_CREAT, O_EXCL, O_WRONLY
+  print $file "$now\n";
+}
+
+put($counter, 0);
+print "race: two workers start\n";
+my $meet = now() + 5;
+my @workers;
+for my $worker (0, 1) {
+  my $pid = fork // die "race: fork: $!\n";
+  if (!$pid) {
+    nap(0.05) while now() < $meet - 0.1;
+    nap(0.001) while now() < $meet;
+    # How far the two are apart is a matter of chance, and so is which one is first. It is drawn here and not before: with
+    # numbers that were seeded at the start, every copy of this moment would have the same ones.
+    my $until = now() + 0.012 * chance();
+    1 while now() < $until;
+    note();
+    my $n = get($counter);
+    $until = now() + 0.003;
+    1 while now() < $until;
+    put($counter, $n + 1);
+    exit 0;
+  }
+  push @workers, $pid;
+}
+waitpid $_, 0 for @workers;
+print "race: both workers are done\n";
+sleep 2;
+my $sum = get($counter);
+print "race: the counter is $sum\n";
+if ($sum != 2) { print "race: an update was lost\n"; exit 1 }

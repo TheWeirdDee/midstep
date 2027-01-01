@@ -41,7 +41,7 @@ export function parseScene(answer: string): Scene | null {
       found.output = { bytes: Number(fields[0]), tail: plain(fields[1] ?? '') };
     } else if (kind === 'file') {
       const [type = '', size = '', written = '', born = '', text = '', path = ''] = fields;
-      // A file system that does not know when a file was made leaves this empty. Then it counts as new.
+      // A file system that does not know when a file was made says nothing here. Then it counts as new.
       const isNew = !(Number.parseFloat(born) <= Number.parseFloat(began));
       found.files.push({ path: plain(path), type, version: `${size}:${written}`, born: isNew, text: text === '' ? null : plain(text) });
     }
