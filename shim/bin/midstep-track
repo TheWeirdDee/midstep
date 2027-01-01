@@ -1,0 +1,97 @@
+#!/bin/bash -p
+# midstep-track start --step N --timeout SECONDS    starts a recorded step and comes back while it runs
+# midstep-track look                                says how far it is
+# midstep-track wait SECONDS                        the same, but waits for the end for so long at most
+# midstep-track output                              what the step has printed so far
+# midstep-track show                                what there is in the machine, to be compared with another copy of it
+#
+# For a machine that is captured while the step runs. What a copy of it has is its processes and its files, and not the
+# connection through which somebody asked for the step. So the step runs in a session of its own, prints into a file, and
+# how it ended is in another one, which is complete as soon as it is there. Whoever wants to know asks for it.
+set -uo pipefail
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+self=$(cd "${BASH_SOURCE[0]%/*}" && pwd)/${BASH_SOURCE[0]##*/}
+home=${self%/bin/*}
+state=/run/midstep
+while IFS='=' read -r key value; do
+  [[ $key == state ]] && state=$value
+done <"$home/etc/shim.conf"
+track=$state/track
+
+refuse() {
+  echo "midstep-track: $1" >&2
+  exit 3
+}
+now() { # milliseconds since the machine started. A copy goes on counting where its original was
+  local up
+  read -r up _ </proc/uptime
+  up=${up/./}
+  echo $((10#$up * 10))
+}
+since() { echo $(($(now) - $(<"$track/began"))); }
+
+look() {
+  [[ -s $track/began ]] || refuse 'nothing was started here'
+  if [[ -e $track/ended ]]; then
+    cat "$track/ended"
+  else
+    echo "at=$(since)"
+  fi
+}
+
+case ${1-} in
+  start)
+    [[ ${2-} == --step && ${3-} =~ ^[1-9][0-9]{0,3}$ && ${4-} == --timeout && ${5-} =~ ^[1-9][0-9]{0,3}$ ]] || refuse 'bad arguments'
+    (umask 077 && mkdir "$track") 2>/dev/null || refuse 'this machine was already used'
+    setsid "$self" run "$3" "$5" </dev/null >/dev/null 2>&1 &
+    for ((i = 0; i < 500; i++)); do
+      [[ -s $track/began ]] && break
+      sleep 0.01
+    done
+    look
+    ;;
+  run)
+    umask 077
+    echo "$$" >"$track/pid"
+    now >"$track/began.new" && mv "$track/began.new" "$track/began"
+    "$home/bin/midstep-replay" --step "$2" --timeout "$3" >"$track/out" 2>"$track/err"
+    # The last line that the replay helper writes is the result. The step has no way to write there.
+    { echo "at=$(since)" && tail -n 1 "$track/err"; } >"$track/ended.new" && mv "$track/ended.new" "$track/ended"
+    ;;
+  look) look ;;
+  wait)
+    [[ ${2-} =~ ^[1-9][0-9]{0,2}$ ]] || refuse 'bad time'
+    for ((i = 0; i < $2 * 5; i++)); do
+      [[ -e $track/ended ]] && break
+      sleep 0.2
+    done
+    look
+    ;;
+  output) cat "$track/out" ;;
+  show)
+    # Records end in a zero byte, because a file name may have anything else in it. What is text in them is in base64.
+    [[ -s $track/began ]] || refuse 'nothing was started here'
+    for dir in /proc/[0-9]*; do
+      pid=${dir#/proc/}
+      { stat=$(<"$dir/stat"); } 2>/dev/null || continue
+      name=${stat#*(} name=${name%)*}
+      read -ra field <<<"${stat##*) }"
+      [[ ${field[0]} == [ZX] ]] && continue # it has ended
+      ((field[6] & 0x200000)) && continue   # a kernel thread
+      ((pid == $$ || field[1] == $$)) && continue
+      # Names, not arguments: an argument can be a credential.
+      printf 'process\t%s\t%s\t%s\0' "$pid" "${field[19]}" "$(printf %s "$name" | base64 -w0)"
+    done
+    printf 'output\t%s\t%s\0' "$(stat -c %s "$track/out" 2>/dev/null || echo 0)" "$(tail -c 2048 "$track/out" 2>/dev/null | base64 -w0)"
+    # What was written since the step began. The time of a file is the one it was written at, also in a copy.
+    timeout 20 find / \( -path /proc -o -path /sys -o -path /dev -o -path "$state" -o -path "$home" \) -prune -o \
+      -newer "$track/began" \( -type f -o -type d -o -type l -o -type p -o -type s \) -printf '%y\t%s\t%T@\t%B@\t%p\0' 2>/dev/null |
+      head -z -n 400 | while IFS=$'\t' read -r -d '' type size written born path; do
+      text=''
+      [[ $type == f ]] && ((size > 0 && size <= 256)) && text=$(base64 -w0 -- "$path" 2>/dev/null)
+      printf 'file\t%s\t%s\t%s\t%s\t%s\t%s\0' "$type" "$size" "$written" "$born" "$text" "$(printf %s "$path" | base64 -w0)"
+    done
+    printf 'end\t%s\0' "$(stat -c %.Y "$track/began")"
+    ;;
+  *) refuse 'unknown question' ;;
+esac

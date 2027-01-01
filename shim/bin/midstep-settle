@@ -1,0 +1,307 @@
+#!/usr/bin/perl
+# midstep-settle [--stop never|write|all]    makes the memory of the tracked step as quick as it was in the original
+# midstep-settle --hold                      stops the processes of the step and leaves them stopped, to be looked at
+#
+# A machine that was started from a point has all its memory, but each page is only fetched when something touches it, and
+# copied when something writes to it. To the programs in it that is time that passes at places where none passed before,
+# and who wins a race can hang on that alone. So every page that the step's processes have is touched once, here, before
+# they come to it: read, and if it is theirs alone to write, written with what is in it already.
+#
+# Writing back what was read a moment ago is only right while nobody else can write in between. So that is only done when
+# every thread of every one of these processes is stopped and seen to be stopped (state T), and never with memory that is
+# shared with a process outside, or that the kernel itself may be writing to for a request that is still open.
+#
+#   --stop never   reads while the step runs, and writes nothing
+#   --stop write   reads while it runs, then stops it for as long as the writing takes (this is the default)
+#   --stop all     stops it first, so that it does nothing at all until its memory is ready
+#
+# A stop is not free either. The clock goes on, so a timer that runs out meanwhile fires as soon as the process goes on,
+# and some calls, such as epoll_wait, then return early with EINTR. How long the stop was is part of the result.
+#
+# It needs nothing but the perl that every Debian and Ubuntu has, and root.
+use strict;
+use warnings;
+no warnings 'portable';    # 64-bit addresses
+
+$ENV{PATH} = '/usr/sbin:/usr/bin:/sbin:/bin';
+my $READ_MS = 5000;     # the longest that is spent on reading
+my $STOP_MS = 1000;     # the longest that the step is stopped
+my $STILL_MS = 100;     # how long one process may take to come to a stop
+my $TRIES = 5;
+my $CHUNK = 256 * 1024;
+my $KERNEL_THREAD = 0x200000;
+
+my ($mode, $hold) = ('write', 0);
+while (defined(my $option = shift @ARGV)) {
+  if ($option eq '--hold') { $hold = 1 }
+  elsif ($option eq '--stop' && @ARGV && $ARGV[0] =~ /^(never|write|all)$/) { $mode = $1; shift @ARGV }
+  else { print STDERR "midstep-settle: bad arguments\n"; exit 3 }
+}
+
+my ($home) = $0 =~ m{^(.*)/bin/[^/]*$};
+my $state = '/run/midstep';
+if (open my $conf, '<', ($home // '') . '/etc/shim.conf') {
+  while (<$conf>) { $state = $1 if /^state=(.*)$/ }
+}
+
+# Milliseconds that never go backwards. Without the module there is only the kernel's uptime, in steps of ten.
+my $fine = eval { require Time::HiRes; Time::HiRes::clock_gettime(Time::HiRes::CLOCK_MONOTONIC()); 1 };
+sub now {
+  return 1000 * Time::HiRes::clock_gettime(Time::HiRes::CLOCK_MONOTONIC()) if $fine;
+  open my $up, '<', '/proc/uptime' or return 0;
+  return 1000 * (split ' ', <$up>)[0];
+}
+sub pause { select undef, undef, undef, $_[0] / 1000 }
+
+sub slurp {
+  open my $file, '<:raw', $_[0] or return undef;
+  local $/;
+  return scalar <$file>;
+}
+# The name of a program can have brackets and spaces in it, so the fields are counted from the last bracket.
+sub status {
+  my $text = slurp("$_[0]/stat") // return undef;
+  my @field = split ' ', substr($text, rindex($text, ')') + 2);
+  return undef if @field < 20;
+  return { state => $field[0], parent => $field[1], flags => $field[6], start => $field[19] };
+}
+
+# The processes of the step: all that were started since it began, whoever their parent is now. Also those that an older
+# service started to work for the step, such as a database for its connection. Not this one, nor who started it.
+chomp(my $tracker = slurp("$state/track/pid") // '');
+my $first = $tracker =~ /^\d+$/ ? status("/proc/$tracker") : undef;
+if (!defined $first) {
+  # The step has ended already, so there is nothing to make ready.
+  print result(processes => 0);
+  exit 0;
+}
+my %ours = ($$ => 1);
+for (my $up = getppid; $up > 1 && !$ours{$up}; ) {
+  my $above = status("/proc/$up") or last;
+  last if $above->{start} < $first->{start};
+  $ours{$up} = 1;
+  $up = $above->{parent};
+}
+sub processes {
+  my %found;
+  opendir my $proc, '/proc' or die "no /proc\n";
+  for my $pid (grep { /^\d+$/ } readdir $proc) {
+    next if $ours{$pid};
+    my $one = status("/proc/$pid") or next;
+    next if $one->{state} =~ /[ZX]/ || $one->{flags} & $KERNEL_THREAD || $one->{start} < $first->{start};
+    $found{$pid} = $one;
+  }
+  # How far below the top each is, for the order in which they are stopped.
+  for my $pid (keys %found) {
+    my ($depth, $up) = (0, $found{$pid}{parent});
+    while ($found{$up} && $depth < 1000) { $depth++; $up = $found{$up}{parent} }
+    $found{$pid}{depth} = $depth;
+  }
+  return \%found;
+}
+
+# Whether every thread of it is stopped. One that has ended meanwhile is as still as can be.
+sub still {
+  my ($pid) = @_;
+  opendir my $tasks, "/proc/$pid/task" or return 1;
+  for my $task (grep { /^\d+$/ } readdir $tasks) {
+    my $one = status("/proc/$pid/task/$task") or next;
+    return 0 if $one->{state} !~ /[TZX]/;
+  }
+  return 1;
+}
+
+my %stopped;    # what we stopped, and so have to let go again, with how deep it is
+my $stopped_at;
+# From the top down, each level only when the one above it stands still. A parent that is told of stopped children, as a
+# shell with job control and `runuser` are, would otherwise act on it.
+sub stop {
+  $stopped_at //= now();
+  while (1) {
+    my $found = processes();
+    my @new = grep { !exists $stopped{$_} && !still_before($_, $found) } keys %$found;
+    return 1 if !@new;
+    my ($level) = sort { $a <=> $b } map { $found->{$_}{depth} } @new;
+    for my $pid (grep { $found->{$_}{depth} == $level } @new) {
+      $stopped{$pid} = $level if kill 'STOP', $pid;
+    }
+    my $until = now() + $STILL_MS;
+    while (my @moving = grep { !still($_) } keys %stopped) {
+      return 0 if now() > $until;
+      pause(0.2);
+    }
+  }
+}
+# Stopped by somebody else, perhaps by the step itself. It stays as it is, also when the others go on.
+my %before;
+sub still_before {
+  my ($pid, $found) = @_;
+  $before{$pid} //= $found->{$pid}{state} eq 'T' && still($pid) ? 1 : 0;
+  return $before{$pid};
+}
+# From the bottom up, so that no parent runs while a child of it still counts as stopped.
+sub go_on {
+  for my $pid (sort { $stopped{$b} <=> $stopped{$a} } keys %stopped) { kill 'CONT', $pid }
+  my $took = defined $stopped_at ? now() - $stopped_at : 0;
+  (%stopped, %before) = ();
+  $stopped_at = undef;
+  return $took;
+}
+$SIG{$_} = sub { go_on(); exit 4 } for qw(INT TERM HUP PIPE);
+
+my ($page) = map { $_->[1] } grep { $_->[0] == 6 } auxiliary();
+$page ||= 4096;
+sub auxiliary {
+  my @value = unpack 'J*', slurp('/proc/self/auxv') // '';
+  return map { [@value[2 * $_, 2 * $_ + 1]] } 0 .. int(@value / 2) - 1;
+}
+
+# The pages that a process has now, as runs of addresses. With `own`, only those that it alone may write to and that are
+# no part of a file: writing to any other would give the process a page that it does not have.
+sub runs {
+  my ($pid, $own) = @_;
+  my $maps = slurp("/proc/$pid/maps") // return;
+  open my $pagemap, '<:raw', "/proc/$pid/pagemap" or return;
+  my @runs;
+  for my $line (split /\n/, $maps) {
+    my ($from, $to, $mode, $name) = $line =~ /^([0-9a-f]+)-([0-9a-f]+) (\S{4}) \S+ \S+ \d+\s*(.*)$/ or next;
+    next if $mode !~ /^r/ || ($own && $mode !~ /^rw.p/);
+    # Memory of a device can do something when it is read, and the kernel's own pages are not the process's.
+    next if $name =~ m{^/dev/(?!shm/|zero)} || $name =~ /^\[(vvar|vsyscall|vdso)/;
+    ($from, $to) = (hex $from, hex $to);
+    my $pages = ($to - $from) / $page;
+    # A program can set aside far more than it uses. To look through that takes longer than it is worth.
+    if ($pages > 4 * 1024 * 1024) { $main::skipped++; next }
+    sysseek $pagemap, 8 * $from / $page, 0 or next;
+    my ($entries, $got) = ('', 0);
+    while ($got < 8 * $pages) {
+      my $n = sysread $pagemap, $entries, 8 * $pages - $got, $got or last;
+      $got += $n;
+    }
+    my ($start, $at) = (undef, $from);
+    for my $entry (unpack 'Q*', $entries) {
+      # Bit 63: it is there. Bit 61: it belongs to a file or to shared memory.
+      my $wanted = $entry >> 63 && !($own && $entry >> 61 & 1);
+      if ($wanted) { $start //= $at }
+      elsif (defined $start) { push @runs, [$start, $at]; $start = undef }
+      $at += $page;
+    }
+    push @runs, [$start, $at] if defined $start;
+  }
+  return @runs;
+}
+
+# Goes through the runs of one process. True when it got to the end in time.
+sub touch {
+  my ($pid, $runs, $write, $until) = @_;
+  open my $memory, $write ? '+<:raw' : '<:raw', "/proc/$pid/mem" or return 1;
+  my $count = 0;
+  for my $run (@$runs) {
+    my ($at, $to) = @$run;
+    while ($at < $to) {
+      return 0 if now() > $until;
+      my $size = $to - $at < $CHUNK ? $to - $at : $CHUNK;
+      my $n = sysseek($memory, $at, 0) ? sysread $memory, my $bytes, $size : undef;
+      # Gone meanwhile, or not to be read after all.
+      if (!$n) { $at += $page; next }
+      if ($write) {
+        sysseek $memory, $at, 0;
+        $n = syswrite $memory, $bytes, $n;
+        if (!$n) { $at += $page; next }
+        $main::written += $n / $page;
+      } else {
+        $main::read += $n / $page;
+      }
+      $at += $n;
+    }
+  }
+  return 1;
+}
+
+# A request to read into memory that the kernel finishes by itself, while the process that made it is stopped. What it
+# writes there could be lost, so nothing is written back to such a process. Calls that wait are no danger: a thread is not
+# seen as stopped before its call is over.
+sub open_requests {
+  my ($pid) = @_;
+  return 1 if (slurp("/proc/$pid/maps") // '') =~ m{/\[aio\]|\[io_uring\]};
+  opendir my $files, "/proc/$pid/fd" or return 1;
+  for my $file (readdir $files) {
+    my $to = readlink "/proc/$pid/fd/$file" // next;
+    return 1 if $to =~ /io_uring|userfaultfd/;
+  }
+  return 0;
+}
+
+our ($read, $written, $skipped) = (0, 0, 0);
+sub result {
+  my %said = (mode => $mode, processes => 0, read => 0, written => 0, read_ms => 0, stopped_ms => 0, tries => 0, partial => 0, skipped => 0, disturbed => 0, @_);
+  my @order = qw(mode processes read written read_ms stopped_ms tries partial skipped disturbed);
+  return 'midstep-settle-result ' . join(' ', map { "$_=" . ($said{$_} =~ /\./ ? sprintf '%.1f', $said{$_} : $said{$_}) } @order) . "\n";
+}
+
+if ($hold) {
+  for (1 .. $TRIES) {
+    exit 0 if stop();
+    go_on();
+    pause(5);
+  }
+  print STDERR "midstep-settle: the step could not be stopped\n";
+  exit 4;
+}
+
+# The first pass through a piece of this program costs as much as any other first touch. It is made here, on memory of our
+# own that nothing changes, and not while the step is stopped.
+{
+  my $practice = 'x' x (4 * $page);
+  my $at = unpack 'J', pack 'p', $practice;
+  touch($$, [[$at, $at + length $practice]], 1, now() + 100);
+  runs($$, 1);
+  open_requests($$);
+  ($read, $written, $skipped) = (0, 0, 0);
+}
+
+my %said = (tries => 0);
+my $ok = eval {
+  my $halted = 0;
+  my $halt = sub {
+    for my $try (1 .. $TRIES) {
+      $said{tries} = $try;
+      return $halted = 1 if stop();
+      # Something in it cannot be stopped just now, such as a process that waits for a child to become another program.
+      go_on();
+      pause(5);
+    }
+    return 0;
+  };
+  $halt->() if $mode eq 'all';
+
+  my $began = now();
+  my $found = processes();
+  $said{processes} = keys %$found;
+  for my $pid (sort { $a <=> $b } keys %$found) {
+    $said{partial} = 1 if !touch($pid, [runs($pid, 0)], 0, $began + $READ_MS);
+  }
+  $said{read_ms} = now() - $began;
+
+  $halt->() if $mode eq 'write';
+  if ($halted) {
+    my $until = now() + $STOP_MS;
+    $found = processes();
+    for my $pid (sort { $a <=> $b } keys %$found) {
+      if (open_requests($pid)) { $skipped++; next }
+      # What it has is looked up again: it ran on since the last time. And it has to be stopped, whoever stopped it.
+      next if !still($pid);
+      $said{partial} = 1 if !touch($pid, [runs($pid, 1)], 1, $until);
+    }
+    # Somebody else can let a process go on. Then something may be lost in it, and how it ends counts for nothing.
+    $said{disturbed} = 1 if grep { !still($_) } keys %$found;
+  }
+  1;
+};
+my $why = $@;
+$said{stopped_ms} = go_on();
+if (!$ok) {
+  print STDERR "midstep-settle: $why";
+  exit 4;
+}
+print result(%said, read => $read, written => $written, skipped => $skipped);
