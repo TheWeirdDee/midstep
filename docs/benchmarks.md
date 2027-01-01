@@ -66,7 +66,7 @@ We ran the driver twice on 27 December with one commit (`4a0e682`). The first ti
 | Replay fork ready | 1122              | 486                | 1146                          | 447                            |
 | Replayed step     | 540               | 270                | 530                           | 210                            |
 
-All 29 checks that there were then passed all four times. The two runs in `results` are newer: the one with the stock image is of 30 December, with commit `7006934` and 30 checks, and the one with the runner image is of 29 December, with commit `2c5fca1` and 29 checks. Their timings are close to the quiet ones here. Older reports are in [results/history](../results/history).
+All 29 checks that there were then passed all four times. The two runs in `results` are newer: the one with the stock image is of 30 December, with commit `7006934` and 30 checks, and the one with the runner image is of 1 January 2027, with commit `b8f547e` and 30 checks. Their timings are close to the quiet ones here. Older reports are in [results/history](../results/history).
 
 ## What the checks look at
 

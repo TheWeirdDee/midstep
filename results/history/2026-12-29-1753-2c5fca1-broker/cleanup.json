@@ -1,0 +1,52 @@
+{
+  "schema": "midstep.evidence.v1",
+  "generatedAt": "2026-12-29T17:53:50.639Z",
+  "gitSha": "2c5fca1c5fd48fb57ebb710717cec55d557ab7e0",
+  "mode": "driver",
+  "channel": "broker",
+  "host": {
+    "virtaxBuild": "8c7846ee18fee6db",
+    "sdkVersion": "0.1.21",
+    "architecture": "x86-64",
+    "workers": 1,
+    "virtualization": "nested",
+    "apiMs": 1.9
+  },
+  "job": null,
+  "notMeasured": null,
+  "stats": [
+    {
+      "metric": "cleanup_ms",
+      "title": "Clean-up",
+      "unit": "ms",
+      "n": 1,
+      "failures": 0,
+      "median": 206,
+      "p95": null,
+      "min": 206,
+      "max": 206,
+      "method": "From the end of the run until the cluster listed nothing of ours.",
+      "notMeasured": null
+    }
+  ],
+  "checks": [
+    {
+      "id": "cleanup.lost",
+      "title": "A copy whose creation was never confirmed is found by its label and removed",
+      "result": "pass",
+      "detail": "found by its label and not made twice; with its record gone too, all 3 things of it were found and removed"
+    },
+    {
+      "id": "cleanup.foreign",
+      "title": "A thing that nobody recorded is set aside, not deleted",
+      "result": "pass",
+      "detail": "a network with our label that no record explains was set aside and still there after the next clean-ups"
+    },
+    {
+      "id": "cleanup.all",
+      "title": "At the end nothing that Midstep made is left on the cluster",
+      "result": "pass",
+      "detail": "empty after 0.2 s"
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 {
   "schema": "midstep.evidence.v1",
-  "generatedAt": "2026-12-29T17:53:50.639Z",
-  "gitSha": "2c5fca1c5fd48fb57ebb710717cec55d557ab7e0",
+  "generatedAt": "2027-01-01T21:27:14.063Z",
+  "gitSha": "b8f547e3fe2b9f6a333577ac6f57d5b087a4d2c5",
   "mode": "driver",
   "channel": "broker",
   "host": {
@@ -10,7 +10,7 @@
     "architecture": "x86-64",
     "workers": 1,
     "virtualization": "nested",
-    "apiMs": 1.9
+    "apiMs": 1.1
   },
   "job": null,
   "notMeasured": null,
@@ -32,13 +32,13 @@
       "id": "retention.full",
       "title": "In full-history mode points are kept, but never more than the limit",
       "result": "pass",
-      "detail": "5 steps, each with its point, and never more than 7 points at once with a limit of 8; when it was full the 2 oldest gave way, and a step waited at most 362 ms for the place"
+      "detail": "5 steps, each with its point, and never more than 7 points at once with a limit of 8; when it was full the 2 oldest gave way, and a step waited at most 435 ms for the place"
     },
     {
       "id": "limits.timeout",
       "title": "A replay that does not end is stopped at the time limit",
       "result": "pass",
-      "detail": "stopped after 22.0 s with a limit of 20 s, reported as out of time and not as failed"
+      "detail": "stopped after 20.0 s with a limit of 20 s, reported as out of time and not as failed"
     },
     {
       "id": "limits.machines",

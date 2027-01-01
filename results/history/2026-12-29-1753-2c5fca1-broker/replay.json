@@ -1,0 +1,91 @@
+{
+  "schema": "midstep.evidence.v1",
+  "generatedAt": "2026-12-29T17:53:50.639Z",
+  "gitSha": "2c5fca1c5fd48fb57ebb710717cec55d557ab7e0",
+  "mode": "driver",
+  "channel": "broker",
+  "host": {
+    "virtaxBuild": "8c7846ee18fee6db",
+    "sdkVersion": "0.1.21",
+    "architecture": "x86-64",
+    "workers": 1,
+    "virtualization": "nested",
+    "apiMs": 1.9
+  },
+  "job": null,
+  "notMeasured": null,
+  "stats": [
+    {
+      "metric": "driver_cold_start_ms",
+      "title": "Cold start of a machine",
+      "unit": "ms",
+      "n": 1,
+      "failures": 0,
+      "median": 26546,
+      "p95": null,
+      "min": 26546,
+      "max": 26546,
+      "method": "From the request until the machine runs, including the image import if it was not there.",
+      "notMeasured": null
+    },
+    {
+      "metric": "inspect_launch_ms",
+      "title": "Inspection fork ready",
+      "unit": "ms",
+      "n": 1,
+      "failures": 0,
+      "median": 419,
+      "p95": null,
+      "min": 419,
+      "max": 419,
+      "method": "Network, disk copies, start and quarantine of the fork.",
+      "notMeasured": null
+    },
+    {
+      "metric": "replay_launch_ms",
+      "title": "Replay fork ready",
+      "unit": "ms",
+      "n": 21,
+      "failures": 0,
+      "median": 453,
+      "p95": 515,
+      "min": 316,
+      "max": 532,
+      "method": "Network, disk copies, start and quarantine of the fork, without the time in the queue.",
+      "notMeasured": null
+    },
+    {
+      "metric": "replay_run_ms",
+      "title": "Replayed step",
+      "unit": "ms",
+      "n": 21,
+      "failures": 0,
+      "median": 200,
+      "p95": 270,
+      "min": 150,
+      "max": 270,
+      "method": "The step itself, on the fork’s own uptime.",
+      "notMeasured": null
+    }
+  ],
+  "checks": [
+    {
+      "id": "replay.original_gone",
+      "title": "After the original is gone, its failure point still opens for inspection",
+      "result": "pass",
+      "detail": "point captured in 56 ms, opened with the same value in memory"
+    },
+    {
+      "id": "replay.same",
+      "title": "Every replay of the unchanged step gives the original exit code",
+      "result": "pass",
+      "detail": "20 of 20 replays ended with exit code 1"
+    },
+    {
+      "id": "replay.patch",
+      "title": "With the source fix applied, the replay passes",
+      "result": "pass",
+      "detail": "exit code 0 with the change, from the same before-point"
+    }
+  ]
+}

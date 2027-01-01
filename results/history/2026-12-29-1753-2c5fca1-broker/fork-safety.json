@@ -1,0 +1,56 @@
+{
+  "schema": "midstep.evidence.v1",
+  "generatedAt": "2026-12-29T17:53:50.639Z",
+  "gitSha": "2c5fca1c5fd48fb57ebb710717cec55d557ab7e0",
+  "mode": "driver",
+  "channel": "broker",
+  "host": {
+    "virtaxBuild": "8c7846ee18fee6db",
+    "sdkVersion": "0.1.21",
+    "architecture": "x86-64",
+    "workers": 1,
+    "virtualization": "nested",
+    "apiMs": 1.9
+  },
+  "job": null,
+  "notMeasured": null,
+  "stats": [],
+  "checks": [
+    {
+      "id": "fork.isolation",
+      "title": "A fork reaches nothing: IPv4, IPv6, DNS, metadata, its gateway or the original",
+      "result": "pass",
+      "detail": "the original reached ipv4, dns; two forks tried 16 ways out and reached nothing"
+    },
+    {
+      "id": "fork.packets",
+      "title": "Seen from the server: packets of the original leave it, and no packet of a fork does",
+      "result": "pass",
+      "detail": "6 packets left on behalf of the original; of 40 that the forks sent, none got past the server"
+    },
+    {
+      "id": "fork.role",
+      "title": "A copied step shell asks for permission and is held; the step does not run in the copy",
+      "result": "pass",
+      "detail": "the copy asked the host broker, was told to hold, and ran nothing; its runner was ended"
+    },
+    {
+      "id": "fork.divergence",
+      "title": "Forks and the original do not see each other’s writes",
+      "result": "pass",
+      "detail": "check runs: original 1, first fork 2, second fork 4; no disk is shared"
+    },
+    {
+      "id": "fork.terminal",
+      "title": "A terminal opens in a fork over the management channel",
+      "result": "pass",
+      "detail": "a command typed into it was run"
+    },
+    {
+      "id": "fork.cleanup",
+      "title": "Closing a fork removes its machine, network and disks",
+      "result": "pass",
+      "detail": "nothing of the closed forks is left"
+    }
+  ]
+}
