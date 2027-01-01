@@ -42,6 +42,7 @@ const schema = z.object({
   MIDSTEP_OWNER_GITHUB_IDS: optional,
   MIDSTEP_GUEST_GITHUB_IDS: optional,
   MIDSTEP_LOCAL_LOGIN: bool,
+  MIDSTEP_LIVE_JOB: optional,
 
   MIDSTEP_MAX_MACHINES: int(3, 1, 64),
   MIDSTEP_MAX_ORIGINALS: int(1, 1, 16),
@@ -81,6 +82,8 @@ export interface Config {
     readonly guestIds: readonly number[];
   };
   readonly localLogin: boolean;
+  /** The one failed job whose copies anybody may open, without signing in. */
+  readonly liveJob: string | null;
   /** Where the machine of a job may send to. A copy may send nowhere, and there is no setting for that. */
   readonly jobNetwork: 'internet' | 'all';
   readonly limits: Limits;
@@ -189,6 +192,7 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
       guestIds: people('MIDSTEP_GUEST_GITHUB_IDS'),
     },
     localLogin: e.MIDSTEP_LOCAL_LOGIN,
+    liveJob: e.MIDSTEP_LIVE_JOB ?? null,
     jobNetwork: e.MIDSTEP_JOB_NETWORK,
     limits: {
       machines: e.MIDSTEP_MAX_MACHINES,

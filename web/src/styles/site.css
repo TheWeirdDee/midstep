@@ -698,3 +698,44 @@ footer .now {
     transition: scale 0.3s var(--ease);
   }
 }
+
+/* The page on which a visitor opens a machine. What arrives later gets its place below what is there. */
+.live {
+  display: grid;
+  gap: 1.25rem;
+  justify-items: start;
+  margin-top: 1.5rem;
+}
+.live > * {
+  max-width: 100%;
+  min-width: 0;
+}
+.live > .probes,
+.live > .tries,
+.live > details,
+.live > .notice {
+  width: 100%;
+}
+.live > [role='status']:empty {
+  display: none;
+}
+.live .actions {
+  margin-top: 0;
+}
+.tries {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tries > li {
+  min-width: 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.tries > li > p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}

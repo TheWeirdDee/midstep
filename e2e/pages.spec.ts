@@ -8,6 +8,7 @@ import { expect, NOBODY, openRun, signIn, test } from './fixtures.ts';
 const PUBLIC = [
   '/',
   '/walkthrough',
+  '/live',
   '/runs',
   '/report',
   ...[
@@ -265,6 +266,8 @@ test('the keyboard is enough', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#main$/);
   await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Open a failed machine' }).first()).toBeFocused();
+  await page.keyboard.press('Tab');
   const first = page.getByRole('link', { name: 'Explore a recorded run' }).first();
   await expect(first).toBeFocused();
   expect(await first.evaluate((e) => getComputedStyle(e).outlineStyle)).not.toBe('none');
@@ -447,4 +450,29 @@ test('without motion there is nothing to replay', async ({ page }) => {
   await page.goto(BARE);
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
   await expect(page.getByRole('button', { name: 'Replay animation' })).toHaveCount(0);
+});
+
+test('a visitor opens the failed machine, asks it, and runs the step again, without signing in', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Open a failed machine' }).first().click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Open a failed machine' })).toBeVisible();
+  await page.getByRole('button', { name: 'Open the failed machine' }).click();
+  await expect(page.getByText(/seconds after you pressed/)).toBeVisible();
+  await page.getByRole('button', { name: /Running processes/ }).click();
+  await expect(page.getByLabel(/Running processes/)).toContainText('postgres');
+  await holds(page);
+  await page.getByRole('button', { name: 'Delete this copy' }).click();
+  await expect(page.getByText('That copy is deleted.')).toBeVisible();
+  await page.getByRole('button', { name: 'Run it unchanged, 3 times' }).click();
+  await expect(page.getByText(/^(It failed again|It passed|\d of 3 passed)/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('What the step printed')).toHaveCount(3);
+  await holds(page);
+});
+
+test('where no failed machine is open, the page says so and the start page does not offer it', async ({ page }) => {
+  await page.goto(`${BARE}/`);
+  await expect(page.getByRole('link', { name: 'Explore a recorded run' }).first()).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: 'Open a failed machine' })).toHaveCount(0);
+  await page.goto(`${BARE}/live`);
+  await expect(page.getByText('No failed machine is open here just now.')).toBeVisible();
 });

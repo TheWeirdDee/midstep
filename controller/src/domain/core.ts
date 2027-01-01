@@ -94,3 +94,6 @@ export function measure(db: Db, clock: Clock, entry: { metric: string; subject: 
     clock.now(),
   );
 }
+
+/** Everybody who comes without signing in is this one person, who can never sign in and has no repository. */
+export const VISITOR = 'usr_visitor';

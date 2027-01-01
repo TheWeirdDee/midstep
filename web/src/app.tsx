@@ -6,6 +6,7 @@ import { Site } from './site.tsx';
 import { Part } from './ui.tsx';
 
 const Walkthrough = lazy(() => import('./pages/walkthrough.tsx'));
+const Live = lazy(() => import('./pages/live.tsx'));
 const Recordings = lazy(() => import('./pages/recordings.tsx'));
 const Report = lazy(() => import('./pages/report.tsx'));
 const Docs = lazy(() => import('./pages/docs.tsx'));
@@ -24,7 +25,7 @@ const Cluster = lazy(() => import('./console/cluster.tsx'));
 const Evidence = lazy(() => import('./console/evidence.tsx'));
 const Settings = lazy(() => import('./console/settings.tsx'));
 
-/** Two places: a site for everybody, which shows recordings, and a console for whoever is approved, which reaches machines. */
+/** Two places: a site for everybody, which shows recordings and the one machine an owner has opened, and a console for whoever is approved, which reaches machines. */
 export function App() {
   return (
     <StatusProvider>
@@ -57,6 +58,7 @@ export function App() {
         <Route element={<Site />}>
           <Route index element={<Home />} />
           <Route path="walkthrough" element={<Walkthrough />} />
+          <Route path="live" element={<Live />} />
           <Route path="runs" element={<Recordings />} />
           <Route path="report" element={<Report />} />
           <Route path="docs/:page?" element={<Docs />} />

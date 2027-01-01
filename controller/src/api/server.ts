@@ -8,6 +8,7 @@ import {
   checkpointRequest,
   enrollRequest,
   jobEventRequest,
+  liveReplayRequest,
   patchRequest,
   probeRequest,
   replayRequest,
@@ -176,8 +177,38 @@ export async function buildServer({ runtime, identity, commit = null, logger = f
       infrastructure: connected ? 'connected' : 'not_connected',
     });
   });
-  app.get('/api/status', async () => runtime.capabilities.status(VERSION, commit));
+  app.get('/api/status', async () => ({ ...runtime.capabilities.status(VERSION, commit), live: runtime.visitors.open }));
   app.get('/api/public/results', async () => evidence.results());
+
+  // The one failed machine that an owner has opened to everybody. Nobody is signed in here, so a start only has to come
+  // from our own page, and a copy or a replay is known only to whoever was told its id.
+  const { visitors } = runtime;
+  const starts = { config: { rateLimit: { max: 12, timeWindow: 10 * 60_000 } } };
+  const asks = { config: { rateLimit: { max: 60, timeWindow: 60_000 } } };
+  const ourPage = (request: FastifyRequest): void => {
+    if (request.headers.origin !== config.publicOrigin) {
+      throw new AppError(403, 'csrf', 'This request did not come from the Midstep page. Reload and try again.');
+    }
+  };
+  app.get('/api/live', async () => visitors.view());
+  app.post('/api/live/copies', starts, async (request, reply) => {
+    ourPage(request);
+    return reply.status(202).send(visitors.copy(idempotencyKey(request)));
+  });
+  app.get('/api/live/copies/:id', async (request) => visitors.seeCopy(param(request, 'id')));
+  app.post('/api/live/copies/:id/ask', asks, async (request) => {
+    ourPage(request);
+    return visitors.ask(param(request, 'id'), json(request, probeRequest).probe);
+  });
+  app.post('/api/live/copies/:id/close', asks, async (request) => {
+    ourPage(request);
+    return visitors.closeCopy(param(request, 'id'));
+  });
+  app.post('/api/live/replays', starts, async (request, reply) => {
+    ourPage(request);
+    return reply.status(202).send(visitors.replay(json(request, liveReplayRequest).changed, idempotencyKey(request)));
+  });
+  app.get('/api/live/replays/:id', async (request) => visitors.seeReplay(param(request, 'id')));
 
   // Sign-in.
   const strict = { config: { rateLimit: { max: 20, timeWindow: 60_000 } } };

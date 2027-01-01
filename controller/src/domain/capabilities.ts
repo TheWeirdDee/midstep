@@ -200,7 +200,7 @@ export class Capabilities {
     throw new AppError(503, first?.code ?? 'feature_unavailable', first?.message ?? 'This is not available.');
   }
 
-  status(version: string, commit: string | null = null): StatusResponse {
+  status(version: string, commit: string | null = null): Omit<StatusResponse, 'live'> {
     const { infra } = this.#config;
     const infrastructure =
       infra.state === 'locked'

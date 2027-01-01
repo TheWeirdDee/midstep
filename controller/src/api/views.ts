@@ -11,7 +11,7 @@ import type {
 } from '@midstep/contract';
 import { summarize } from '@midstep/contract/outcome';
 import type { Db } from '../db/open.ts';
-import { notFound } from '../domain/core.ts';
+import { notFound, VISITOR } from '../domain/core.ts';
 import type { AttemptRow, BatchRow, JobRow, PointRow, RepoRow, SessionRow, StepRow } from '../domain/rows.ts';
 import { DEMO_PROBES, PROBES, printable } from '../replay/inspect.ts';
 import { countAttempts } from '../replay/outcome.ts';
@@ -83,10 +83,12 @@ export class Views {
     const steps = this.#db
       .prepare(`SELECT * FROM steps WHERE job_id = ? ORDER BY COALESCE(github_number, 100000 + ordinal), ordinal`)
       .all(job.id) as StepRow[];
-    const batches = this.#db.prepare('SELECT * FROM replay_batches WHERE job_id = ? ORDER BY created_at DESC').all(job.id) as BatchRow[];
+    const batches = this.#db
+      .prepare('SELECT * FROM replay_batches WHERE job_id = ? AND actor_id <> ? ORDER BY created_at DESC')
+      .all(job.id, VISITOR) as BatchRow[];
     const sessions = this.#db
-      .prepare('SELECT * FROM inspection_sessions WHERE job_id = ? ORDER BY created_at DESC')
-      .all(job.id) as SessionRow[];
+      .prepare('SELECT * FROM inspection_sessions WHERE job_id = ? AND actor_id <> ? ORDER BY created_at DESC')
+      .all(job.id, VISITOR) as SessionRow[];
     return {
       job: this.jobSummary(job, now),
       steps: steps.map((step) => this.step(step, now)),

@@ -56,7 +56,7 @@ After that, the points from before the stop opened as they had before.
 
 If your provider can put a server to sleep with its memory, and wakes it when somebody calls, that is quicker than a stop. We tried it on 31 December 2026: the site answered 1.6 seconds after the first request, and a failed machine opened from its point. While the server sleeps, points past their date are not deleted. That happens after it wakes.
 
-What does not wait for you is time. A point has a date on which it is deleted, and it passes while the server is off too. The default is 24 hours, and you can set 1 to 72 for each repository. After that date the run stays in the console as history, the way it was recorded, but no copy can be started from it. To look into it again, start the workflow again on GitHub. That is a new job with new points, and not the old failure.
+What does not wait for you is time (except for the one job that you [open to everybody](security.md#one-failed-job-for-everybody)). A point has a date on which it is deleted, and it passes while the server is off too. The default is 24 hours, and you can set 1 to 72 for each repository. After that date the run stays in the console as history, the way it was recorded, but no copy can be started from it. To look into it again, start the workflow again on GitHub. That is a new job with new points, and not the old failure.
 
 If you delete the server or its disk, the points are gone for good, and with them every way to open those runs. Recorded evidence under `results/` does not depend on it.
 

@@ -1,0 +1,44 @@
+# Does a job that runs for a quarter of an hour keep its state as well as a short one? It starts a process, works for the
+# given time and then fails on purpose. A copy of its machine has to show that process with all of its time.
+#
+# Only by hand, and only for a controller that this file is enrolled with. It uses no secret.
+name: Midstep long job
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: How long the work takes
+        type: number
+        default: 15
+permissions:
+  contents: read
+
+jobs:
+  long:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, midstep]
+    timeout-minutes: 28
+    defaults:
+      run:
+        shell: /opt/midstep/bin/midstep-shell {0}
+    steps:
+      - name: Start a process that lives as long as the job
+        run: |
+          nohup sleep 7200 >/dev/null 2>&1 &
+          echo "process $! started $(date -u +%FT%TZ)"
+      - name: Work
+        env:
+          MINUTES: ${{ inputs.minutes }}
+        run: |
+          end=$((SECONDS + MINUTES * 60)) rounds=0
+          while (( SECONDS < end )); do
+            head -c 50000000 /dev/urandom | sha256sum > "$RUNNER_TEMP/round"
+            rounds=$((rounds + 1))
+            sleep 5
+          done
+          echo "$rounds rounds in $SECONDS seconds" | tee "$RUNNER_TEMP/work"
+      - name: Check the work
+        run: |
+          cat "$RUNNER_TEMP/work"
+          echo 'This step fails on purpose.'
+          exit 1

@@ -153,11 +153,12 @@ function Recording({ recorded, report, runs }: { recorded: Recorded; report: Evi
       )}
       <section aria-labelledby="live" className="aside">
         <header>
-          <h2 id="live">Why this is not live</h2>
+          <h2 id="live">This is a recording</h2>
         </header>
         <p className="muted">
           A copy holds everything that the job’s machine held, so only whoever connected the repository can start one, after signing in.
-          There is no public terminal. <Link to="/docs/install">Set up your own</Link> to do this with your own job.
+          There is no public terminal. An owner can open one failed machine to everybody: <Link to="/live">see whether there is one</Link>.{' '}
+          <Link to="/docs/install">Set up your own</Link> to do this with your own job.
         </p>
       </section>
     </>

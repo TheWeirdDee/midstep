@@ -4,17 +4,31 @@ A point holds everything the job's machine held: files, environment, process mem
 
 ## Who may do what
 
-| Who     | Can                                                                                                                 | Cannot                                                                                                                   |
-| ------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Anybody | Read the documentation, the report, the recorded walkthrough of the demo job, and runs an owner has published       | See a step name or a log of any other job, or reach a point or a machine                                                 |
-| Guest   | Connect up to three repositories that they administer on GitHub, and open, replay and delete what those left behind | See or use anything of somebody else's, see what is on the cluster, publish a run, or use more than their share          |
-| Owner   | The same for the repositories they connected, without a share. See and clean up the cluster, and publish runs       | Open the runs of a repository that somebody else connected, or run a command outside the fixed list without the terminal |
-| Job     | Ask the broker about its own steps, and reach public addresses on the internet                                      | Name another machine, read an answer meant for one, call the controller, or reach a private network                      |
-| Copy    | Run one recorded step, or answer questions of the person who opened it                                              | Reach a network, the broker's permission to go on, or GitHub                                                             |
+| Who     | Can                                                                                                                                                                                                       | Cannot                                                                                                                   |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Anybody | Read the documentation, the report, the recorded walkthrough of the demo job, and runs an owner has published. Open copies of [one failed job](#one-failed-job-for-everybody), if an owner has chosen one | See a step name or a log of any other job, or reach a point or a machine                                                 |
+| Guest   | Connect up to three repositories that they administer on GitHub, and open, replay and delete what those left behind                                                                                       | See or use anything of somebody else's, see what is on the cluster, publish a run, or use more than their share          |
+| Owner   | The same for the repositories they connected, without a share. See and clean up the cluster, and publish runs                                                                                             | Open the runs of a repository that somebody else connected, or run a command outside the fixed list without the terminal |
+| Job     | Ask the broker about its own steps, and reach public addresses on the internet                                                                                                                            | Name another machine, read an answer meant for one, call the controller, or reach a private network                      |
+| Copy    | Run one recorded step, or answer questions of the person who opened it                                                                                                                                    | Reach a network, the broker's permission to go on, or GitHub                                                             |
 
 Owners and guests are listed by numeric GitHub user id in the controller's configuration, and nobody else can sign in. Being a collaborator on a repository gives no access here.
 
 A repository can only be connected by somebody whom GitHub names as its administrator. The list comes from GitHub when they sign in, and neither a name nor an installation is taken from the browser. Something of another person's looks exactly like something that does not exist.
+
+## One failed job for everybody
+
+An owner can put the id of one failed job into `MIDSTEP_LIVE_JOB` and restart the controller. The page `/live` then lets anybody open copies of its machine and run its failed step again, without signing in. It is off unless you set it. **Whatever the job's machine held is then within reach of the public**, so choose a job of a public repository that had nothing secret.
+
+What keeps this small, in [visitors.ts](../controller/src/replay/visitors.ts):
+
+- **No terminal and no free text.** A visitor names a question from a fixed list. Each is one fixed command, and nothing that the visitor writes reaches a machine.
+- **No change of their own.** The step runs unchanged, or with a later commit that an owner had checked before.
+- **No way out.** These are copies like all others: no network from their first instruction, and a machine of their own.
+- **One job.** Other jobs, and the copies and replays of owners and guests, answer as if they did not exist.
+- **Limits for all visitors together:** two open copies, six waiting attempts and 90 starts an hour. A copy is deleted after five minutes. An address can start 12 in ten minutes, but a limit for each address alone would not hold, because addresses are easy to change.
+
+Somebody who wants to can use these limits up, and then others read "try again in a minute". The recorded walkthrough does not depend on them. The points of this job are kept for as long as the setting names it, and for up to 72 hours after that.
 
 ## Limits you should know
 

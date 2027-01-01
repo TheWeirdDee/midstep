@@ -5,14 +5,17 @@ import type { Resources } from '../domain/resources.ts';
 import type { JobRow, PointRow } from '../domain/rows.ts';
 import { evictions, roomMaker, type EvictionReason, type PolicyPoint } from './policy.ts';
 
+const LIVE_MS = 72 * 3_600_000;
 type Joined = PointRow & { ordinal: number; step_state: StepState; barrier_state: string | null; leases: number };
 
 export class Retention {
   readonly #db: Db;
   readonly #resources: Resources;
   readonly #clock: Clock;
+  readonly #liveJob: string | null;
 
-  constructor(db: Db, resources: Resources, clock: Clock) {
+  constructor(db: Db, resources: Resources, clock: Clock, liveJob: string | null = null) {
+    this.#liveJob = liveJob;
     this.#db = db;
     this.#resources = resources;
     this.#clock = clock;
@@ -43,6 +46,7 @@ export class Retention {
 
   /** Applies the policy to every job that still has points, then hands evicted points to the resource sweep. */
   apply(): void {
+    this.#keepLive();
     // Somebody removed it from the cluster, by hand or with `cleanup-owned`. It must not be offered any more.
     for (const { id } of this.#db
       .prepare(
@@ -78,6 +82,21 @@ export class Retention {
          WHERE state = 'live' AND provider_id IN (SELECT provider_id FROM points WHERE state = 'failed')`,
       )
       .run();
+  }
+
+  /**
+   * The points of the job that visitors open are kept for as long as the setting names it. Their date moves on, so that
+   * they end like any other once it does not.
+   */
+  #keepLive(): void {
+    if (this.#liveJob === null) return;
+    const now = this.#clock.now();
+    this.#db
+      .prepare(
+        `UPDATE points SET expires_at = ? WHERE job_id = ? AND state = 'ready' AND expires_at < ?
+         AND step_id IN (SELECT id FROM steps WHERE job_id = points.job_id AND state = 'failed')`,
+      )
+      .run(now + LIVE_MS, this.#liveJob, now + LIVE_MS - 3_600_000);
   }
 
   /** Notes which points the cluster no longer has. The row outlives the point: it is the record of what was there and why it went. */

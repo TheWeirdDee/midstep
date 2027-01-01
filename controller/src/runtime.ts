@@ -17,6 +17,7 @@ import { Shares } from './queue/shares.ts';
 import { Forks } from './replay/forks.ts';
 import { Inspections } from './replay/inspect.ts';
 import { Replays } from './replay/replays.ts';
+import { Visitors } from './replay/visitors.ts';
 import { Retention } from './retention/retention.ts';
 import type { VirtaxPort } from './virtax/port.ts';
 
@@ -48,6 +49,7 @@ export class Runtime {
   readonly forks: Forks;
   readonly replays: Replays;
   readonly inspections: Inspections;
+  readonly visitors: Visitors;
   readonly jobs: Jobs;
   readonly deliveries: Deliveries;
   readonly checks: Checks;
@@ -75,13 +77,21 @@ export class Runtime {
     this.ledger = new Ledger(db, clock, limits);
     this.resources = new Resources(db, port, clock);
     this.ops = new Operations(db, port, clock, this.#owner);
-    this.retention = new Retention(db, this.resources, clock);
+    this.retention = new Retention(db, this.resources, clock, config.liveJob);
     this.forks = new Forks(port, this.ops, this.resources);
     const shares = new Shares(db, config);
     const shared = { db, port, clock, limits, shares, ledger: this.ledger, resources: this.resources, retention: this.retention };
     this.checkpoints = new Checkpoints({ ...shared, ops: this.ops });
     this.replays = new Replays({ ...shared, forks: this.forks, capabilities: this.capabilities });
     this.inspections = new Inspections({ ...shared, forks: this.forks, capabilities: this.capabilities });
+    this.visitors = new Visitors({
+      db,
+      clock,
+      capabilities: this.capabilities,
+      inspections: this.inspections,
+      replays: this.replays,
+      liveJob: config.liveJob,
+    });
     this.jobs = new Jobs({ ...shared, ops: this.ops, capabilities: this.capabilities, github, config });
     this.deliveries = new Deliveries({ db, clock, jobs: this.jobs, replays: this.replays, github, config });
     this.checks = new Checks({ db, clock, github, publicOrigin: config.publicOrigin });

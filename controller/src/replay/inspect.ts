@@ -2,7 +2,7 @@ import type { ProbeResult } from '@midstep/contract';
 import type { Limits } from '../config.ts';
 import type { Db } from '../db/open.ts';
 import type { Capabilities } from '../domain/capabilities.ts';
-import { AppError, audit, measure, newId, notFound, randomToken, sha256, transition, type Clock } from '../domain/core.ts';
+import { AppError, audit, measure, newId, notFound, randomToken, sha256, transition, VISITOR, type Clock } from '../domain/core.ts';
 import type { PointRow, SessionRow } from '../domain/rows.ts';
 import type { Ledger } from '../queue/ledger.ts';
 import type { Shares } from '../queue/shares.ts';
@@ -39,7 +39,12 @@ interface Deps {
   clock: Clock;
   limits: Limits;
 }
+/** A question to an open copy: one of the probes in the runner image, or a fixed command of ours. */
+export type Question = { readonly title: string } & ({ readonly probe: ProbeKey } | { readonly command: readonly string[] });
+
 const OPEN_MS = 60_000;
+/** Visitors share two places, so a copy that one of them has walked away from goes sooner. */
+const VISIT_MS = 5 * 60_000;
 const TICKET_MS = 30_000;
 
 export class Inspections {
@@ -101,7 +106,7 @@ export class Inspections {
       .all() as (SessionRow & { repo_id: string })[];
     for (const session of shares.inTurn(waiting)) {
       if (!ledger.reserve(session.id, 'inspection', limits.sessionTtlMs + OPEN_MS + 60_000).admitted) break;
-      transition(db, 'session', session.id, 'opening', { expires_at: clock.now() + OPEN_MS + limits.sessionTtlMs });
+      transition(db, 'session', session.id, 'opening', { expires_at: clock.now() + OPEN_MS + this.#ttl(session) });
       const abort = new AbortController();
       const done = this.#open(session, abort).finally(() => this.#running.delete(session.id));
       this.#running.set(session.id, { abort, done });
@@ -109,13 +114,13 @@ export class Inspections {
   }
 
   async #open(session: SessionRow, abort: AbortController): Promise<void> {
-    const { db, clock, retention, forks, limits } = this.#d;
+    const { db, clock, retention, forks } = this.#d;
     const began = clock.monotonic();
     try {
       const point = retention.lease(session.point_id, session.id, OPEN_MS * 2);
       const { machine } = await forks.open(session.id, point, AbortSignal.any([abort.signal, AbortSignal.timeout(OPEN_MS)]));
       if (this.#get(session.id).state !== 'opening') return;
-      transition(db, 'session', session.id, 'ready', { machine_id: machine, expires_at: clock.now() + limits.sessionTtlMs });
+      transition(db, 'session', session.id, 'ready', { machine_id: machine, expires_at: clock.now() + this.#ttl(session) });
       measure(db, clock, { metric: 'inspect_launch_ms', subject: session.id, value: Math.round(clock.monotonic() - began) });
     } catch (error) {
       const code = error instanceof AppError ? error.code : providerCode(error);
@@ -176,19 +181,29 @@ export class Inspections {
     for (const { abort } of this.#running.values()) abort.abort();
   }
 
+  #ttl(session: SessionRow): number {
+    const { sessionTtlMs } = this.#d.limits;
+    return session.actor_id === VISITOR ? Math.min(VISIT_MS, sessionTtlMs) : sessionTtlMs;
+  }
+
   async probe(sessionId: string, probe: string, actor: string): Promise<ProbeResult> {
+    this.#ready(sessionId);
+    if (!isProbe(probe)) throw new AppError(400, 'unknown_probe', 'That is not something this session can show.');
+    return this.ask(sessionId, probe, { title: '', probe }, actor);
+  }
+
+  async ask(sessionId: string, key: string, question: Question, actor: string): Promise<ProbeResult> {
     const { db, clock, port } = this.#d;
     const session = this.#ready(sessionId);
-    if (!isProbe(probe)) throw new AppError(400, 'unknown_probe', 'That is not something this session can show.');
     const began = clock.monotonic();
-    const result = await port.exec(session.machine_id, [GUEST.probe, probe], {
+    const result = await port.exec(session.machine_id, 'probe' in question ? [GUEST.probe, question.probe] : question.command, {
       timeoutMs: 15_000,
-      user: 'root',
+      user: 'probe' in question ? 'root' : 'runner',
       maxOutputBytes: 32 * 1024,
     });
-    audit(db, clock, { actor, action: 'inspect.probe', target: sessionId, outcome: 'allowed', detail: probe });
+    audit(db, clock, { actor, action: 'inspect.probe', target: sessionId, outcome: 'allowed', detail: key });
     return {
-      probe,
+      probe: key,
       exitCode: result.code,
       output: printable(new TextDecoder().decode(result.stdout)),
       truncated: result.truncated,

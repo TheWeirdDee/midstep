@@ -6,6 +6,7 @@ import { brief, SOURCE } from '../format.ts';
 import { Flow } from '../home/flow.tsx';
 import { Moments } from '../home/moments.tsx';
 import { Specimen } from '../home/specimen.tsx';
+import { useStatus } from '../session.tsx';
 import { bad, check, compared, median, orders, packets, passed, recording, stat } from '../recording.ts';
 import { Copy, Output, Source, Table, useTitle } from '../ui.tsx';
 import '../styles/home.css';
@@ -42,6 +43,7 @@ function useRest(): boolean {
 export default function Home() {
   const heading = useTitle('Debug the failure, not the entire pipeline');
   const rest = useRest();
+  const live = useStatus().data?.live === true;
   return (
     <main id="main" className="home">
       <header className="hero">
@@ -55,7 +57,12 @@ export default function Home() {
               source fix, and replay just the failing step in an isolated copy.
             </p>
             <div className="actions">
-              <Link className="button first" to="/walkthrough">
+              {live && (
+                <Link className="button first" to="/live">
+                  Open a failed machine
+                </Link>
+              )}
+              <Link className={live ? 'button' : 'button first'} to="/walkthrough">
                 Explore a recorded run
               </Link>
               <a className="button" href={SOURCE}>
@@ -379,7 +386,7 @@ const ENFORCED = [
   ['No runner', 'Every program of the copied runner is ended before anybody gets in.'],
   [
     'By name only',
-    'Whoever runs the server names who may sign in, and each sees their own repositories. What this site shows is recorded.',
+    'Whoever runs the server names who may sign in, and each sees their own repositories. Without signing in you see recordings, and the one failed machine that is open to everybody, if there is one.',
   ],
   ['An end', 'Copies, points and queues have limits and a time to live. The controller looks for leftovers once a minute.'],
 ] as const;

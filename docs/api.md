@@ -27,11 +27,14 @@ The web app uses this API and nothing else. The types are in [contract/src/api.t
 
 Public:
 
-| Request                   | Answer                                                                   |
-| ------------------------- | ------------------------------------------------------------------------ |
-| `GET /healthz`            | Whether the database works and a cluster is connected                    |
-| `GET /api/status`         | What is switched on, what is off and why, and the evidence for each part |
-| `GET /api/public/results` | The report, every recorded run of the checks, and the published runs     |
+| Request                                                                                                | Answer                                                                                                          |
+| ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `GET /healthz`                                                                                         | Whether the database works and a cluster is connected                                                           |
+| `GET /api/status`                                                                                      | What is switched on, what is off and why, and the evidence for each part                                        |
+| `GET /api/public/results`                                                                              | The report, every recorded run of the checks, and the published runs                                            |
+| `GET /api/live`                                                                                        | The [one failed job](security.md#one-failed-job-for-everybody) that is open to everybody, or that there is none |
+| `POST /api/live/copies`, then `GET /api/live/copies/ID` and `POST /api/live/copies/ID/ask` or `/close` | Opens a copy of it, asks a fixed question, deletes the copy                                                     |
+| `POST /api/live/replays`, then `GET /api/live/replays/ID`                                              | Runs its failed step again, unchanged or with the checked change                                                |
 
 For somebody who is signed in, about their own repositories only:
 

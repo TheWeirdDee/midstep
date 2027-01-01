@@ -149,6 +149,10 @@ await h.rounds();
 // Now: the job that the tests open.
 await fails(8001);
 
+// The same job is the one that visitors may open.
+h.config = { ...h.config, liveJob: h.job().id };
+await h.crash();
+
 await h.app.listen({ host: '127.0.0.1', port });
 h.runtime.start(100);
 console.log(`ready on ${origin}`);

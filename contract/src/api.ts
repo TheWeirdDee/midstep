@@ -64,6 +64,8 @@ export const statusResponse = z.strictObject({
     build: z.string().nullable(),
   }),
   signIn: z.enum(['github', 'local', 'none']),
+  /** Whether a failed machine is open to everybody, without signing in. */
+  live: z.boolean(),
   features: z.array(feature),
   capabilities: z.array(capability),
 });
@@ -428,6 +430,54 @@ export const probeResult = z.strictObject({
   durationMs: z.number(),
 });
 export type ProbeResult = z.infer<typeof probeResult>;
+
+/** The one failed job that everybody may look into. What a visitor can ask for is in these, and nothing else. */
+export const liveView = z.strictObject({
+  open: z.boolean(),
+  job: z
+    .strictObject({
+      repo: z.string(),
+      step: z.string().nullable(),
+      exitCode: z.number().nullable(),
+      headSha: z.string().nullable(),
+      runUrl: z.string().nullable(),
+      startedAt: z.string().nullable(),
+      finishedAt: z.string().nullable(),
+      /** A later commit that the owner had checked, so that the step can be tried with it. */
+      change: z.strictObject({ targetSha: z.string(), diff: z.string() }).nullable(),
+      questions: z.array(z.strictObject({ key: z.string(), title: z.string() })),
+      /** How many copies one press of the unchanged replay starts. */
+      attempts: z.number(),
+    })
+    .nullable(),
+});
+export type LiveView = z.infer<typeof liveView>;
+
+export const liveCopy = z.strictObject({
+  id: z.string(),
+  state: z.enum(SESSION_STATES),
+  createdAt: z.string(),
+  expiresAt: z.string(),
+  errorCode: z.string().nullable(),
+});
+export type LiveCopy = z.infer<typeof liveCopy>;
+
+export const liveReplayRequest = z.strictObject({ changed: z.boolean() });
+export const liveReplay = z.strictObject({
+  id: z.string(),
+  changed: z.boolean(),
+  done: z.boolean(),
+  attempts: z.array(
+    z.strictObject({
+      state: z.enum(ATTEMPT_STATES),
+      exitCode: z.number().nullable(),
+      launchMs: z.number().nullable(),
+      runMs: z.number().nullable(),
+      log: z.string().nullable(),
+    }),
+  ),
+});
+export type LiveReplay = z.infer<typeof liveReplay>;
 
 export const terminalTicket = z.strictObject({ ticket: z.string(), expiresAt: z.string() });
 

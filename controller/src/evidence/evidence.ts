@@ -12,7 +12,7 @@ import {
 } from '@midstep/contract';
 import { summarize } from '@midstep/contract/outcome';
 import type { Db } from '../db/open.ts';
-import { AppError, audit, notFound, type Clock } from '../domain/core.ts';
+import { AppError, audit, notFound, type Clock, VISITOR } from '../domain/core.ts';
 import type { AttemptRow, BatchRow, JobRow, PointRow, StepRow } from '../domain/rows.ts';
 import { countAttempts } from '../replay/outcome.ts';
 import { unusable } from '../retention/retention.ts';
@@ -155,7 +155,9 @@ export class Evidence {
       .prepare('SELECT * FROM steps WHERE job_id = ? ORDER BY COALESCE(github_number, 100000 + ordinal), ordinal')
       .all(job.id) as StepRow[];
     const points = this.#db.prepare('SELECT * FROM points WHERE job_id = ?').all(job.id) as PointRow[];
-    const batches = this.#db.prepare('SELECT * FROM replay_batches WHERE job_id = ? ORDER BY created_at').all(job.id) as BatchRow[];
+    const batches = this.#db
+      .prepare('SELECT * FROM replay_batches WHERE job_id = ? AND actor_id <> ? ORDER BY created_at')
+      .all(job.id, VISITOR) as BatchRow[];
     return publicRun.parse({
       id: job.id,
       mode: job.source,

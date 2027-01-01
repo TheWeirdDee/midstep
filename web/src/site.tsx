@@ -4,7 +4,7 @@ import { SOURCE } from './format.ts';
 import { useStatus } from './session.tsx';
 import { Brand, Part } from './ui.tsx';
 
-/** What everybody can see. Nothing in it is live but the last line of the footer. */
+/** What everybody can see. Nothing in it is live but the page Live and the last line of the footer. */
 export function Site() {
   return (
     <div className="site">
@@ -92,6 +92,9 @@ function Foot() {
               <Link to="/walkthrough">Recorded walkthrough</Link>
             </li>
             <li>
+              <Link to="/live">Open a failed machine</Link>
+            </li>
+            <li>
               <Link to="/runs">Recorded runs</Link>
             </li>
             <li>
@@ -124,7 +127,8 @@ function Foot() {
             : data.infrastructure.connected
               ? 'This server is connected to a virtax cluster.'
               : `Infrastructure not connected. ${data.infrastructure.message}`}{' '}
-          What these pages show is recorded.
+          {data?.live === true ? <Link to="/live">One failed machine</Link> : 'Nothing'} can be opened here without signing in. All other
+          pages show recordings.
           {data !== null && (
             <>
               {' '}
