@@ -333,13 +333,14 @@ export class Onset {
       const launch = AbortSignal.any([abort.signal, AbortSignal.timeout(LAUNCH_MS)]);
       const source = this.#sourceOf(search, run);
       let ready: string | null = null;
-      const { machine } = await forks.open(run.id, source, launch, async (id) => {
-        if (run.capture_id === null) return;
+      const prepare = async (id: string) => {
         // The step goes on from the first moment, so this cannot wait for anything else.
         const step = new TrackedStep(this.#d.port, id);
         if (run.kind === 'look') await until(step.hold());
         else if (search.settle === 'guest') ready = JSON.stringify(await until(step.settle(search.settle_stop)));
-      });
+      };
+      const carried = run.capture_id === null ? {} : { carriesStep: true, first: prepare };
+      const { machine } = await forks.open(run.id, source, launch, carried);
       if (!this.#move(run.id, 'running', { launch_ms: Math.round(clock.monotonic() - began), settle_json: ready })) return;
       const step = new TrackedStep(this.#d.port, machine);
 

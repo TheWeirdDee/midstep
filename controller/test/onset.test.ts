@@ -176,6 +176,16 @@ describe('a flaky step', () => {
   });
 });
 
+test('the step in a copy of a capture is not ended by what ends a runner, and the copy is checked all the same', async () => {
+  const id = ask(await begin(flaky()));
+  await finish(id);
+  const own = (kind: OnsetRunRow['kind']) => runs(id).filter((run) => run.kind === kind).length;
+  const asked = (program: string) => h.execs.filter(({ command }) => command[0]!.endsWith(program)).length;
+  expect(asked('midstep-quarantine')).toBe(own('recording') + own('plain'));
+  expect(asked('/test')).toBe(own('copy') + own('look'));
+  expect(runs(id).some(({ exit_code }) => exit_code === 137)).toBe(false);
+});
+
 describe('a step that is not flaky', () => {
   test('and always fails is told after few copies', async () => {
     const id = ask(await begin(flaky([], 0.0001)));

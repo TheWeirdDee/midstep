@@ -31,6 +31,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
+      # The two helpers that look into the memory of other processes, on a real kernel.
+      - run: sudo bash shim/test/track.sh
       - run: npm audit --audit-level=high
       # Without an approved cluster, the commands that would make machines have to refuse (exit code 3) before they connect.
       - run: |
@@ -39,6 +41,8 @@ jobs:
             code=0; npm run --silent "$name" || code=$?
             test "$code" = 3
           done
+          code=0; npm run --silent onset -- --fixture draw || code=$?
+          test "$code" = 3
 
   browser:
     runs-on: ubuntu-24.04

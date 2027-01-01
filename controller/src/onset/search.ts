@@ -71,9 +71,10 @@ function bracket({ moments, copies }: Progress): Bracket {
 
 /**
  * The first capture comes first: if nothing passes from there, nothing is to be found later, and a step that always fails is
- * known for one after few copies. Then it halves the run until two captures are left next to each other. One pass is enough to go on behind a capture, and only all
- * copies without one to go back before it. The two at the end get all their copies. So does the one behind them: a chance
- * that is small, but still there, would show itself in it, and the search then goes on from there.
+ * known for one after few copies. Then it halves the run until two captures are left next to each other. One pass is enough to
+ * go on behind a capture, and only all copies without one to go back before it. The two at the end get all their copies. So
+ * does the one behind them: a chance that is small, but still there, would show itself in it, and the search then goes on
+ * from there.
  */
 function search(progress: Progress): Next | null {
   const { known, last, first } = bracket(progress);

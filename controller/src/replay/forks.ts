@@ -9,6 +9,19 @@ export const GUEST = {
   probe: '/opt/midstep/bin/midstep-probe',
 } as const;
 
+/** What the quarantine leaves behind in a machine, and so in every copy of it. */
+const QUARANTINED = '/run/midstep/quarantined';
+
+export interface ForkOptions {
+  /**
+   * For a copy of a copy, in which a step goes on. Its original was quarantined before that step began, so there is no
+   * runner in it to end. To quarantine it again would end the step: that runs below the same programs as a runner does.
+   * So only the mark of the first time is looked for. Isolation is checked as in every other copy.
+   */
+  readonly carriesStep?: boolean;
+  /** Called as soon as the copy is known to be isolated and runs, before anything else happens in it. */
+  readonly first?: (machine: string) => Promise<void>;
+}
 export interface Fork {
   readonly machine: string;
 }
@@ -31,15 +44,11 @@ export class Forks {
     this.#resources = resources;
   }
 
-  /**
-   * `beforeQuarantine` is for the live test that watches the copied step shell being held, and for a copy of a copy, which
-   * has no runner left to end and a step in it that goes on meanwhile. Isolation is checked first.
-   */
   async open(
     holder: string,
     point: Pick<PointRow, 'provider_id'>,
     signal: AbortSignal,
-    beforeQuarantine?: (machine: string) => Promise<void>,
+    { carriesStep = false, first }: ForkOptions = {},
   ): Promise<Fork> {
     if (point.provider_id === null) throw new ProviderError('missing', 'no-point', 'the point has no provider id');
     const source = await this.#port.point(point.provider_id);
@@ -58,8 +67,9 @@ export class Forks {
     );
     assertIsolated(await this.#port.machine(machine), { source, network, disks });
     await this.#port.untilRunning(machine, signal);
-    await beforeQuarantine?.(machine);
-    const quarantined = await this.#port.exec(machine, [GUEST.quarantine], { timeoutMs: 15_000, user: 'root' });
+    await first?.(machine);
+    const command = carriesStep ? ['/usr/bin/test', '-e', QUARANTINED] : [GUEST.quarantine];
+    const quarantined = await this.#port.exec(machine, command, { timeoutMs: 15_000, user: 'root' });
     if (quarantined.code !== 0) throw new ProviderError('conflict', 'quarantine-failed', 'the copied runner could not be stopped');
     return { machine };
   }

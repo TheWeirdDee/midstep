@@ -1,6 +1,6 @@
-import { answerLine, readQuestion, type CheckpointResponse } from '@midstep/contract';
+import { answerLine, type CheckpointResponse } from '@midstep/contract';
 import { AppError, measure, newId, sha256 } from '../../controller/src/domain/core.ts';
-import type { AttemptRow, PointRow, RepoRow, StepRow } from '../../controller/src/domain/rows.ts';
+import type { AttemptRow, PointRow, StepRow } from '../../controller/src/domain/rows.ts';
 import type { Purpose } from '../../controller/src/queue/ledger.ts';
 import { Patches } from '../../controller/src/replay/patches.ts';
 import type { Runtime } from '../../controller/src/runtime.ts';
@@ -9,6 +9,7 @@ import { CheckFailed, CHECKS, Checks, expect, LIFECYCLE, ON_THE_SERVER, SHOWN_BY
 import { DriverGuest, readRepoFile, STATE, type Facts } from './guest.ts';
 import { lifecycle } from './lifecycle.ts';
 import { PacketWatch, type Traffic } from './packets.ts';
+import { Stage } from './stage.ts';
 import { pace, sleep, until } from './wait.ts';
 
 export interface DriveOptions {
@@ -70,6 +71,7 @@ class Driver {
   jobId: string | null = null;
   readonly #r: Runtime;
   readonly #o: DriveOptions;
+  readonly #stage: Stage;
   readonly #forks = new Set<string>();
   #pump: { stop: () => Promise<void> } | null = null;
   #user = '';
@@ -80,6 +82,7 @@ class Driver {
   constructor(runtime: Runtime, options: DriveOptions) {
     this.#r = runtime;
     this.#o = options;
+    this.#stage = new Stage(runtime);
     this.#patience = options.patienceMs ?? 60_000;
     const planned = (Object.keys(CHECKS) as CheckId[]).filter(
       (id) => (options.lifecycle || !LIFECYCLE.has(id)) && (options.packets || !ON_THE_SERVER.has(id)),
@@ -98,7 +101,7 @@ class Driver {
     let original!: DriverGuest;
     let before!: Facts;
     const booted = await checks.run('boot.machine', async () => {
-      const job = await jobs.drive(this.#repo(), 'fixture', this.#image());
+      const job = await jobs.drive(this.#stage.repo(), 'fixture', this.#image());
       this.jobId = job.id;
       original = new DriverGuest(port, job.machine_id!);
       this.#user = await original.install(this.#o.broker);
@@ -118,12 +121,12 @@ class Driver {
     });
     if (!ready) return;
 
-    if (!this.#o.broker) this.#pump = this.#answerQuestions(original);
+    if (!this.#o.broker) this.#pump = this.#stage.answerQuestions(original);
     await this.#samples(original);
 
     // The step that fails, between its two points.
-    await this.#step(original, 'prepare', 'echo preparing\n');
-    const failing = await this.#step(original, 'assert', './fixtures/demo/assert-order.sh\n');
+    await this.#stage.step(original, this.#user, 'prepare', 'echo preparing\n');
+    const failing = await this.#stage.step(original, this.#user, 'assert', './fixtures/demo/assert-order.sh\n');
     let failed!: StepRow;
     let points!: { pre: PointRow; failure: PointRow };
     let after!: Facts;
@@ -173,18 +176,18 @@ class Driver {
     const { jobs, port, db } = this.#r;
     const before = db.prepare('SELECT coalesce(max(id), 0) AS last FROM measurements').get() as { last: number };
     try {
-      const job = await jobs.drive(this.#repo(), 'limits', this.#image());
+      const job = await jobs.drive(this.#stage.repo(), 'limits', this.#image());
       this.#second = job.id;
       const guest = new DriverGuest(port, job.machine_id!);
       await guest.install(this.#o.broker, { git: false });
-      if (!this.#o.broker) this.#pump = this.#answerQuestions(guest);
+      if (!this.#o.broker) this.#pump = this.#stage.answerQuestions(guest);
       await lifecycle({
         runtime: this.#r,
         checks: this.checks,
         jobId: job.id,
-        actor: this.#actor(),
+        actor: this.#stage.actor(),
         patienceMs: this.#patience,
-        step: async (name, script) => (await this.#step(guest, name, script)).code,
+        step: async (name, script) => (await this.#stage.step(guest, this.#user, name, script)).code,
       });
     } catch (error) {
       // Whatever went wrong, the checks that were made still have to end up in the report.
@@ -330,7 +333,7 @@ class Driver {
       }
       const question = await until('the copied shell’s question', 30_000, async () => (await guest.questions())[0]);
       // Asked twice: with the role the cluster has on record, and as if somebody had managed to change that.
-      for (const labelRole of ['original', 'fork']) verdicts.push(this.#decide(guest.machine, labelRole, question.fields));
+      for (const labelRole of ['original', 'fork']) verdicts.push(this.#stage.decide(guest.machine, labelRole, question.fields));
       await guest.answer(question.id, answerLine(verdicts.at(-1)!));
       await sleep(pace.settleMs);
       log = await read(guest);
@@ -365,7 +368,7 @@ class Driver {
   async #product(points: { failure: PointRow }, failed: StepRow, after: Facts): Promise<void> {
     const { checks } = this;
     const { capabilities, inspections, jobs, replays, port, db, clock } = this.#r;
-    const actor = this.#actor();
+    const actor = this.#stage.actor();
     jobs.finish(this.jobId!, 'failed', null, clock.now());
     const enabled = capabilities
       .features()
@@ -440,56 +443,16 @@ class Driver {
     this.#o.log(`      timing ${this.#o.captures} captures and ${this.#o.pairs} pairs`);
     const timed = async (mode: 'rolling' | 'disabled', name: string) => {
       jobs.setMode(this.jobId!, mode);
-      const { ms } = await this.#step(original, name, `echo ${name}\n`);
+      const { ms } = await this.#stage.step(original, this.#user, name, `echo ${name}\n`);
       measure(db, clock, { metric: `step_wall_ms:${mode}`, subject: `${this.jobId}:${name}`, value: ms });
     };
-    for (let i = 1; i <= this.#o.captures; i += 1) await this.#step(original, `sample-${i}`, `echo sample ${i}\n`);
+    for (let i = 1; i <= this.#o.captures; i += 1) await this.#stage.step(original, this.#user, `sample-${i}`, `echo sample ${i}\n`);
     for (let i = 1; i <= this.#o.pairs; i += 1) {
       // The order changes from pair to pair, so that a slow drift does not count for one side only.
       const order = i % 2 === 0 ? (['rolling', 'disabled'] as const) : (['disabled', 'rolling'] as const);
       for (const mode of order) await timed(mode, `pair-${i}-${mode}`);
     }
     jobs.setMode(this.jobId!, 'rolling');
-  }
-
-  async #step(guest: DriverGuest, name: string, script: string): Promise<{ code: number; ms: number }> {
-    const file = `${STATE}/driver/${name}.sh`;
-    await guest.write(file, script, { mode: 0o644, user: this.#user });
-    await guest.must(['/opt/midstep/fixture/run-step', name, file], { user: this.#user });
-    const read = async (kind: string) => (await guest.exec(['/bin/cat', `${STATE}/driver/${name}.${kind}`])).text.trim();
-    const code = await until(`the end of step ${name}`, 180_000, async () => {
-      const text = await read('code');
-      return /^\d+$/.test(text) && text;
-    });
-    return { code: Number(code), ms: Number(await read('ms')) };
-  }
-
-  /** Stands where the host broker stands. Which machine is asking is known, because it is the one being read. */
-  #answerQuestions(guest: DriverGuest): { stop: () => Promise<void> } {
-    const state = { stopped: false };
-    const loop = (async () => {
-      while (!state.stopped) {
-        try {
-          const role = (await this.#r.port.machine(guest.machine)).role ?? '';
-          for (const { id, fields } of await guest.questions())
-            await guest.answer(id, answerLine(this.#decide(guest.machine, role, fields)));
-        } catch {
-          // The machine or the cluster did not answer. The shell asks again, and so do we.
-        }
-        await sleep(pace.lookMs);
-      }
-    })();
-    return {
-      stop: async () => {
-        state.stopped = true;
-        await loop;
-      },
-    };
-  }
-
-  #decide(machine: string, labelRole: string, fields: Map<string, string>): CheckpointResponse {
-    const question = readQuestion(fields, { machine, labelRole });
-    return question === null ? { verdict: 'uncaptured', reason: 'not_understood' } : this.#r.checkpoint(question);
   }
 
   async #fork(
@@ -510,9 +473,9 @@ class Driver {
       this.#forks.delete(holder);
     };
     try {
-      const { machine } = await forks.open(holder, point, AbortSignal.timeout(120_000), async (id) =>
-        beforeQuarantine?.(new DriverGuest(port, id)),
-      );
+      const { machine } = await forks.open(holder, point, AbortSignal.timeout(120_000), {
+        first: async (id) => beforeQuarantine?.(new DriverGuest(port, id)),
+      });
       return { guest: new DriverGuest(port, machine), close };
     } catch (error) {
       await close().catch(() => undefined);
@@ -569,29 +532,11 @@ class Driver {
     await this.#r.stop();
   }
 
-  #repo(): RepoRow {
-    const { db, clock } = this.#r;
-    const now = clock.now();
-    db.prepare(
-      `INSERT INTO repos (id, github_repo_id, full_name, trusted_ref, trusted_workflow, eligibility, eligibility_reason, capture_mode,
-                          retention_hours, created_at, updated_at)
-       VALUES (?, 0, 'midstep/driver', 'none', 'none', 'blocked', 'driver_only', 'rolling', 1, ?, ?) ON CONFLICT (github_repo_id) DO NOTHING`,
-    ).run(newId('repo'), now, now);
-    return db.prepare('SELECT * FROM repos WHERE github_repo_id = 0').get() as RepoRow;
-  }
-
   /** Lets the person who signs in on this computer see the driver's run, as the owner of a repository sees theirs. */
   admitOperator(): void {
-    this.#r.db.prepare('INSERT OR IGNORE INTO repo_members (repo_id, user_id) VALUES (?, ?)').run(this.#repo().id, this.#actor());
-  }
-
-  #actor(): string {
-    const { db, clock } = this.#r;
-    const found = db.prepare(`SELECT id FROM users WHERE kind = 'local-operator'`).get() as { id: string } | undefined;
-    if (found !== undefined) return found.id;
-    const id = newId('usr');
-    db.prepare(`INSERT INTO users (id, kind, login, created_at) VALUES (?, 'local-operator', 'driver', ?)`).run(id, clock.now());
-    return id;
+    this.#r.db
+      .prepare('INSERT OR IGNORE INTO repo_members (repo_id, user_id) VALUES (?, ?)')
+      .run(this.#stage.repo().id, this.#stage.actor());
   }
 }
 

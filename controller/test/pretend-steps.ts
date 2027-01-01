@@ -13,6 +13,7 @@ interface Running {
   startedAt: number;
   lostAt: number;
   passes: boolean | null;
+  killed?: boolean;
 }
 interface Answer {
   readonly output?: string;
@@ -42,6 +43,8 @@ export class PretendSteps {
   readonly #plan: Plan;
   readonly #running = new Map<string, Running>();
   readonly #points = new Map<string, Frozen>();
+  /** Machines that were quarantined, or copied from one that was. */
+  readonly #marked = new Set<string>();
   readonly #held = new Map<string, number>();
 
   constructor(plan: Plan) {
@@ -79,6 +82,7 @@ export class PretendSteps {
         const id = await port.startFork(spec);
         const point = this.#points.get(spec.point);
         if (point !== undefined) {
+          this.#marked.add(id);
           this.#running.set(id, { startedAt: this.#time - point.at, lostAt: point.lostAt, passes: point.passes });
         }
         return id;
@@ -99,6 +103,17 @@ export class PretendSteps {
       const fields = `mode=${args[0]} processes=3 read=900 written=400 read_ms=5.0 stopped_ms=2.5 tries=1 partial=0 skipped=0`;
       return { code: 0, output: `midstep-settle-result ${fields} disturbed=${this.disturbed() ? 1 : 0}\n` };
     }
+    const running = this.#running.get(machine);
+    if (name === 'midstep-quarantine') {
+      // It ends what a runner runs below, and the step runs below the same. This is so with the real one.
+      this.#marked.add(machine);
+      if (running !== undefined) running.killed = true;
+      return undefined;
+    }
+    if (name === 'test' && args[0] === '/run/midstep/quarantined') return { code: this.#marked.has(machine) ? 0 : 1 };
+    if (name === 'cat' && question === '/run/midstep/driver/truth' && running !== undefined) {
+      return { code: 0, output: `${((running.startedAt + running.lostAt) / 1000).toFixed(2)}\n${running.startedAt}\n` };
+    }
     if (name !== 'midstep-track') return undefined;
     if (question === 'start') {
       const run = { startedAt: this.#time, lostAt: this.#plan.lostAt(), passes: null };
@@ -106,7 +121,7 @@ export class PretendSteps {
       this.truth.set(machine, run.lostAt);
       return { code: 0, output: 'at=0\n' };
     }
-    const run = this.#running.get(machine);
+    const run = running;
     if (run === undefined) return { code: 3 };
     if (question === 'look') return { code: 0, output: this.#look(run) };
     if (question === 'wait') return this.#wait(run, Number(args[0]) * 1000);
@@ -129,6 +144,7 @@ export class PretendSteps {
   #look(run: Running): string {
     const { endMs } = this.#plan;
     const at = this.#time - run.startedAt;
+    if (run.killed === true) return `at=${at}\nmidstep-replay-result exit=137 ms=${at} timeout=0\n`;
     if (at < endMs) return `at=${at}\n`;
     return `at=${endMs}\nmidstep-replay-result exit=${this.#draw(run) === true ? 0 : 7} ms=${endMs} timeout=0\n`;
   }

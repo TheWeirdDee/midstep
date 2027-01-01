@@ -5,16 +5,16 @@ import { parseArgs } from 'node:util';
 import { buildServer } from '../../controller/src/api/server.ts';
 import { makeLocalLink } from '../../controller/src/auth/auth.ts';
 import { loadConfig, ConfigError, type Config } from '../../controller/src/config.ts';
-import { openDatabase, type Db } from '../../controller/src/db/open.ts';
+import type { Db } from '../../controller/src/db/open.ts';
 import { adoptEvidence } from '../../controller/src/domain/capabilities.ts';
 import { systemClock } from '../../controller/src/domain/core.ts';
 import type { JobRow } from '../../controller/src/domain/rows.ts';
 import { Evidence } from '../../controller/src/evidence/evidence.ts';
 import { GitHubClient } from '../../controller/src/github/client.ts';
 import { Runtime, type Log } from '../../controller/src/runtime.ts';
-import type { OwnedThing, VirtaxPort } from '../../controller/src/virtax/port.ts';
-import { connectSdk } from '../../controller/src/virtax/sdk.ts';
+import type { OwnedThing } from '../../controller/src/virtax/port.ts';
 import { commitHere } from '../../scripts/commit.ts';
+import { cluster, database, DRIVER_DB, forDriver, forOnset, host, Missing, Usage } from './cluster.ts';
 import { drive } from './driver.ts';
 import { examine } from './github.ts';
 import { DRIVER_IMAGE } from './guest.ts';
@@ -22,7 +22,6 @@ import { archive, build, buildGitHub, load, write, writeGitHub, type Recorded } 
 
 const RECORDED = 'results/raw/driver.json';
 const HISTORY = 'results/history';
-const DRIVER_DB = 'var/driver.db';
 const BROKER_DB = 'var/broker.db';
 const ORDER: Record<OwnedThing['kind'], number> = { machine: 0, point: 1, disk: 2, network: 3 };
 
@@ -47,8 +46,6 @@ const USAGE = `usage: node bench/src/cli.ts COMMAND [options]
 
 Exit codes: 0 all right, 1 a check failed, 2 wrong usage, 3 something is missing or not approved.`;
 
-class Missing extends Error {}
-class Usage extends Error {}
 const say = (line = '') => console.log(line);
 
 const OPTIONS = {
@@ -85,13 +82,6 @@ const count = (name: 'replays' | 'captures' | 'pairs', fallback: number, max: nu
 /** One check waits for a replay to run out of time. */
 const sooner = (config: Config): Config => ({ ...config, limits: { ...config.limits, replayTimeoutMs: 20_000 } });
 
-/** The driver works in a namespace and a database of its own, apart from a controller on the same cluster. */
-const forDriver = (config: Config): Config => ({
-  ...config,
-  database: DRIVER_DB,
-  infra: { ...config.infra, namespace: `${config.infra.namespace.slice(0, 24)}-driver` },
-});
-
 /** Served to this computer and nobody else, whatever the settings say about a controller here. */
 const onlyHere = (config: Config): Config => ({
   ...config,
@@ -122,50 +112,6 @@ async function keepOpen(db: Db, config: Config): Promise<void> {
   });
   lines.close();
   say('\nRemoving everything …');
-}
-
-async function cluster(config: Config): Promise<VirtaxPort> {
-  const { infra } = config;
-  if (infra.state === 'locked') {
-    throw new Missing(
-      [
-        infra.message,
-        '',
-        'Needed, in the environment or in .env:',
-        '  LIVE_INFRA_APPROVED=true      the owner of the cluster agrees that machines are made on it',
-        '  LIVE_INFRA_TARGET=ADDRESS     the cluster that was agreed on, the same as VIRTAX_API',
-        '  VIRTAX_API=ADDRESS            its API, such as 10.0.0.5 (without a port)',
-        '  VIRTAX_API_KEY=KEY            an operator key; it is not printed or stored',
-        '',
-        'Nothing was contacted and nothing was made.',
-      ].join('\n'),
-    );
-  }
-  return connectSdk(infra);
-}
-
-function database(path: string): Db {
-  mkdirSync(dirname(path), { recursive: true });
-  return openDatabase(path);
-}
-
-async function host(port: VirtaxPort): Promise<Recorded['host']> {
-  const info = await port.cluster();
-  const answers: number[] = [];
-  for (let i = 0; i < 9; i += 1) {
-    const asked = performance.now();
-    await port.cluster();
-    answers.push(performance.now() - asked);
-  }
-  const said = process.env['MIDSTEP_HOST_VIRTUALIZATION'];
-  return {
-    virtaxBuild: info.build,
-    sdkVersion: info.sdkVersion,
-    architecture: [...new Set(info.nodes.flatMap((node) => node.architecture ?? []))].join(', ') || 'unknown',
-    workers: info.nodes.filter((node) => node.worker).length,
-    virtualization: said === 'nested' || said === 'bare-metal' ? said : 'unknown',
-    apiMs: Math.round(answers.sort((a, b) => a - b)[4]! * 10) / 10,
-  };
 }
 
 async function capabilities(): Promise<number> {
@@ -347,8 +293,8 @@ async function judgeFull(): Promise<number> {
 async function cleanup(remove: boolean): Promise<number> {
   const config = loadConfig(process.env);
   let left = 0;
-  // The controller's own things, and the driver's. Nothing outside these two namespaces is ever listed.
-  for (const scope of [config, forDriver(config)]) {
+  // The controller's own things, the driver's, and those of a search without GitHub. Nothing else is ever listed.
+  for (const scope of [config, forDriver(config), forOnset(config)]) {
     const port = await cluster(scope);
     const things = (await port.inventory()).sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
     say(`${scope.infra.namespace}: ${things.length === 0 ? 'nothing' : `${things.length} things, in the order they have to go`}`);
