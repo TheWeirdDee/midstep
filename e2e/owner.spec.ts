@@ -177,8 +177,9 @@ test('the moment at which a step was lost is found, shown as a picture and in wo
   const rows = await moments.getByRole('listitem').allInnerTexts();
   const lost = rows.findIndex((row) => row.includes('The pass was lost in here'));
   expect(rows[0]).toMatch(/Before the step\s+\d+ of 12 passed, a plain replay/);
-  expect(rows[lost - 1]).toMatch(/[1-9]\d* of 12 passed/);
-  expect(rows[lost + 1]).toMatch(/\b0 of 12 passed/);
+  // Twelve, or six more at a time as long as the two did not differ clearly.
+  expect(rows[lost - 1]).toMatch(/[1-9]\d* of (12|18|24|30) passed/);
+  expect(rows[lost + 1]).toMatch(/\b0 of (12|18|24|30) passed/);
   // On a phone the list is the picture.
   await expect(page.locator('.run-picture')).toBeVisible({ visible: info.project.name !== 'phone' });
   const changed = page.getByRole('region', { name: /^What changed from/ });
