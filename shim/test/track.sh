@@ -55,6 +55,10 @@ check 'its program is seen while it runs' has "$early" 'process sleep'
 check 'the files of the tracker are left out' lacks "$late" "$state/"
 born=$(grep "^file $work/made" <<<"$late" | cut -f4)
 check 'with the time that it was made at' has "$born" "$(date +%s | cut -c1-6)"
+check 'and is listed once' [ "$(grep -c "^file $work/made" <<<"$late")" = 1 ]
+sed -i 's/timeout 20 find/timeout 0.001 find/' "$track"
+said=$("$track" show | tr '\0' '\n')
+check 'a list that was cut short says so' eval 'grep -qx cut <<<"$said" && grep -q ^end <<<"$said"'
 
 machine held <<'X'
 for i in $(seq 100); do echo "$i" >n; sleep 0.05; done

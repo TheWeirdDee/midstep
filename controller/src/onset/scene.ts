@@ -22,6 +22,8 @@ export const scene = z.strictObject({
     }),
   ),
   output: z.strictObject({ bytes: z.number(), tail: z.string() }),
+  /** The list of files is not whole: there were too many, or the disk was too large for the time that there is. */
+  cut: z.boolean(),
 });
 export type Scene = z.infer<typeof scene>;
 
@@ -36,13 +38,15 @@ export function parseScene(answer: string): Scene | null {
   const records = answer.split('\0').map((record) => record.split('\t'));
   const began = records.find(([kind]) => kind === 'end')?.[1];
   if (began === undefined) return null;
-  const found: Scene = { processes: [], files: [], output: { bytes: 0, tail: '' } };
+  const found: Scene = { processes: [], files: [], output: { bytes: 0, tail: '' }, cut: false };
   for (const [kind, ...fields] of records) {
     if (kind === 'process') {
       const [pid = '', start = '', name = ''] = fields;
       found.processes.push({ key: `${pid}:${start}`, name: plain(name) });
     } else if (kind === 'output') {
       found.output = { bytes: Number(fields[0]), tail: plain(fields[1] ?? '') };
+    } else if (kind === 'cut') {
+      found.cut = true;
     } else if (kind === 'file') {
       const [type = '', size = '', written = '', born = '', text = '', path = ''] = fields;
       // A file system that does not know when a file was made says nothing here. Then it counts as new.
@@ -50,6 +54,7 @@ export function parseScene(answer: string): Scene | null {
       found.files.push({ path: plain(path), type, version: `${size}:${written}`, born: isNew, text: text === '' ? null : plain(text) });
     }
   }
+  found.cut ||= found.files.length >= FILES_LISTED;
   return found;
 }
 
@@ -80,7 +85,8 @@ export function differences(before: Scene, after: Scene): OnsetDifferences {
     const change = old === undefined && file.born ? 'created' : 'changed';
     files.push({ path: file.path, change, directory, before: old?.text ?? null, after: file.text });
   }
-  for (const file of before.files) {
+  // What is not on a list that was cut short can still be there, so nothing is said to be gone then.
+  for (const file of after.cut ? [] : before.files) {
     if (later.has(file.path) || (file.type === 'd' && !file.born) || OF_THE_MACHINE.has(file.path)) continue;
     files.push({ path: file.path, change: 'removed', directory: file.type === 'd', before: file.text, after: null });
   }
@@ -97,6 +103,6 @@ export function differences(before: Scene, after: Scene): OnsetDifferences {
     files: files.slice(0, FILES_SHOWN),
     machineFiles,
     output,
-    partial: files.length > FILES_SHOWN || printed > OUTPUT_SHOWN || Math.max(before.files.length, after.files.length) >= FILES_LISTED,
+    partial: files.length > FILES_SHOWN || printed > OUTPUT_SHOWN || before.cut || after.cut,
   };
 }

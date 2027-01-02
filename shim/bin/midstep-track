@@ -53,6 +53,7 @@ case ${1-} in
   run)
     umask 077
     echo "$$" >"$track/pid"
+    cp "$state/steps/$2/cwd" "$track/cwd" 2>/dev/null
     now >"$track/began.new" && mv "$track/began.new" "$track/began"
     "$home/bin/midstep-replay" --step "$2" --timeout "$3" >"$track/out" 2>"$track/err"
     # The last line that the replay helper writes is the result. The step has no way to write there.
@@ -85,9 +86,24 @@ case ${1-} in
     printf 'output\t%s\t%s\0' "$(stat -c %s "$track/out" 2>/dev/null || echo 0)" "$(tail -c 2048 "$track/out" 2>/dev/null | base64 -w0)"
     # What was written since the step began. The time of a file is the one it was written at, also in a copy.
     # Their birth is asked of `stat`, because the `find` of Debian 12 does not know it.
-    timeout 20 find / \( -path /proc -o -path /sys -o -path /dev -o -path "$state" -o -path "$home" \) -prune -o \
-      -newer "$track/began" \( -type f -o -type d -o -type l -o -type p -o -type s \) -print0 2>/dev/null |
-      head -z -n 400 | xargs -0 -r stat --printf '%f\t%s\t%.Y\t%.W\t%n\0' 2>/dev/null |
+    # A large disk takes longer than there is time for. So the step's own directory and /tmp come first, what is in them
+    # is not looked at again on the way through the rest, and a list that was cut short says so.
+    work=$(cat "$track/cwd" 2>/dev/null)
+    [[ $work == /* && -d $work ]] || work=/tmp
+    [[ $work == / ]] || work=${work%/}
+    timeout 20 find "$work" /tmp / \( -path /proc -o -path /sys -o -path /dev -o -path "$state" -o -path "$home" \) -prune -o \
+      -newer "$track/began" \( -type f -o -type d -o -type l -o -type p -o -type s \) -printf '%H\0%p\0' 2>/dev/null |
+      perl -0 -e '
+        my ($work, %seen) = shift;
+        while (defined(my $from = <STDIN>) and defined(my $path = <STDIN>)) {
+          chomp($from, $path);
+          my $again = $seen{$path}++;
+          for ($work, "/tmp") {
+            last if $_ eq $from;
+            $again ||= $_ eq "/" || $path eq $_ || index($path, "$_/") == 0;
+          }
+          print "$path\0" unless $again;
+        }' "$work" | head -z -n 400 | xargs -0 -r stat --printf '%f\t%s\t%.Y\t%.W\t%n\0' 2>/dev/null |
       while IFS=$'\t' read -r -d '' mode size written born path; do
         text=''
         case $mode in 8???) type=f ;; 4???) type=d ;; a???) type=l ;; c???) type=s ;; *) type=p ;; esac
@@ -95,6 +111,7 @@ case ${1-} in
         [[ $type == f ]] && ((size > 0 && size <= 256)) && text=$(base64 -w0 -- "$path" 2>/dev/null)
         printf 'file\t%s\t%s\t%s\t%s\t%s\t%s\0' "$type" "$size" "$written" "$born" "$text" "$(printf %s "$path" | base64 -w0)"
       done
+    [[ ${PIPESTATUS[0]} == 124 ]] && printf 'cut\0'
     printf 'end\t%s\0' "$(stat -c %.Y "$track/began")"
     ;;
   *) refuse 'unknown question' ;;

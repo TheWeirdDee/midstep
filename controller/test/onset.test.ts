@@ -529,6 +529,9 @@ test('what differs between two scenes leaves out what only looks changed', () =>
     output: 'two\n',
     partial: false,
   });
+  // A disk that was too large to look through: what is missing from the list can still be there.
+  const cut = answer([['file', 'f', '5', '14.0', '2.0', '', text('/work/there-before')], ['cut'], ['end', '10.0']])!;
+  expect(differences(before, cut)).toMatchObject({ files: [{ path: '/work/there-before', change: 'changed' }], partial: true });
   // An answer that was cut off is not compared.
   expect(parseScene('process\t7\t100\tYg==\0')).toBeNull();
 });
