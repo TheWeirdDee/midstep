@@ -739,3 +739,8 @@ footer .now {
   flex-wrap: wrap;
   gap: 0.25rem 1rem;
 }
+/* An answer is often one long line, and its end matters. */
+.live pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
