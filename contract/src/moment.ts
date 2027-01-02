@@ -9,12 +9,14 @@ export const upperLimit = (n: number): number | null => (n === 0 ? null : 1 - 0.
 /** Seconds of the run's own time, as precise as the question is. */
 export const atSeconds = (ms: number): string => `${(ms / 1000).toFixed(ms < 10_000 ? 2 : 1)} s`;
 const percent = (share: number): string => `${share < 0.01 ? '<1' : Math.round(share * 100)}%`;
-/** A difference that chance alone brings about more often than this is not called one. */
+/** A difference that chance alone brings about as often as this is not called one. */
 export const BY_CHANCE = 0.05;
+/** Who looks several times and stops at the first good answer is fooled more often. At most by so many times as there were looks. */
+export const corrected = (byChance: number, looks: number): number => Math.min(1, byChance * looks);
 
 /** The answer in words. It says between which moments a pass was lost, and never what the cause is. */
 export function describeOnset(verdict: OnsetVerdict): { headline: string; notes: string[] } {
-  const { kind, last, first, endMs, earlier, control, atMost, byChance, recorded } = verdict;
+  const { kind, last, first, endMs, earlier, control, atMost, byChance, looks, pooled, recorded } = verdict;
   const share = (tally: OnsetTally) => `${tally.passed} of ${completedOf(tally)}`;
   const notes: string[] = [];
   const end = endMs === null ? 'its end' : `its end at ${atSeconds(endMs)}`;
@@ -26,8 +28,20 @@ export function describeOnset(verdict: OnsetVerdict): { headline: string; notes:
       const until = first === null ? end : atSeconds(first.untilMs);
       const then = first === null ? 'The recorded run failed.' : `From ${atSeconds(first.atMs)} on, ${share(first)}.`;
       notes.push(`From ${atSeconds(last!.atMs)}, ${share(last!)} copies still passed. ${then}`, ...limit);
-      if (byChance !== null && byChance > BY_CHANCE) {
-        notes.push(`Chance alone would show such a difference in ${percent(byChance)} of cases. More copies would make this firmer.`);
+      if (byChance !== null) {
+        const chance = corrected(byChance, looks);
+        const allowed = looks > 1 ? `, which allows for up to ${looks} looks at them` : '';
+        notes.push(
+          `These two alone: chance would show such a difference in ${chance < 0.01 ? '' : 'up to '}${percent(chance)} of cases${allowed}.` +
+            (chance < BY_CHANCE ? '' : ' So these two do not settle it. More copies would make this firmer.'),
+        );
+      }
+      if (pooled !== null) {
+        notes.push(
+          `All copies together: ${share(pooled.before)} passed up to ${atSeconds(last!.atMs)}, and ${share(pooled.after)} from ${atSeconds(first!.atMs)} on. ` +
+            `With the same chance to pass all along, that would be seen in ${percent(pooled.byChance)} of cases. This is about whether it was lost during the run, and less about when.`,
+          'Neither figure allows for the search having chosen its moments by what it saw.',
+        );
       }
       notes.push(plain);
       return { headline: `The pass was lost between ${atSeconds(last!.atMs)} and ${until}.`, notes };

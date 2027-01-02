@@ -8,9 +8,9 @@ Midstep can look for that moment. It runs the step in a copy, captures the copy 
 
 1. **Record.** A copy of the [point before the step](mechanism.md#one-step-from-start-to-end) runs the step. Midstep captures it up to 16 times, spread over the time that the step took in the job, and never more often than every 100 ms. If the run passes, its captures are deleted and another one is recorded, 12 times at most. If it takes longer than the job did and all its captures are used, every second one is deleted, never the first or the newest, and it goes on at twice the interval.
 2. **Search.** Once a run has failed, copies are started from its captures. The step goes on in each of them from where it was, and runs to its end. If one copy of a capture passes, the run was not lost yet at that capture. If none of them does, it was. Halving the run each time, a few captures are enough to find two next to each other, one on each side.
-3. **Count.** Those two get all their copies, 12 unless you ask for another number. So does the capture behind them, because a small chance that is still there would show in it.
+3. **Count.** Those two get all their copies, 12 unless you ask for another number. So does the capture behind them, because a small chance that is still there would show in it. While the two differ by no more than chance would explain, both get more: 6 at a time, up to 30.
 4. **Compare.** The same number of copies runs the step from the start, with no capture while it runs. That is a plain replay. If it passes much more often than the first capture does, being copied changed the step, and the answer is worth less.
-5. **Look.** One copy of each side is stopped where it is, and Midstep lists what is different: processes, files and what the step printed.
+5. **Look.** One copy of each side is stopped where it is, and Midstep lists what is different: processes, files and what the step printed. Left out are Midstep's own programs and `runuser`, and the three files in `/etc` that name the machine are only counted.
 
 A capture lies between two looks at the machine's own clock, just before and just after it. The answer goes from the earlier look of the one to the later look of the other, so it is a little too wide rather than too narrow.
 
@@ -26,7 +26,12 @@ The cluster does not say how long a machine was held still for a capture. What i
 | The failure did not come back     | No recorded run failed, or every copy of the one that did passed                                                               |
 | Too little was seen               | The cluster could not run enough copies. What was lost to the cluster is never counted for or against the step                 |
 
-"None of 12" does not mean never. A step that still passes in 22 of 100 cases fails 12 times in a row in 5 of 100 cases. So the answer names the chance that it rules out, at 95%, and how often chance alone would show a difference like this one.
+"None of 12" does not mean never. A step that still passes in 22 of 100 cases fails 12 times in a row in 5 of 100 cases. So the answer names the chance that it rules out, at 95%. It also says how often chance alone would show what was seen, in two ways:
+
+- **The two captures alone.** This is about the place: whether the pass was lost between these two. After 12 copies each, and after every 6 more, they are compared again, and whoever looks several times is fooled more often. So the figure is multiplied by the number of looks that were planned.
+- **All copies together**, those up to the earlier capture against those from the later one on. This uses everything that was seen, and is about whether the chance to pass went down during the run at all. It says less about where.
+
+Neither allows for the search having chosen its captures by what it saw, so read both as a guide and not as proof. If the first figure stays high, the true moment can lie further back or further on than the answer.
 
 It says **between which moments** a pass was lost. It does not say why. What changed in between is a list to read, and the reason may be something that is not on it, such as a value in memory.
 

@@ -20,6 +20,7 @@ export function progressOf(db: Db, search: OnsetRow): Progress {
     .all(search.recording_id) as OnsetCaptureRow[];
   return {
     copies: search.copies,
+    copiesMax: search.copies_max,
     maxRecordings: search.max_recordings,
     recordings: tally(runs.filter(({ kind }) => kind === 'recording')),
     endMs: recording?.run_ms ?? null,

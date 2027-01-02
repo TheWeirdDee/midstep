@@ -296,11 +296,12 @@ export async function buildServer({ runtime, identity, commit = null, logger = f
   app.post('/api/jobs/:id/steps/:step/onsets', async (request, reply) => {
     const session = writer(request);
     const job = jobFor(session, param(request, 'id'));
-    const { copies, recordings, settle } = json(request, onsetRequest);
+    const { copies, copiesMax, recordings, settle } = json(request, onsetRequest);
     const id = runtime.onset.request({
       jobId: job.id,
       stepId: param(request, 'step'),
       copies,
+      copiesMax,
       recordings,
       intervalMs: null,
       settle,

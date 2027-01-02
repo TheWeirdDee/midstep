@@ -17,6 +17,7 @@ export interface OnsetRun {
   readonly name: string;
   readonly script: string;
   readonly copies: number;
+  readonly copiesMax: number;
   readonly recordings: number;
   readonly intervalMs: number | null;
   readonly settle: 'guest' | 'none';
@@ -32,7 +33,10 @@ export interface OnsetRun {
 /** Everything that was seen, without the names that the cluster has for its things, and without what the step printed. */
 export interface OnsetFindings {
   readonly step: { readonly name: string; readonly sha256: string; readonly exitCode: number; readonly tookMs: number };
-  readonly asked: Pick<OnsetRow, 'copies' | 'interval_ms' | 'settle'> & { readonly stop: OnsetStop; readonly recordings: number };
+  readonly asked: Pick<OnsetRow, 'copies' | 'copies_max' | 'interval_ms' | 'settle'> & {
+    readonly stop: OnsetStop;
+    readonly recordings: number;
+  };
   readonly state: OnsetRow['state'];
   readonly errorCode: string | null;
   readonly verdict: OnsetVerdict | null;
@@ -139,6 +143,7 @@ export async function findOnset(runtime: Runtime, options: OnsetRun): Promise<{ 
       actor: stage.actor(),
       key: newId('op'),
       copies: options.copies,
+      copiesMax: options.copiesMax,
       recordings: options.recordings,
       intervalMs: options.intervalMs,
       settle: options.settle,
@@ -194,6 +199,7 @@ function gather(runtime: Runtime, search: OnsetRow, options: OnsetRun, ran: { ex
     step: { name: options.name, sha256: sha256(options.script), ...ran },
     asked: {
       copies: search.copies,
+      copies_max: search.copies_max,
       recordings: search.max_recordings,
       interval_ms: search.interval_ms,
       settle: search.settle,
@@ -275,7 +281,7 @@ export function timeline({ verdict, words, differences, recordings, runs, truth 
     lines.push(`      ${seconds(failed.runMs)} s`.padEnd(38) + `the recorded run failed with exit code ${failed.exitCode}`);
   lines.push('', words.headline, ...words.notes.map((note) => `  ${note}`));
   if (differences !== null) {
-    const { processes, files, output, partial } = differences;
+    const { processes, files, machineFiles, output, partial } = differences;
     lines.push('', 'What is different between the two:');
     for (const name of processes.started) lines.push(`  + process ${name}`);
     for (const name of processes.ended) lines.push(`  - process ${name}`);
@@ -286,6 +292,7 @@ export function timeline({ verdict, words, differences, recordings, runs, truth 
         `  ${{ created: '+', changed: '~', removed: '-' }[file.change]} ${file.directory ? 'directory' : 'file'} ${file.path}${how}`,
       );
     }
+    if (machineFiles > 0) lines.push(`  (and ${machineFiles} of the files that name the machine, which every copy has of its own)`);
     if (output !== '')
       lines.push(
         '  printed:',

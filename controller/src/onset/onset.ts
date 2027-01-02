@@ -35,6 +35,8 @@ export interface OnsetRequest {
   readonly actor: string;
   readonly key: string;
   readonly copies: number;
+  /** For the two ends of the answer, as long as they do not differ clearly. Never fewer than `copies`. */
+  readonly copiesMax: number;
   readonly recordings: number;
   /** How often the recorded run is captured. Null: as the time that the step took suggests. */
   readonly intervalMs: number | null;
@@ -90,12 +92,17 @@ export class Onset {
   request(input: OnsetRequest): string {
     const { db, clock, capabilities, limits } = this.#d;
     capabilities.require('replay');
+    const copiesMax = Math.max(input.copies, input.copiesMax);
     return db
       .transaction((): string => {
         const before = db.prepare('SELECT * FROM onset_searches WHERE actor_id = ? AND idempotency_key = ?').get(input.actor, input.key) as
           OnsetRow | undefined;
         if (before !== undefined) {
-          const same = before.step_id === input.stepId && before.copies === input.copies && before.settle === input.settle;
+          const same =
+            before.step_id === input.stepId &&
+            before.copies === input.copies &&
+            before.copies_max === copiesMax &&
+            before.settle === input.settle;
           if (!same) throw new AppError(409, 'idempotency_mismatch', 'This key was already used for a different search.');
           return before.id;
         }
@@ -124,9 +131,9 @@ export class Onset {
           throw new AppError(429, 'queue_full', 'A search for a moment is already going on for this repository.', true);
         const id = newId('ons');
         db.prepare(
-          `INSERT INTO onset_searches (id, job_id, step_id, point_id, actor_id, idempotency_key, copies, max_recordings, interval_ms,
+          `INSERT INTO onset_searches (id, job_id, step_id, point_id, actor_id, idempotency_key, copies, copies_max, max_recordings, interval_ms,
                                        settle, settle_stop, state, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?)`,
         ).run(
           id,
           input.jobId,
@@ -135,6 +142,7 @@ export class Onset {
           input.actor,
           input.key,
           input.copies,
+          copiesMax,
           input.recordings,
           input.intervalMs,
           input.settle,

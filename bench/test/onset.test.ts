@@ -54,6 +54,7 @@ async function attempt(plan: Plan, options: Partial<OnsetRun> = {}, wrap: (port:
     name: 'draw',
     script: '#!/bin/bash\n',
     copies: 8,
+    copiesMax: 8,
     recordings: 4,
     intervalMs: 500,
     settle: 'guest',

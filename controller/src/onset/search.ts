@@ -1,4 +1,4 @@
-import { completedOf, upperLimit } from '@midstep/contract/moment';
+import { BY_CHANCE, completedOf, corrected, upperLimit } from '@midstep/contract/moment';
 import type { OnsetMoment, OnsetTally, OnsetVerdict } from '@midstep/contract/onset';
 
 /**
@@ -8,6 +8,8 @@ import type { OnsetMoment, OnsetTally, OnsetVerdict } from '@midstep/contract/on
 
 /** So many copies of one moment may be lost to the cluster before it is given up. The step is not to blame for those. */
 export const LOST_MAX = 4;
+/** So many more copies the two ends of the answer get each time that they do not differ clearly yet. */
+export const FIRMER_BY = 6;
 
 /** What became of the runs of one moment. `open` are those that have not ended yet. */
 export interface Tally extends OnsetTally {
@@ -26,6 +28,8 @@ export interface Moment {
 export interface Progress {
   /** How many copies each moment that matters gets. */
   readonly copies: number;
+  /** So many at most, for the two at the ends of the answer. */
+  readonly copiesMax: number;
   readonly maxRecordings: number;
   /** Recorded runs. With the first that fails the recording is over. */
   readonly recordings: Tally;
@@ -94,8 +98,43 @@ function search(progress: Progress): Next | null {
     if (missing !== null) return missing;
   }
   if (last === -1) return null;
+  const more = firmer(progress, known[last]!, known[first]);
+  if (more !== null) return more;
   for (const moment of [known[last], known[first]]) if (moment?.looked === false) return { do: 'look', of: moment.id };
   return null;
+}
+
+/** After how many copies of each end the two are compared. It is fixed before the first look, so that it can be allowed for. */
+export function looksAt({ copies, copiesMax }: Pick<Progress, 'copies' | 'copiesMax'>): number[] {
+  const at = [copies];
+  while (at.at(-1)! < copiesMax) at.push(Math.min(copiesMax, at.at(-1)! + FIRMER_BY));
+  return at;
+}
+
+/**
+ * More copies of the two ends, until they differ by more than chance would explain. They are only compared when both have as
+ * many as was planned, and not after every copy: whoever looks all the time sees a difference sooner or later. A pass at the
+ * later end moves the answer, and the search goes on from there.
+ */
+function firmer(progress: Progress, before: Moment, after: Moment | undefined): Next | null {
+  // Where no single moment is named there is nothing to make firmer.
+  if (after === undefined || earlierWithout(progress).length > 0) return null;
+  const looks = looksAt(progress);
+  const begun = Math.max(...[before, after].map(({ tally }) => completedOf(tally) + tally.open));
+  for (const copies of looks) {
+    const missing = [before, after].map(({ id, tally }) => fill(id, tally, copies)).filter((step) => step !== null);
+    if (missing.length > 0) return missing.find((step) => step.do === 'copy') ?? WAIT;
+    if (begun > copies) continue; // That look is over, and it was not clear.
+    const chance = byChance(before.tally, after.tally);
+    if (chance === null || corrected(chance, looks.length) < BY_CHANCE) return null;
+  }
+  return null;
+}
+
+/** Moments before the last pass from which none of all their copies passed. */
+function earlierWithout(progress: Progress): Moment[] {
+  const { known, last } = bracket(progress);
+  return known.slice(0, Math.max(0, last)).filter(({ tally }) => tally.passed === 0 && complete(tally, progress.copies));
 }
 
 export function next(progress: Progress): Next {
@@ -123,7 +162,7 @@ export function finished(progress: Progress): string[] {
 
 /**
  * How often chance alone puts every pass on the one side: of all ways to spread so many passes over the copies of both
- * moments, the share that leaves the second without any.
+ * sides, the share that leaves the second without any.
  */
 export function byChance(last: OnsetTally, first: OnsetTally): number | null {
   const [a, b] = [completedOf(last), completedOf(first)];
@@ -133,14 +172,21 @@ export function byChance(last: OnsetTally, first: OnsetTally): number | null {
   return share;
 }
 
+const sum = (moments: readonly Moment[]): OnsetTally =>
+  moments.reduce(
+    (all, { tally }) => ({ passed: all.passed + tally.passed, failed: all.failed + tally.failed, infra: all.infra + tally.infra }),
+    { passed: 0, failed: 0, infra: 0 },
+  );
+
 const plain = ({ passed, failed, infra }: Tally): OnsetTally => ({ passed, failed, infra });
 const seen = ({ ordinal, atMs, untilMs, tally }: Moment): OnsetMoment => ({ ordinal, atMs, untilMs, ...plain(tally) });
 
 export function conclude(progress: Progress): OnsetVerdict {
-  const { endMs, recordings, control, copies } = progress;
+  const { endMs, recordings, control } = progress;
   const { known, last, first } = bracket(progress);
   const [before, after] = [known[last], known[first]];
-  const earlier = known.slice(0, Math.max(0, last)).filter(({ tally }) => tally.passed === 0 && complete(tally, copies));
+  const earlier = earlierWithout(progress);
+  const sides = before === undefined || after === undefined ? null : ([sum(known.slice(0, last + 1)), sum(known.slice(first))] as const);
   const tested = known.filter(({ tally }) => completedOf(tally) > 0);
   const verdict = {
     last: before === undefined ? null : seen(before),
@@ -150,6 +196,8 @@ export function conclude(progress: Progress): OnsetVerdict {
     control: plain(control),
     atMost: after === undefined ? null : upperLimit(completedOf(after.tally)),
     byChance: before === undefined || after === undefined ? null : byChance(before.tally, after.tally),
+    looks: looksAt(progress).length,
+    pooled: sides === null ? null : { before: sides[0], after: sides[1], byChance: byChance(...sides) ?? 1 },
     recorded: completedOf(recordings),
   };
   const kind = (): OnsetVerdict['kind'] => {

@@ -215,6 +215,7 @@ export class Views {
       createdAt: iso(search.created_at),
       finishedAt: isoOrNull(search.finished_at),
       copies: search.copies,
+      copiesMax: search.copies_max,
       maxRecordings: search.max_recordings,
       settle: search.settle,
       recordings: runs

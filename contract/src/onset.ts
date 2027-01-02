@@ -41,6 +41,10 @@ export const onsetVerdict = z.strictObject({
   atMost: z.number().nullable(),
   /** How often the difference between `last` and `first` would come about if nothing had changed between them. */
   byChance: z.number().nullable(),
+  /** How often that could be looked at, with more copies each time. `byChance` is for one look and does not allow for it. */
+  looks: z.number(),
+  /** All copies of the captures up to `last` against all from `first` on. `byChance`: if the chance had been the same all along. */
+  pooled: z.strictObject({ before: onsetTally, after: onsetTally, byChance: z.number() }).nullable(),
   /** Runs that were recorded until one failed, or until there were enough of them. */
   recorded: z.number(),
 });
@@ -61,6 +65,8 @@ export const onsetDifferences = z.strictObject({
       after: onsetText,
     }),
   ),
+  /** Files that give the machine its name and address. Every copy has its own, so they are only counted. */
+  machineFiles: z.number(),
   /** What the step printed between the two, or the end of it. */
   output: z.string(),
   /** More files were written than are compared, or more was printed than is shown. */
@@ -71,6 +77,8 @@ export type OnsetDifferences = z.infer<typeof onsetDifferences>;
 /** What an owner asks for. How often the run is captured is worked out from the time that the step took. */
 export const onsetRequest = z.strictObject({
   copies: z.number().int().min(1).max(40).default(12),
+  /** So many at most for the two at the ends of the answer, as long as they do not differ clearly. */
+  copiesMax: z.number().int().min(1).max(40).default(30),
   recordings: z.number().int().min(1).max(12).default(12),
   /** Whether the memory of a copy is made ready from inside it before its step counts. */
   settle: z.enum(['guest', 'none']).default('guest'),
@@ -87,6 +95,7 @@ export const onsetView = z.strictObject({
   createdAt: z.string(),
   finishedAt: z.string().nullable(),
   copies: z.number(),
+  copiesMax: z.number(),
   maxRecordings: z.number(),
   settle: z.enum(['guest', 'none']),
   /** Runs that were captured while they went on, oldest first. The last one is searched if it failed. */

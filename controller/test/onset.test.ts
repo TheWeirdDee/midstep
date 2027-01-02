@@ -46,6 +46,7 @@ const ask = ({ job, failed }: { job: JobRow; failed: StepRow }, more: Partial<On
     actor,
     key: `key-${Math.random()}`,
     copies: 6,
+    copiesMax: 6,
     recordings: 5,
     intervalMs: null,
     settle: 'guest',
@@ -444,12 +445,12 @@ describe('over HTTP', () => {
   test('an owner asks for a search, follows it, and finds it with the run', async () => {
     const { job, failed } = await begin(flaky([false, true]));
     const url = `/api/jobs/${job.id}/steps/${failed.id}/onsets`;
-    const asked = await h.write('POST', url, { copies: 6, recordings: 5 }, key);
+    const asked = await h.write('POST', url, { copies: 6, copiesMax: 6, recordings: 5 }, key);
     expect(asked.statusCode).toBe(202);
     const { id, ...rest } = onsetView.parse(asked.json());
     expect(rest).toMatchObject({ state: 'queued', copies: 6, moments: [], verdict: null, settled: null, settle: 'guest' });
     // Pressed twice, it is still one search.
-    expect((await h.write('POST', url, { copies: 6, recordings: 5 }, key)).json<OnsetView>().id).toBe(id);
+    expect((await h.write('POST', url, { copies: 6, copiesMax: 6, recordings: 5 }, key)).json<OnsetView>().id).toBe(id);
     await finish(id);
     const answer = await h.get(`/api/onsets/${id}`);
     const view = onsetView.parse(answer.json());
@@ -471,7 +472,7 @@ describe('over HTTP', () => {
   test('it can be canceled, and its numbers have limits', async () => {
     const { job, failed } = await begin(flaky());
     const url = `/api/jobs/${job.id}/steps/${failed.id}/onsets`;
-    for (const body of [{ copies: 0 }, { copies: 41 }, { recordings: 13 }, { settle: 'twice' }, { interval: 1 }]) {
+    for (const body of [{ copies: 0 }, { copies: 41 }, { copiesMax: 41 }, { recordings: 13 }, { settle: 'twice' }, { interval: 1 }]) {
       expect((await h.write('POST', url, body, key)).statusCode).toBe(400);
     }
     const { id } = (await h.write('POST', url, {}, key)).json<OnsetView>();
@@ -498,6 +499,9 @@ test('what differs between two scenes leaves out what only looks changed', () =>
   const before = answer([
     ['process', '7', '100', text('bash')],
     ['process', '9', '140', text('sleep')],
+    ['process', '5', '90', text('runuser')],
+    ['process', '6', '91', text('midstep-replay')],
+    ['file', 'f', '9', '12.0', '11.0', '', text('/etc/hosts')],
     ['output', '4', text('one\n')],
     ['file', 'f', '3', '12.0', '11.0', text('old'), text('/work/same\tname')],
     ['file', 'f', '9', '12.0', '11.0', '', text('/work/gone')],
@@ -507,6 +511,8 @@ test('what differs between two scenes leaves out what only looks changed', () =>
     ['process', '7', '100', text('bash')],
     ['process', '11', '180', text('sleep')],
     ['process', '12', '181', text('sleep')],
+    ['file', 'f', '9', '14.0', '13.0', '', text('/etc/hosts')],
+    ['file', 'f', '9', '14.0', '13.0', '', text('/etc/hostname')],
     ['output', '8', text('one\ntwo\n')],
     ['file', 'f', '3', '12.0', '11.0', text('old'), text('/work/same\tname')],
     ['file', 'f', '5', '14.0', '2.0', '', text('/work/there-before')],
@@ -515,6 +521,7 @@ test('what differs between two scenes leaves out what only looks changed', () =>
   ])!;
   expect(differences(before, after)).toEqual({
     processes: { started: ['sleep ×2'], ended: ['sleep'] },
+    machineFiles: 2,
     files: [
       { path: '/work/gone', change: 'removed', directory: false, before: null, after: null },
       { path: '/work/there-before', change: 'changed', directory: false, before: null, after: null },

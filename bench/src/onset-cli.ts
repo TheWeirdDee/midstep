@@ -28,6 +28,7 @@ moment from which no copy of it passes any more. It needs no GitHub job, and rem
   --image REF         the image of the machine (the same Postgres image as npm run judge)
   --interval MS       how often the run is captured, from ${INTERVAL_MIN_MS} (worked out from the time that the step takes)
   --copies K          how many copies each moment gets that matters, 1 to 40 (12)
+  --copies-max K      how many the two ends of the answer get at most, until they differ clearly, 1 to 40 (30)
   --recordings N      how many runs are recorded at most until one fails, 1 to 12 (12)
   --settle WHICH      guest: make the memory of a copy ready from inside it. none: leave it as it is (guest)
   --stop WHEN         with guest, when the step is stopped for that: never, write or all (write)
@@ -47,6 +48,7 @@ const given = () => {
         image: { type: 'string' },
         interval: { type: 'string' },
         copies: { type: 'string' },
+        'copies-max': { type: 'string' },
         recordings: { type: 'string' },
         settle: { type: 'string', default: 'guest' },
         stop: { type: 'string', default: 'write' },
@@ -61,7 +63,7 @@ const given = () => {
 };
 const values = given();
 
-const whole = (name: 'interval' | 'copies' | 'recordings', min: number, max: number): number | null => {
+const whole = (name: 'interval' | 'copies' | 'copies-max' | 'recordings', min: number, max: number): number | null => {
   const text = values[name];
   if (text === undefined) return null;
   const value = Number(text);
@@ -93,6 +95,7 @@ async function run(): Promise<number> {
   const asked = {
     intervalMs: whole('interval', INTERVAL_MIN_MS, 60_000),
     copies: whole('copies', 1, 40) ?? 12,
+    copiesMax: whole('copies-max', 1, 40) ?? 30,
     recordings: whole('recordings', 1, 12) ?? 12,
     settle: oneOf('settle', ['guest', 'none']),
     stop: oneOf('stop', ['never', 'write', 'all']),
@@ -133,7 +136,7 @@ async function run(): Promise<number> {
   cluster      virtax ${found.virtaxBuild}, ${found.workers} worker(s), ${found.architecture}, answers in ${found.apiMs} ms
   step         ${name}
   image        ${image}
-  at most      ${limits.machines} machines, ${limits.points} points, ${asked.recordings} recordings, ${asked.copies} copies of each moment
+  at most      ${limits.machines} machines, ${limits.points} points, ${asked.recordings} recordings, ${asked.copies} copies of each moment (${Math.max(asked.copies, asked.copiesMax)} at the two ends)
   memory       ${asked.settle === 'guest' ? `made ready in each copy, the step stopped: ${asked.stop}` : 'left as it is in each copy'}
   namespace    ${config.infra.namespace} (everything made carries it, and all of it is removed at the end)
 `);

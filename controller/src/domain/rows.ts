@@ -162,6 +162,7 @@ export interface OnsetRow {
   point_id: string;
   actor_id: string;
   copies: number;
+  copies_max: number;
   max_recordings: number;
   interval_ms: number | null;
   settle: 'guest' | 'none';

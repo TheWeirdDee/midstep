@@ -25,6 +25,10 @@ export const scene = z.strictObject({
 });
 export type Scene = z.infer<typeof scene>;
 
+/** What a new machine is given by the cluster, and what Midstep itself runs the step with. Neither is the step's doing. */
+const OF_THE_MACHINE: ReadonlySet<string> = new Set(['/etc/hostname', '/etc/hosts', '/etc/resolv.conf']);
+const ours = (name: string): boolean => name === 'runuser' || name.startsWith('midstep-');
+
 const plain = (base64: string): string => printable(Buffer.from(base64, 'base64').toString('utf8'));
 
 /** Reads the answer of `midstep-track show`. Null when it is not whole. */
@@ -63,27 +67,35 @@ export function differences(before: Scene, after: Scene): OnsetDifferences {
   const earlier = new Map(before.files.map((file) => [file.path, file]));
   const later = new Set(after.files.map(({ path }) => path));
   const files: OnsetDifferences['files'] = [];
+  let machineFiles = 0;
   for (const file of after.files) {
     const old = earlier.get(file.path);
     const directory = file.type === 'd';
     // A directory also counts as written when something in it comes or goes, and that is listed by itself.
     if (old === undefined ? directory && !file.born : directory || old.version === file.version) continue;
+    if (OF_THE_MACHINE.has(file.path)) {
+      machineFiles += 1;
+      continue;
+    }
     const change = old === undefined && file.born ? 'created' : 'changed';
     files.push({ path: file.path, change, directory, before: old?.text ?? null, after: file.text });
   }
   for (const file of before.files) {
-    if (later.has(file.path) || (file.type === 'd' && !file.born)) continue;
+    if (later.has(file.path) || (file.type === 'd' && !file.born) || OF_THE_MACHINE.has(file.path)) continue;
     files.push({ path: file.path, change: 'removed', directory: file.type === 'd', before: file.text, after: null });
   }
   files.sort((a, b) => a.path.localeCompare(b.path, 'en'));
+  const names = (of: Scene, other: ReadonlySet<string>) =>
+    counted(of.processes.filter(({ key, name }) => !other.has(key) && !ours(name)).map(({ name }) => name));
   const printed = Math.max(0, after.output.bytes - before.output.bytes);
   const output = printed === 0 ? '' : after.output.tail.slice(-Math.min(printed, OUTPUT_SHOWN));
   return {
     processes: {
-      started: counted(after.processes.filter(({ key }) => !had.has(key)).map(({ name }) => name)),
-      ended: counted(before.processes.filter(({ key }) => !has.has(key)).map(({ name }) => name)),
+      started: names(after, had),
+      ended: names(before, has),
     },
     files: files.slice(0, FILES_SHOWN),
+    machineFiles,
     output,
     partial: files.length > FILES_SHOWN || printed > OUTPUT_SHOWN || Math.max(before.files.length, after.files.length) >= FILES_LISTED,
   };

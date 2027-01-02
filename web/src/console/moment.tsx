@@ -112,7 +112,10 @@ function Ask({
             </select>
           )}
         </Field>
-        <Field label="Copies of each moment" hint="1 to 40. With 12 of which none passes, a chance to pass above 22% is ruled out.">
+        <Field
+          label="Copies of each moment"
+          hint="1 to 40. With 12 of which none passes, a chance to pass above 22% is ruled out. The two ends of the answer get up to 30, until they differ clearly."
+        >
           {(ids) => (
             <input {...ids} type="number" min={1} max={40} required value={copies} onChange={(event) => setCopies(event.target.value)} />
           )}
@@ -390,7 +393,7 @@ function Row({ when, tally, note, edge }: { when: string; tally: OnsetTally & { 
 
 const CHANGE = { created: 'New', changed: 'Changed', removed: 'Gone' } as const;
 function Changed({ between, is }: { between: OnsetVerdict; is: OnsetDifferences }) {
-  const { processes, files, output, partial } = is;
+  const { processes, files, machineFiles, output, partial } = is;
   const until = between.first === null ? 'the end' : atSeconds(between.first.atMs);
   const nothing = processes.started.length + processes.ended.length + files.length === 0 && output === '';
   return (
@@ -428,6 +431,7 @@ function Changed({ between, is }: { between: OnsetVerdict; is: OnsetDifferences 
           </div>
         ))}
       </dl>
+      {machineFiles > 0 && <p className="muted">Files that name the machine differ too. Every copy has its own.</p>}
       {output !== '' && <Output label="What the step printed in between">{output}</Output>}
       {partial && <p className="muted">There is more than is shown here.</p>}
     </section>
@@ -437,8 +441,8 @@ function Changed({ between, is }: { between: OnsetVerdict; is: OnsetDifferences 
 function Method({ search: { copies, settle, settled, recordings } }: { search: OnsetView }) {
   return (
     <p className="muted">
-      {recordings.length} {recordings.length === 1 ? 'run was' : 'runs were'} recorded, and each moment that mattered got {copies} copies.{' '}
-      {settle === 'none' && 'The memory of the copies was left as it was, so they may have been slower at first than the original.'}
+      {recordings.length} {recordings.length === 1 ? 'run was' : 'runs were'} recorded, and each moment that mattered got {copies} copies or
+      more. {settle === 'none' && 'The memory of the copies was left as it was, so they may have been slower at first than the original.'}
       {settled !== null &&
         `The memory of ${settled.copies} copies was touched before their step counted. For that the step stood still for ${duration(settled.stoppedMs)} (median), and ${duration(settled.stoppedMsMax)} at most.`}
       {settled !== null && settled.partial > 0 && ` In ${settled.partial} of them not every page was reached.`}{' '}

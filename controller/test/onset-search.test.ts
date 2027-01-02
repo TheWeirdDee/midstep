@@ -9,6 +9,7 @@ import {
   intervalFor,
   thinned,
   LOST_MAX,
+  looksAt,
   next,
   type Moment,
   type Progress,
@@ -46,15 +47,15 @@ interface Seen {
 /** A search from start to end on a pretend step, with up to three copies at once that end in any order. */
 function play(
   step: Step,
-  options: { copies?: number; captures?: number; lost?: number; seed?: number; maxRecordings?: number } = {},
+  options: { copies?: number; copiesMax?: number; captures?: number; lost?: number; seed?: number; maxRecordings?: number } = {},
 ): Seen {
-  const { copies = 12, captures = CAPTURES_MAX, lost = 0, seed = 1, maxRecordings = 12 } = options;
+  const { copies = 12, copiesMax = copies, captures = CAPTURES_MAX, lost = 0, seed = 1, maxRecordings = 12 } = options;
   const roll = dice(seed);
   const recordings = none();
   const control = none();
   const moments: { id: string; ordinal: number; atMs: number; untilMs: number; tally: Count; looked: boolean }[] = [];
   let endMs: number | null = null;
-  const now = (): Progress => ({ copies, maxRecordings, recordings, endMs, moments, control });
+  const now = (): Progress => ({ copies, copiesMax, maxRecordings, recordings, endMs, moments, control });
   const running: (() => void)[] = [];
   const gone = new Set<string>();
   let [started, tooLate] = [0, 0];
@@ -171,6 +172,68 @@ describe('a step whose pass is lost at one moment', () => {
   });
 });
 
+describe('the two ends of the answer', () => {
+  const moment = (ordinal: number, passed: number, failed: number, open = 0): Moment => ({
+    id: `m${ordinal}`,
+    ordinal,
+    atMs: ordinal * 500,
+    untilMs: ordinal * 500 + 60,
+    tally: { passed, failed, infra: 0, open },
+    looked: true,
+  });
+  const at = (...moments: Moment[]): Progress => ({
+    copies: 12,
+    copiesMax: 30,
+    maxRecordings: 12,
+    recordings: { passed: 0, failed: 1, infra: 0, open: 0 },
+    endMs: 3000,
+    moments,
+    control: { passed: 6, failed: 6, infra: 0, open: 0 },
+  });
+
+  test('get more copies while chance explains the difference, in steps that are fixed before', () => {
+    expect(looksAt({ copies: 12, copiesMax: 30 })).toEqual([12, 18, 24, 30]);
+    expect(looksAt({ copies: 20, copiesMax: 30 })).toEqual([20, 26, 30]);
+    expect(looksAt({ copies: 12, copiesMax: 12 })).toEqual([12]);
+    expect(next(at(moment(1, 1, 11), moment(2, 0, 12)))).toEqual({ do: 'copy', of: 'm1' });
+    expect(next(at(moment(1, 1, 11, 6), moment(2, 0, 12)))).toEqual({ do: 'copy', of: 'm2' });
+    expect(next(at(moment(1, 1, 11, 6), moment(2, 0, 12, 6)))).toEqual({ do: 'wait' });
+    // It would be clear by now, but the next look is only at eighteen.
+    expect(next(at(moment(1, 7, 10), moment(2, 0, 12)))).toEqual({ do: 'copy', of: 'm1' });
+    expect(next(at(moment(1, 7, 11), moment(2, 0, 18)))).toEqual({ do: 'end' });
+    expect(next(at(moment(1, 8, 4), moment(2, 0, 12)))).toEqual({ do: 'end' });
+    expect(next(at(moment(1, 1, 29), moment(2, 0, 30)))).toEqual({ do: 'end' });
+  });
+
+  test('a pass at the later one moves the answer on', () => {
+    expect(next(at(moment(1, 1, 11), moment(2, 1, 12), moment(3, 0, 12), moment(4, 0, 0)))).toEqual({ do: 'copy', of: 'm4' });
+  });
+
+  test('all copies of both sides are compared as well, and the words keep the two apart', () => {
+    // What a race on a live cluster gave.
+    const seen = at(moment(9, 3, 0), moment(11, 2, 0), moment(12, 2, 15), moment(13, 0, 12), moment(14, 0, 12));
+    const verdict = conclude({ ...seen, copiesMax: 12 });
+    expect(verdict.pooled).toMatchObject({ before: { passed: 7, failed: 15 }, after: { passed: 0, failed: 24 } });
+    expect(verdict.pooled!.byChance).toBeLessThan(0.01);
+    const words = describeOnset(conclude(seen)).notes.join(' ');
+    expect(words).toContain('which allows for up to 4 looks at them');
+    expect(words).toContain('7 of 22 passed up to 6.00 s, and 0 of 24 from 6.50 s on');
+    expect(words).toContain('Neither figure allows for the search having chosen its moments');
+  });
+
+  test('make a small chance clear more often than twelve copies do, and are seldom called different when nothing changed', () => {
+    const clear = (step: Step, copiesMax: number) =>
+      seeds.filter((seed) => {
+        const { kind, byChance: chance, looks } = play(step, { seed, copiesMax }).verdict;
+        return kind === 'between' && chance !== null && chance * looks < 0.05;
+      }).length;
+    const small = flaky(4000, 0.25);
+    expect(clear(small, 30)).toBeGreaterThan(1.5 * clear(small, 12));
+    // The same small chance at every moment, so that any moment that is named is a wrong one.
+    expect(clear({ chance: () => 0.1, plain: 0.1 }, 30)).toBeLessThanOrEqual(0.05 * seeds.length);
+  });
+});
+
 describe('a step without such a moment', () => {
   test('that always fails is known for one after the first two captures', () => {
     const { verdict, started, perMoment } = play({ chance: () => 0, plain: 0 });
@@ -218,7 +281,15 @@ describe('outcomes that are not monotone', () => {
     });
     const control = { passed: 6, failed: 6, infra: 0, open: 0 };
     const recordings = { passed: 0, failed: 1, infra: 0, open: 0 };
-    const at = (moments: Moment[]): Progress => ({ copies: 12, maxRecordings: 12, recordings, endMs: 3000, moments, control });
+    const at = (moments: Moment[]): Progress => ({
+      copies: 12,
+      copiesMax: 12,
+      maxRecordings: 12,
+      recordings,
+      endMs: 3000,
+      moments,
+      control,
+    });
     // The one behind the bracket is looked at too.
     expect(next(at([moment(1, 8, 4), moment(2, 0, 12), moment(3, 0, 0), moment(4, 0, 0)]))).toEqual({ do: 'copy', of: 'm3' });
     // It passed once. The place is now behind it.
@@ -242,6 +313,7 @@ describe('outcomes that are not monotone', () => {
 describe('copies that the cluster lost', () => {
   const at = (moments: Moment[]): Progress => ({
     copies: 4,
+    copiesMax: 4,
     maxRecordings: 3,
     recordings: { passed: 0, failed: 1, infra: 0, open: 0 },
     endMs: 1000,
@@ -280,6 +352,7 @@ describe('copies that the cluster lost', () => {
 test('while a run is recorded nothing else is started', () => {
   const recording: Progress = {
     copies: 4,
+    copiesMax: 4,
     maxRecordings: 3,
     recordings: { passed: 1, failed: 0, infra: 0, open: 1 },
     endMs: null,
@@ -300,6 +373,7 @@ test('captures are given back as soon as no copy can come from them', () => {
   });
   const progress: Progress = {
     copies: 4,
+    copiesMax: 4,
     maxRecordings: 3,
     recordings: { passed: 0, failed: 1, infra: 0, open: 0 },
     endMs: 1000,
@@ -328,6 +402,8 @@ test('what the numbers say', () => {
     control: { passed: 6, failed: 6, infra: 0 },
     atMost: upperLimit(12),
     byChance: 0.5,
+    looks: 1,
+    pooled: null,
     recorded: 1,
   };
   const { headline, notes } = describeOnset(weak);
@@ -335,7 +411,7 @@ test('what the numbers say', () => {
   expect(notes).toEqual([
     'From 4.00 s, 1 of 12 copies still passed. From 4.50 s on, 0 of 12.',
     '0 of 12 rules out a chance to pass above 22% (at 95%).',
-    'Chance alone would show such a difference in 50% of cases. More copies would make this firmer.',
+    'These two alone: chance would show such a difference in up to 50% of cases. So these two do not settle it. More copies would make this firmer.',
     'A plain replay, with no capture while it ran, passed 6 of 12.',
   ]);
   expect([headline, ...notes].join(' ')).not.toMatch(/cause/);
