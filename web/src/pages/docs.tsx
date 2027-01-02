@@ -6,6 +6,7 @@ const files = import.meta.glob<{ title: string; html: string }>('../../../docs/*
 const ORDER = [
   'mechanism',
   'onset',
+  'cold-copies',
   'virtax',
   'install',
   'github-app',

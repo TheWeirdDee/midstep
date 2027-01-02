@@ -100,7 +100,9 @@ test('the walkthrough is of the job that the report is about, and is whole', () 
 });
 
 test.each(pages)('every link in %s leads somewhere', (page) => {
-  const broken = [...read(page).matchAll(/<img src="([^"]+)"/g)].flatMap(([, src = '']) => (existsSync(join(root, src)) ? [] : [src]));
+  const broken = [...read(page).matchAll(/<img src="([^"]+)"/g)].flatMap(([, src = '']) =>
+    existsSync(join(root, dirname(page), src)) ? [] : [src],
+  );
   for (const [, href = ''] of outsideCode(read(page)).matchAll(/\]\(([^)\s]+)\)/g)) {
     if (/^https:\/\//.test(href)) continue;
     const [path = '', hash] = href.split('#');

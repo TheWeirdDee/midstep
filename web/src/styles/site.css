@@ -583,6 +583,10 @@ footer .now {
   max-width: 44rem;
   margin-bottom: 0.4rem;
 }
+.prose img {
+  max-width: 100%;
+  height: auto;
+}
 .prose ul,
 .prose ol {
   margin: 0 0 1rem;

@@ -1,0 +1,666 @@
+{
+  "schema": "midstep.cold-copies/1",
+  "startedAt": "2027-01-02T00:58:40.709Z",
+  "finishedAt": "2027-01-02T01:07:56.306Z",
+  "gitSha": null,
+  "host": {
+    "virtaxBuild": "dba406df9d07b3d9",
+    "sdkVersion": "0.1.21",
+    "architecture": "x86-64",
+    "workers": 1,
+    "virtualization": "nested",
+    "apiMs": 1.4
+  },
+  "image": "docker.io/library/postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57",
+  "asked": {
+    "runs": 24,
+    "copies": 24,
+    "atOnce": 1,
+    "offsetsUs": [
+      200,
+      3000
+    ],
+    "raceMs": 5000,
+    "captureAtMs": 2200
+  },
+  "answer": {
+    "verdict": "alike",
+    "headline": "Copies behave like the original.",
+    "notes": [
+      "Only a difference that is large enough to show in this many copies is ruled out."
+    ]
+  },
+  "races": [
+    {
+      "offsetUs": 200,
+      "uncaptured": [
+        {
+          "kept": false,
+          "firstUs": 776,
+          "secondUs": 762
+        },
+        {
+          "kept": true,
+          "firstUs": 810,
+          "secondUs": 3049
+        },
+        {
+          "kept": true,
+          "firstUs": 719,
+          "secondUs": 2863
+        },
+        {
+          "kept": true,
+          "firstUs": 848,
+          "secondUs": 1132
+        },
+        {
+          "kept": false,
+          "firstUs": 899,
+          "secondUs": 906
+        },
+        {
+          "kept": false,
+          "firstUs": 830,
+          "secondUs": 837
+        },
+        {
+          "kept": false,
+          "firstUs": 958,
+          "secondUs": 909
+        },
+        {
+          "kept": true,
+          "firstUs": 910,
+          "secondUs": 1343
+        },
+        {
+          "kept": true,
+          "firstUs": 736,
+          "secondUs": 991
+        },
+        {
+          "kept": false,
+          "firstUs": 1150,
+          "secondUs": 1102
+        },
+        {
+          "kept": true,
+          "firstUs": 640,
+          "secondUs": 1476
+        },
+        {
+          "kept": false,
+          "firstUs": 780,
+          "secondUs": 789
+        },
+        {
+          "kept": true,
+          "firstUs": 821,
+          "secondUs": 1766
+        },
+        {
+          "kept": true,
+          "firstUs": 669,
+          "secondUs": 2111
+        },
+        {
+          "kept": true,
+          "firstUs": 719,
+          "secondUs": 988
+        },
+        {
+          "kept": false,
+          "firstUs": 874,
+          "secondUs": 854
+        },
+        {
+          "kept": true,
+          "firstUs": 740,
+          "secondUs": 922
+        },
+        {
+          "kept": false,
+          "firstUs": 954,
+          "secondUs": 910
+        },
+        {
+          "kept": true,
+          "firstUs": 714,
+          "secondUs": 1121
+        },
+        {
+          "kept": false,
+          "firstUs": 939,
+          "secondUs": 979
+        },
+        {
+          "kept": true,
+          "firstUs": 1773,
+          "secondUs": 930
+        },
+        {
+          "kept": true,
+          "firstUs": 568,
+          "secondUs": 679
+        },
+        {
+          "kept": false,
+          "firstUs": 859,
+          "secondUs": 1018
+        },
+        {
+          "kept": false,
+          "firstUs": 791,
+          "secondUs": 777
+        }
+      ],
+      "copies": [
+        {
+          "kept": true,
+          "firstUs": 537,
+          "secondUs": 1918
+        },
+        {
+          "kept": true,
+          "firstUs": 1139,
+          "secondUs": 789
+        },
+        {
+          "kept": false,
+          "firstUs": 653,
+          "secondUs": 724
+        },
+        {
+          "kept": false,
+          "firstUs": 620,
+          "secondUs": 658
+        },
+        {
+          "kept": false,
+          "firstUs": 697,
+          "secondUs": 811
+        },
+        {
+          "kept": true,
+          "firstUs": 501,
+          "secondUs": 692
+        },
+        {
+          "kept": true,
+          "firstUs": 560,
+          "secondUs": 932
+        },
+        {
+          "kept": false,
+          "firstUs": 612,
+          "secondUs": 643
+        },
+        {
+          "kept": false,
+          "firstUs": 542,
+          "secondUs": 621
+        },
+        {
+          "kept": false,
+          "firstUs": 833,
+          "secondUs": 844
+        },
+        {
+          "kept": true,
+          "firstUs": 685,
+          "secondUs": 986
+        },
+        {
+          "kept": false,
+          "firstUs": 947,
+          "secondUs": 823
+        },
+        {
+          "kept": false,
+          "firstUs": 757,
+          "secondUs": 762
+        },
+        {
+          "kept": false,
+          "firstUs": 755,
+          "secondUs": 740
+        },
+        {
+          "kept": false,
+          "firstUs": 801,
+          "secondUs": 820
+        },
+        {
+          "kept": false,
+          "firstUs": 633,
+          "secondUs": 702
+        },
+        {
+          "kept": true,
+          "firstUs": 601,
+          "secondUs": 793
+        },
+        {
+          "kept": false,
+          "firstUs": 791,
+          "secondUs": 776
+        },
+        {
+          "kept": false,
+          "firstUs": 565,
+          "secondUs": 653
+        },
+        {
+          "kept": false,
+          "firstUs": 616,
+          "secondUs": 648
+        },
+        {
+          "kept": true,
+          "firstUs": 1184,
+          "secondUs": 886
+        },
+        {
+          "kept": true,
+          "firstUs": 575,
+          "secondUs": 1779
+        },
+        {
+          "kept": false,
+          "firstUs": 668,
+          "secondUs": 724
+        },
+        {
+          "kept": false,
+          "firstUs": 703,
+          "secondUs": 822
+        }
+      ],
+      "source": {
+        "kept": false,
+        "firstUs": 105818,
+        "secondUs": 105825
+      },
+      "pointReadyMs": 406,
+      "lost": [],
+      "summary": {
+        "uncaptured": {
+          "passed": 13,
+          "of": 24,
+          "first": {
+            "median": 0.81,
+            "worst": 1.773
+          },
+          "second": {
+            "median": 0.979,
+            "worst": 3.049
+          }
+        },
+        "copies": {
+          "passed": 8,
+          "of": 24,
+          "first": {
+            "median": 0.653,
+            "worst": 1.184
+          },
+          "second": {
+            "median": 0.776,
+            "worst": 1.918
+          }
+        },
+        "fisherP": 0.2443146205629172
+      }
+    },
+    {
+      "offsetUs": 3000,
+      "uncaptured": [
+        {
+          "kept": true,
+          "firstUs": 542,
+          "secondUs": 3421
+        },
+        {
+          "kept": true,
+          "firstUs": 581,
+          "secondUs": 3393
+        },
+        {
+          "kept": true,
+          "firstUs": 641,
+          "secondUs": 3538
+        },
+        {
+          "kept": true,
+          "firstUs": 717,
+          "secondUs": 3351
+        },
+        {
+          "kept": true,
+          "firstUs": 1179,
+          "secondUs": 3411
+        },
+        {
+          "kept": true,
+          "firstUs": 987,
+          "secondUs": 3683
+        },
+        {
+          "kept": true,
+          "firstUs": 926,
+          "secondUs": 3486
+        },
+        {
+          "kept": true,
+          "firstUs": 728,
+          "secondUs": 3371
+        },
+        {
+          "kept": true,
+          "firstUs": 719,
+          "secondUs": 3356
+        },
+        {
+          "kept": true,
+          "firstUs": 548,
+          "secondUs": 3726
+        },
+        {
+          "kept": true,
+          "firstUs": 1443,
+          "secondUs": 3412
+        },
+        {
+          "kept": true,
+          "firstUs": 734,
+          "secondUs": 4075
+        },
+        {
+          "kept": true,
+          "firstUs": 752,
+          "secondUs": 3449
+        },
+        {
+          "kept": true,
+          "firstUs": 702,
+          "secondUs": 4117
+        },
+        {
+          "kept": true,
+          "firstUs": 661,
+          "secondUs": 3737
+        },
+        {
+          "kept": true,
+          "firstUs": 553,
+          "secondUs": 3320
+        },
+        {
+          "kept": true,
+          "firstUs": 1207,
+          "secondUs": 3788
+        },
+        {
+          "kept": true,
+          "firstUs": 592,
+          "secondUs": 3431
+        },
+        {
+          "kept": true,
+          "firstUs": 497,
+          "secondUs": 3447
+        },
+        {
+          "kept": true,
+          "firstUs": 620,
+          "secondUs": 3372
+        },
+        {
+          "kept": true,
+          "firstUs": 534,
+          "secondUs": 3393
+        },
+        {
+          "kept": true,
+          "firstUs": 843,
+          "secondUs": 3385
+        },
+        {
+          "kept": true,
+          "firstUs": 592,
+          "secondUs": 3659
+        },
+        {
+          "kept": true,
+          "firstUs": 838,
+          "secondUs": 3516
+        }
+      ],
+      "copies": [
+        {
+          "kept": true,
+          "firstUs": 711,
+          "secondUs": 3448
+        },
+        {
+          "kept": true,
+          "firstUs": 598,
+          "secondUs": 3511
+        },
+        {
+          "kept": true,
+          "firstUs": 874,
+          "secondUs": 3460
+        },
+        {
+          "kept": true,
+          "firstUs": 593,
+          "secondUs": 3364
+        },
+        {
+          "kept": true,
+          "firstUs": 552,
+          "secondUs": 3323
+        },
+        {
+          "kept": true,
+          "firstUs": 653,
+          "secondUs": 3375
+        },
+        {
+          "kept": true,
+          "firstUs": 722,
+          "secondUs": 3364
+        },
+        {
+          "kept": true,
+          "firstUs": 744,
+          "secondUs": 3370
+        },
+        {
+          "kept": true,
+          "firstUs": 707,
+          "secondUs": 3493
+        },
+        {
+          "kept": true,
+          "firstUs": 724,
+          "secondUs": 3402
+        },
+        {
+          "kept": true,
+          "firstUs": 520,
+          "secondUs": 3399
+        },
+        {
+          "kept": true,
+          "firstUs": 591,
+          "secondUs": 3364
+        },
+        {
+          "kept": true,
+          "firstUs": 649,
+          "secondUs": 3359
+        },
+        {
+          "kept": true,
+          "firstUs": 1366,
+          "secondUs": 3664
+        },
+        {
+          "kept": true,
+          "firstUs": 553,
+          "secondUs": 3354
+        },
+        {
+          "kept": true,
+          "firstUs": 805,
+          "secondUs": 3570
+        },
+        {
+          "kept": true,
+          "firstUs": 736,
+          "secondUs": 3364
+        },
+        {
+          "kept": true,
+          "firstUs": 534,
+          "secondUs": 3365
+        },
+        {
+          "kept": true,
+          "firstUs": 551,
+          "secondUs": 3341
+        },
+        {
+          "kept": true,
+          "firstUs": 598,
+          "secondUs": 3354
+        },
+        {
+          "kept": true,
+          "firstUs": 676,
+          "secondUs": 3333
+        },
+        {
+          "kept": true,
+          "firstUs": 1217,
+          "secondUs": 3739
+        },
+        {
+          "kept": true,
+          "firstUs": 648,
+          "secondUs": 3346
+        },
+        {
+          "kept": true,
+          "firstUs": 599,
+          "secondUs": 4217
+        }
+      ],
+      "source": {
+        "kept": true,
+        "firstUs": 69481,
+        "secondUs": 93085
+      },
+      "pointReadyMs": 138,
+      "lost": [],
+      "summary": {
+        "uncaptured": {
+          "passed": 24,
+          "of": 24,
+          "first": {
+            "median": 0.702,
+            "worst": 1.443
+          },
+          "second": {
+            "median": 3.431,
+            "worst": 4.117
+          }
+        },
+        "copies": {
+          "passed": 24,
+          "of": 24,
+          "first": {
+            "median": 0.649,
+            "worst": 1.366
+          },
+          "second": {
+            "median": 3.365,
+            "worst": 4.217
+          }
+        },
+        "fisherP": 1
+      }
+    }
+  ],
+  "touched": {
+    "original": [
+      {
+        "what": "first read",
+        "mean": 0.56,
+        "median": 0.51,
+        "worst": 62.23
+      },
+      {
+        "what": "first write, already read",
+        "mean": 0.58,
+        "median": 0.49,
+        "worst": 77.36
+      },
+      {
+        "what": "first write, not read",
+        "mean": 0.53,
+        "median": 0.49,
+        "worst": 64.43
+      },
+      {
+        "what": "read again",
+        "mean": 0.57,
+        "median": 0.52,
+        "worst": 73.01
+      },
+      {
+        "what": "write again",
+        "mean": 0.54,
+        "median": 0.49,
+        "worst": 143.6
+      }
+    ],
+    "copy": [
+      {
+        "what": "first read",
+        "mean": 0.7,
+        "median": 0.54,
+        "worst": 74.99
+      },
+      {
+        "what": "first write, already read",
+        "mean": 0.74,
+        "median": 0.51,
+        "worst": 132.58
+      },
+      {
+        "what": "first write, not read",
+        "mean": 0.69,
+        "median": 0.5,
+        "worst": 145.34
+      },
+      {
+        "what": "read again",
+        "mean": 0.68,
+        "median": 0.53,
+        "worst": 151.05
+      },
+      {
+        "what": "write again",
+        "mean": 0.56,
+        "median": 0.49,
+        "worst": 91.61
+      }
+    ]
+  },
+  "touchedProblem": null,
+  "atOnce": 1,
+  "nothingLeft": true
+}

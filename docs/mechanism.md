@@ -42,7 +42,7 @@ The choice has a price:
 - The shell asks again and again while it waits: every 0.05 seconds at first, and every half second when it takes longer. A step can start that much later than it could.
 - If the broker is down, steps run without points.
 
-Hooks would do some things better. A copy would learn at once that it is one, and could give itself a new machine id and new random numbers, which copies now share. That would be a good addition to the broker. It could not replace it, because of the first row. We compared the two from virtax's documentation in December 2026 and have not tried the hooks on a cluster.
+Hooks would do some things better. A copy would learn at once that it is one, and could give itself a new machine id, which copies now share. That would be a good addition to the broker. It could not replace it, because of the first row. We compared the two from virtax's documentation in December 2026 and have not tried the hooks on a cluster.
 
 ## Opening the failed machine
 
@@ -71,4 +71,4 @@ If the job does not fail, all its points are removed. If it does, they are delet
 
 - Connections to anything outside the machine.
 - The clock, which jumps to the present.
-- The host name and IP address. The machine id and the state of random number generators are the same in every copy.
+- The host name and IP address. The machine id is the same in every copy. So is a random number generator that a program had seeded before. The kernel's own random numbers differ: copies of one point that drew from `/dev/urandom` [drew different ones](onset.md).

@@ -2,7 +2,7 @@
 
 **Inspect a failed GitHub Actions step where it failed, then replay it in an isolated copy.**
 
-[**Open a failed machine, live**](https://midstep.midstep-host.boxd.sh/live) · [Video](https://youtu.be/t3sHB9mVunk) · [Recorded walkthrough](https://midstep.midstep-host.boxd.sh/walkthrough) · [How to run it](#self-hosting) · [What is new](#what-was-built-during-the-hackathon) · [How it uses virtax](docs/virtax.md) · [Evidence](#real-verification-results)
+[**Open a failed machine, live**](https://midstep.midstep-host.boxd.sh/live) · [Video](https://youtu.be/t3sHB9mVunk) · [Recorded walkthrough](https://midstep.midstep-host.boxd.sh/walkthrough) · [How to run it](#self-hosting) · [What is new](#what-was-built-during-the-hackathon) · [How it uses virtax](docs/virtax.md) · [What we found in virtax](docs/cold-copies.md) · [Evidence](#real-verification-results)
 
 Built for the Virtax Holiday Hackathon, December 2026.
 
@@ -17,6 +17,20 @@ It has three parts: a **virtax host service** that knows which machine is asking
 <img src="docs/images/recorded-run.png" width="760" alt="The recorded job as a line. Start Postgres ended with exit 0. A point was taken in 202 ms. Check the orders ended with exit 1. A second point was taken in 69 ms, and GitHub got exit 1. From the point before, the step ran again: 20 of 20 ended with exit 1 unchanged, and 1 of 1 with exit 0 after one file was changed. From the point after, a copy shows Postgres up since 15:25:21, order 4 as a refund of -1250, and no network.">
 
 _The recorded job, as the start page of the web app shows it. Every value in the picture is read from [results/github](results/github/README.md)._
+
+## What we found on the way: a copy is not the original
+
+For a step that fails only sometimes, Midstep can [find the moment at which it was lost](docs/onset.md). It captures a run again and again while it goes on, and starts copies of each capture. From one moment on, none of them passes any more.
+
+To test that we planted a race between two processes, with a moment that we knew. **Left alone, it passed 24 of 24 times. In copies taken before the race, it passed 0 of 24 times.**
+
+<img src="docs/images/cold-copies.png" width="760" alt="Each run is one mark. On the live server the original passed 24 of 24 and copies of it 0 of 24. In the lab the original passed 24 of 24, copies with virtax as released 0 of 24, and copies with our patch 24 of 24.">
+
+The memory of a copy is fetched page by page, when something first touches it. That is why virtax starts a copy in milliseconds. It also means that work which took half a millisecond in the original takes more than ten in the copy, and that alone decides who wins. The copy fails with a real exit code and a real message, and nothing in it says that the original would have passed.
+
+So we [changed virtax](patches/virtax-settle/README.md). With our patch the memory is in place before the first instruction of the copy, and its clock has not moved. On a server that is a virtual machine itself, that takes a touch from inside each machine. virtax has a hidden processor in every machine that never runs, and we let it run for this. **In our lab, copies then passed 24 of 24 times, like the original.**
+
+[The whole story, with the numbers and what we did not show](docs/cold-copies.md). `npm run cold-copies` checks it on your own cluster in about six minutes.
 
 ## The problem
 
@@ -46,9 +60,10 @@ After the machine of the recorded job was deleted, a copy of it still had the sa
 | 2 min  | **Look inside a failed job.** The [walkthrough](https://midstep.midstep-host.boxd.sh/walkthrough) shows what was in the machine of a real GitHub job after it had failed, and what the failed step did when it ran again. No sign-in. It is a recording. The live site sleeps when nobody uses it, and wakes in a few seconds. If it does not open, [start the same pages on your computer](#look-at-it-without-a-cluster) |
 | 1 min  | **Compare it with GitHub.** [This job](https://github.com/TheWeirdDee/midstep/actions/runs/52780285988/job/163367164075) failed on purpose. The hash, the process and the start time in its log are the ones in the walkthrough. GitHub shows logs only to people who are signed in there                                                                                                                                  |
 | 3 min  | **Watch the [video](https://youtu.be/t3sHB9mVunk)**: 2 minutes 16 seconds, with a voice. A real job of [another repository](https://github.com/TheWeirdDee/shop-example) on the live server, from the failure to a replay with the fix. Also [as a file](https://github.com/TheWeirdDee/midstep/releases/download/v0.3.0/midstep-demo.mp4), with subtitles                                                                 |
+| 5 min  | **Read [what we found in virtax](docs/cold-copies.md)**: why a copy can fail where the original passes, and the patch that changes it                                                                                                                                                                                                                                                                                      |
 | 5 min  | **Read [how it uses virtax](docs/virtax.md)**: each call, what it is for, what happens when it fails, and the check that shows it                                                                                                                                                                                                                                                                                          |
 | 5 min  | **Run the same pages yourself**, from the evidence in this repository and [without a cluster](#look-at-it-without-a-cluster). This also works when the live site is off                                                                                                                                                                                                                                                    |
-| 10 min | **Repeat it on your own virtax server** with [`make judge`](#prove-the-mechanism-on-your-own-cluster)                                                                                                                                                                                                                                                                                                                      |
+| 10 min | **Repeat it on your own virtax server** with [`make judge`](#prove-the-mechanism-on-your-own-cluster), and `npm run cold-copies` for the finding                                                                                                                                                                                                                                                                           |
 
 ## How it works
 
@@ -240,6 +255,7 @@ Real runs and tests against a stand-in are different things, so they are listed 
 | The console, signed in with GitHub                                         | The live server, 30 December 2026, commit `b67e38a`, with [this job](https://github.com/TheWeirdDee/shop-example/actions/runs/52857043297/job/163653813647) | **Tried**, as the [video](https://youtu.be/t3sHB9mVunk) shows it: a copy opened 2.5 seconds after the click, its terminal answered, 5 of 5 replays failed as on GitHub, and one with the later commit passed. A script pressed the buttons. By hand it was tried on 29 December, with [an earlier job](https://github.com/TheWeirdDee/midstep/actions/runs/52576613444/job/162682358848)                                       |
 | A job of another repository, from the failure to a replay with the fix     | The live server, 30 December 2026, commit `7006934`                                                                                                         | **Shown** with [shop-example](https://github.com/TheWeirdDee/shop-example), which has a service of its own and nothing of the demo: 15 of 15 checks on [its failed run](https://github.com/TheWeirdDee/shop-example/actions/runs/52857043297/job/163628858622). The service was still up in the copy, 5 of 5 replays failed as on GitHub, and the replay with the later commit passed. [Report](results/independent/README.md) |
 | One failed machine for everybody, without signing in                       | The live server, 1 January 2027, commit `60c1cb0`, by a script in a browser with no cookies                                                                 | **Shown** on [the live page](https://midstep.midstep-host.boxd.sh/live): the copy was open 1.9 seconds after the press, its service gave the start time of the original and the cart that broke the test, 3 of 3 replays failed, and one with the fix passed                                                                                                                                                                   |
+| Whether copies behave like the machine they were taken of                  | The live server, and a lab with virtax 0.1.30 as released and with [our patch](patches/virtax-settle/README.md), 2 January 2027                             | **Shown**: as released they do not, and with the patch they do, for the races we tried. 24 of 24 runs passed in the original, 0 of 24 in copies, and 24 of 24 in copies with the patch. [Cold copies](docs/cold-copies.md), [records](results/cold)                                                                                                                                                                            |
 | A job that runs for a quarter of an hour                                   | The live server, 1 January 2027, commit `60c1cb0`, with [this job](https://github.com/TheWeirdDee/midstep/actions/runs/53209907617/job/164776117146)        | **Shown** once: a process from its first step was still running in the copy, 903 seconds old and with the same number, and 5 of 5 replays of the last step failed as on GitHub                                                                                                                                                                                                                                                 |
 | Connecting a repository in the web app, guests, turns between repositories | Tests only                                                                                                                                                  | **Not shown live yet**. shop-example has the same owner as Midstep and was connected on the server, with `npm run enroll`                                                                                                                                                                                                                                                                                                      |
 | Keeping a job out of private networks                                      | The live server, 30 December 2026, commit `7006934`                                                                                                         | **Shown** with the stock image, and on 1 January 2027 with our runner image: the machine reached the internet, and of 15 packets that it sent to private networks, the metadata address and a mail server, none left the server                                                                                                                                                                                                |
@@ -299,6 +315,8 @@ Our server is a virtual machine on a computer that it shares with others. Most o
 | The mechanism, with a stock Postgres image                                         | `make judge`                                                                                               | A virtax cluster |
 | The timings                                                                        | `make test-live`                                                                                           | A virtax cluster |
 | The same with the runner image and the host broker                                 | `npm run judge -- --broker`, on the server                                                                 | The two images   |
+| Whether copies behave like the original                                            | `npm run cold-copies`                                                                                      | A virtax cluster |
+| The search for a planted moment                                                    | `MIDSTEP_MAX_POINTS=24 npm run onset -- --fixture draw`                                                    | A virtax cluster |
 | The checks of a real GitHub job                                                    | Start the [demo workflow](.github/workflows/midstep-demo.yml), wait until it fails, then `make judge-full` | A GitHub App     |
 
 `make judge-full` compares copies of the job's machine with what the job printed into its log on GitHub, replays the failed step, and checks that GitHub's record has not changed. The CI of this repository runs the first two rows on every push. It has no access to a cluster, so the live runs were started by hand.
@@ -315,7 +333,7 @@ Every report under `results/` is written by the command that ran, and names the 
 | Refused on purpose        | Pull requests, forks, and branches and workflows that were not connected                                                                                                                   |
 | Not tried                 | More than one server, bare metal, jobs that run for longer than a quarter of an hour                                                                                                       |
 
-A replayed step has no network, so a step that needs one fails in a copy. Two copies of one point share a machine id and the state of random number generators. [What does not survive](docs/mechanism.md#what-does-not-survive) has the rest.
+A replayed step has no network, so a step that needs one fails in a copy. Two copies of one point share a machine id, and the random number generators that programs had seeded before. [What does not survive](docs/mechanism.md#what-does-not-survive) has the rest.
 
 ## What was built during the hackathon
 
@@ -326,10 +344,12 @@ Everything in this repository. The first commit is of 25 December 2026, and no e
 - the controller: runner machines, points, copies, replays, source changes, limits, retention, and the clean-up after a crash;
 - the GitHub App, the reading of workflow files, and the way to connect a repository;
 - the web app, with the public pages and the console;
-- the two programs that check all of this on a real cluster, and the records that they wrote.
+- the search for the moment at which a run was lost;
+- a [change to virtax's virtual machine monitor](patches/virtax-settle/README.md), with its tests, and the program that shows what it is for;
+- the programs that check all of this on a real cluster, and the records that they wrote.
 
 It stands on work of others: virtax and its SDK, GitHub's own runner, Postgres in the demo, and the npm packages in [package.json](package.json).
 
 ## License
 
-[Apache-2.0](LICENSE). virtax has a licence of its own, and whoever runs a cluster has to accept it. See [NOTICE](NOTICE).
+[Apache-2.0](LICENSE), except for [patches/virtax-settle](patches/virtax-settle/README.md), which is a change to virtax and has virtax's licence. virtax has a licence of its own, and whoever runs a cluster has to accept it. See [NOTICE](NOTICE).

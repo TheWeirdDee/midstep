@@ -1,0 +1,1068 @@
+diff --git a/worker/vmm/src/vm/arch/aarch64/mod.rs b/worker/vmm/src/vm/arch/aarch64/mod.rs
+index 0afaa2d..d846ab4 100644
+--- a/worker/vmm/src/vm/arch/aarch64/mod.rs
++++ b/worker/vmm/src/vm/arch/aarch64/mod.rs
+@@ -315,6 +315,26 @@ mod machine {
+ 
+     pub use super::clock::{Clock, Timer};
+ 
++    /// On arm64 there is no helper to be shown anything.
++    pub fn shown_as_first(
++        _helper: &kvm_ioctls::VcpuFd,
++        _state: &crate::proto::saved::State,
++    ) -> anyhow::Result<()> {
++        Ok(())
++    }
++
++    /// On arm64 no processor walks the machine's memory yet: it is settled in
++    /// the vmm's mapping alone.
++    pub fn walk(
++        _helper: &mut kvm_ioctls::VcpuFd,
++        _memory: &vm_memory::GuestMemoryMmap,
++        _runs: &[(u64, u64)],
++        _writes: bool,
++        _patience: std::time::Duration,
++    ) -> anyhow::Result<u64> {
++        Ok(0)
++    }
++
+     /// Tells a machine carried on: its generation changed, and, when it was
+     /// started by kernel and its guest module is there to take it (`module`),
+     /// the module, on its line. A machine with no module is told nothing more.
+diff --git a/worker/vmm/src/vm/arch/x86_64/mod.rs b/worker/vmm/src/vm/arch/x86_64/mod.rs
+index 98020fd..8906181 100644
+--- a/worker/vmm/src/vm/arch/x86_64/mod.rs
++++ b/worker/vmm/src/vm/arch/x86_64/mod.rs
+@@ -7,6 +7,7 @@ mod legacy;
+ mod shown;
+ mod smbios;
+ mod state;
++mod walk;
+ 
+ use std::sync::{Arc, Mutex};
+ 
+@@ -24,9 +25,10 @@ pub use shown::{NotShown, Shown};
+ pub use state::{
+     Host, Still, chips_early, clock_again, clock_set_again, follow, follow_clock,
+     holds_a_hypervisor_now, msrs_carried, msrs_here, processor_as, ran_a_hypervisor, restore_chips,
+-    restore_processor, run_on, save_chips, save_processor, save_processor_as, shown_here,
+-    shown_saved, still, vmx_capabilities, vmx_taken,
++    restore_processor, run_on, save_chips, save_processor, save_processor_as, shown_as_first,
++    shown_here, shown_saved, still, vmx_capabilities, vmx_taken,
+ };
++pub use walk::walk;
+ 
+ pub const ARCHITECTURE: crate::proto::saved::Architecture =
+     crate::proto::saved::Architecture::X8664;
+diff --git a/worker/vmm/src/vm/arch/x86_64/state.rs b/worker/vmm/src/vm/arch/x86_64/state.rs
+index bfdd1f7..abcb6a5 100644
+--- a/worker/vmm/src/vm/arch/x86_64/state.rs
++++ b/worker/vmm/src/vm/arch/x86_64/state.rs
+@@ -845,6 +845,18 @@ pub fn follow(helper: &VcpuFd, first: &VcpuFd) -> anyhow::Result<()> {
+     cpuid.and(follow_clock(helper, first))
+ }
+ 
++/// Shows `helper` what processor 0 of the machine `state` is of is shown,
++/// before that one is set: for the helper to run first ([`super::walk`]).
++/// [`follow`] sets the same again, which KVM takes of a processor that ran.
++pub fn shown_as_first(helper: &VcpuFd, state: &saved::State) -> anyhow::Result<()> {
++    let first = state.processors.first().context("no processor is saved")?;
++    helper
++        .set_cpuid2(
++            &CpuId::from_entries(&entries(first)?).map_err(|error| anyhow::anyhow!("{error:?}"))?,
++        )
++        .context("the helper does not take processor 0's CPUID")
++}
++
+ /// Gives `helper` processor 0's TSC rate and offset: what [`follow`] sets
+ /// whatever KVM does with the CPUID, and what is set again after each set
+ /// of the processors' TSCs (a resume, a save while held).
+diff --git a/worker/vmm/src/vm/arch/x86_64/walk.rs b/worker/vmm/src/vm/arch/x86_64/walk.rs
+new file mode 100644
+index 0000000..2575d61
+--- /dev/null
++++ b/worker/vmm/src/vm/arch/x86_64/walk.rs
+@@ -0,0 +1,443 @@
++//! A walk of a machine's memory by a processor of it, while it is held still.
++//!
++//! On a host that is itself a guest, mapping the machine's memory from the
++//! outside is half of the way: the host's own hypervisor keeps page tables of
++//! its own for the machine, and fills them only as a processor in the machine
++//! touches each page. Nothing but such a touch fills them ahead. The refill's
++//! helper, which the machine is never told of, is there to make it.
++//!
++//! The helper needs code, page tables and a list of what to touch in memory
++//! that the machine has, as a slot of memory taken away again would have KVM
++//! drop every mapping made. So it borrows some of the machine's own pages and
++//! gives them back byte for byte. That is only right while nobody else is at
++//! them: no processor of the machine runs, and its devices have not been
++//! given the requests they are to go on with.
++
++use std::time::{Duration, Instant};
++
++use anyhow::Context;
++use kvm_bindings::{
++    KVM_MP_STATE_RUNNABLE, KVM_MP_STATE_UNINITIALIZED, kvm_mp_state, kvm_regs, kvm_segment,
++};
++use kvm_ioctls::{VcpuExit, VcpuFd};
++use vm_memory::{Bytes, GuestAddress, GuestMemoryMmap};
++
++const PAGE: u64 = 4096;
++const GIB: u64 = 1 << 30;
++/// Where the pages are borrowed: in the memory every machine has.
++const AT: u64 = 16 << 20;
++const DONE: u16 = 0x80;
++/// How many pages the list has that one run of the helper goes through: 16
++/// bytes for each stretch of pages, and as many for its end.
++const LISTS: u64 = 8;
++const RUNS: usize = (LISTS * PAGE / 16) as usize - 1;
++/// The most pages in one entry, so that one run of the helper is short.
++const STRETCH: u64 = 4096;
++
++/// next: lodsq; mov rdi, rax; lodsq; test rax, rax; jz done
++/// page: lock or byte [rdi], 0; add rdi, 4096; dec rax; jnz page; jmp next
++/// done: out 0x80, al
++///
++/// The `or` writes the byte that was there, whole and at once.
++const WRITES: [u8; 32] = [
++    0x48, 0xad, 0x48, 0x89, 0xc7, 0x48, 0xad, 0x48, 0x85, 0xc0, 0x74, 0x12, 0xf0, 0x80, 0x0f, 0x00,
++    0x48, 0x81, 0xc7, 0x00, 0x10, 0x00, 0x00, 0x48, 0xff, 0xc8, 0x75, 0xf0, 0xeb, 0xe2, 0xe6, 0x80,
++];
++
++/// The same with `mov bl, [rdi]` and two `nop` in the place of the `or`.
++const READS: [u8; 32] = {
++    let mut code = WRITES;
++    code[12] = 0x8a;
++    code[13] = 0x1f;
++    code[14] = 0x90;
++    code[15] = 0x90;
++    code
++};
++
++fn segment(selector: u16, kind: u8, long: u8) -> kvm_segment {
++    kvm_segment {
++        base: 0,
++        limit: 0xffff_ffff,
++        selector,
++        type_: kind,
++        present: 1,
++        dpl: 0,
++        db: 1 - long,
++        s: 1,
++        l: long,
++        g: 1,
++        avl: 0,
++        unusable: 0,
++        padding: 0,
++    }
++}
++
++/// Has `helper` touch each page of `runs`, as a write does where `writes`, for
++/// `patience` at most; how many it touched. Each page is at the address the
++/// machine has it at. The helper is left as KVM made it. Only before the
++/// machine's state is set.
++pub fn walk(
++    helper: &mut VcpuFd,
++    memory: &GuestMemoryMmap,
++    runs: &[(u64, u64)],
++    writes: bool,
++    patience: Duration,
++) -> anyhow::Result<u64> {
++    let Some(end) = runs.iter().map(|(at, pages)| at + pages * PAGE).max() else {
++        return Ok(0);
++    };
++    let gigabytes = end.max(AT + GIB).div_ceil(GIB);
++    anyhow::ensure!(
++        gigabytes <= 512,
++        "the machine's memory ends past what one table maps"
++    );
++    let pages = 3 + gigabytes + LISTS;
++    let mut kept = vec![0; usize::try_from(pages * PAGE)?];
++    memory
++        .read_slice(&mut kept, GuestAddress(AT))
++        .context("the machine has no pages to borrow")?;
++    let walked = borrowed(helper, memory, runs, writes, patience, gigabytes);
++    memory
++        .write_slice(&kept, GuestAddress(AT))
++        .context("the machine's pages are not given back")?;
++    helper
++        .set_mp_state(kvm_mp_state {
++            mp_state: KVM_MP_STATE_UNINITIALIZED,
++        })
++        .context("the helper does not go back to sleep")?;
++    walked
++}
++
++fn borrowed(
++    helper: &mut VcpuFd,
++    memory: &GuestMemoryMmap,
++    runs: &[(u64, u64)],
++    writes: bool,
++    patience: Duration,
++    gigabytes: u64,
++) -> anyhow::Result<u64> {
++    let (code, top, second, third) = (AT, AT + PAGE, AT + 2 * PAGE, AT + 3 * PAGE);
++    let list = third + gigabytes * PAGE;
++    memory.write_slice(
++        &vec![0; usize::try_from((3 + gigabytes) * PAGE)?],
++        GuestAddress(AT),
++    )?;
++    memory.write_slice(if writes { &WRITES } else { &READS }, GuestAddress(code))?;
++    // Present, writable, and already accessed and written, so that the walk
++    // writes nothing into its tables; each entry of the last maps 2 MiB.
++    memory.write_obj(second | 0x23, GuestAddress(top))?;
++    for gigabyte in 0..gigabytes {
++        memory.write_obj(
++            (third + gigabyte * PAGE) | 0x23,
++            GuestAddress(second + gigabyte * 8),
++        )?;
++        let table: Vec<u8> = (0..512)
++            .flat_map(|entry| ((gigabyte * GIB + (entry << 21)) | 0xe3).to_le_bytes())
++            .collect();
++        memory.write_slice(&table, GuestAddress(third + gigabyte * PAGE))?;
++    }
++    let mut sregs = helper.get_sregs().context("cannot read the helper")?;
++    sregs.cs = segment(0x8, 0xb, 1);
++    let data = segment(0x10, 0x3, 0);
++    (sregs.ds, sregs.es, sregs.ss, sregs.fs, sregs.gs) = (data, data, data, data, data);
++    sregs.cr0 = 0x8001_0033;
++    sregs.cr3 = top;
++    sregs.cr4 = 1 << 5;
++    sregs.efer = (1 << 8) | (1 << 10);
++    helper
++        .set_sregs(&sregs)
++        .context("the helper does not take long mode")?;
++    helper
++        .set_mp_state(kvm_mp_state {
++            mp_state: KVM_MP_STATE_RUNNABLE,
++        })
++        .context("the helper does not wake")?;
++    let mut entries = runs.iter().flat_map(|&(at, pages)| {
++        (0..pages)
++            .step_by(STRETCH as usize)
++            .map(move |from| (at + from * PAGE, STRETCH.min(pages - from)))
++    });
++    let (began, mut touched) = (Instant::now(), 0);
++    loop {
++        // Few enough at a time that the patience is looked at often.
++        let mut some = Vec::new();
++        let mut asked = 0;
++        while some.len() < RUNS * 16 && asked < STRETCH {
++            let Some((at, pages)) = entries.next() else {
++                break;
++            };
++            some.extend(at.to_le_bytes());
++            some.extend(pages.to_le_bytes());
++            asked += pages;
++        }
++        if asked == 0 || began.elapsed() > patience {
++            return Ok(touched);
++        }
++        some.extend([0; 16]);
++        memory.write_slice(&some, GuestAddress(list))?;
++        helper
++            .set_regs(&kvm_regs {
++                rip: code,
++                rsi: list,
++                rflags: 2,
++                ..Default::default()
++            })
++            .context("the helper does not take its registers")?;
++        run(helper)?;
++        touched += asked;
++    }
++}
++
++/// Runs the helper until it says it is done. What interrupts the vmm's thread
++/// does not end the walk.
++fn run(helper: &mut VcpuFd) -> anyhow::Result<()> {
++    loop {
++        match helper.run() {
++            Ok(VcpuExit::IoOut(DONE, _)) => return Ok(()),
++            Ok(other) => anyhow::bail!("the helper left its walk as {other:?}"),
++            Err(error) if matches!(error.errno(), libc::EINTR | libc::EAGAIN) => {
++                helper.set_kvm_immediate_exit(0);
++            }
++            Err(error) => return Err(error).context("the helper does not run"),
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use kvm_ioctls::Kvm;
++    use vm_memory::{GuestMemoryBackend, GuestMemoryRegion};
++
++    use super::*;
++
++    const MIB: u64 = 1 << 20;
++    const HIGH: u64 = 1 << 32;
++
++    fn machine() -> (kvm_ioctls::VmFd, VcpuFd, GuestMemoryMmap) {
++        let kvm = Kvm::new().expect("KVM");
++        let vm = kvm.create_vm().expect("a VM");
++        vm.set_tss_address(0xfffb_d000).expect("its TSS");
++        vm.create_irq_chip().expect("its interrupt controllers");
++        let memory = GuestMemoryMmap::<()>::from_ranges(&[
++            (GuestAddress(0), 64 << 20),
++            (GuestAddress(HIGH), 32 << 20),
++        ])
++        .expect("memory");
++        for (slot, region) in memory.iter().enumerate() {
++            // SAFETY: the region's own live mapping, whole.
++            unsafe {
++                libc::madvise(
++                    region.as_ptr().cast(),
++                    region.len() as usize,
++                    libc::MADV_NOHUGEPAGE,
++                )
++            };
++            let entry = kvm_bindings::kvm_userspace_memory_region {
++                slot: slot as u32,
++                flags: 0,
++                guest_phys_addr: region.start_addr().0,
++                memory_size: region.len(),
++                userspace_addr: region.as_ptr().addr() as u64,
++            };
++            // SAFETY: the mapping lives as long as the test's machine.
++            unsafe { vm.set_user_memory_region(entry) }.expect("a slot");
++        }
++        let _first = vm.create_vcpu(0).expect("a processor");
++        let helper = vm.create_vcpu(8).expect("the helper");
++        helper
++            .set_cpuid2(
++                &kvm.get_supported_cpuid(kvm_bindings::KVM_MAX_CPUID_ENTRIES)
++                    .expect("CPUID"),
++            )
++            .expect("its CPUID");
++        (vm, helper, memory)
++    }
++
++    fn marked(memory: &GuestMemoryMmap, runs: &[(u64, u64)]) {
++        for &(at, pages) in runs {
++            for page in 0..pages {
++                let at = at + page * PAGE;
++                memory
++                    .write_obj(at ^ 0x5a5a, GuestAddress(at))
++                    .expect("marked");
++            }
++        }
++    }
++
++    /// Each page is touched, no byte of any changes (those borrowed among
++    /// them), and nothing is made where the machine had nothing.
++    #[test]
++    #[ignore = "needs /dev/kvm"]
++    fn a_walk_touches_what_it_is_told_and_changes_no_byte() {
++        for writes in [false, true] {
++            let (_vm, mut helper, memory) = machine();
++            let runs = [
++                (0, 3),
++                (15 * MIB, 2 * MIB / PAGE),
++                (40 * MIB, 5000),
++                (HIGH + PAGE, 700),
++            ];
++            marked(&memory, &runs);
++            let walked = walk(&mut helper, &memory, &runs, writes, Duration::from_secs(30));
++            assert_eq!(walked.expect("walked"), 3 + 512 + 5000 + 700);
++            for (at, pages) in runs {
++                for page in 0..pages {
++                    let at = at + page * PAGE;
++                    let word: u64 = memory.read_obj(GuestAddress(at)).expect("read");
++                    assert_eq!(word, at ^ 0x5a5a, "the page at {at:#x}, writes {writes}");
++                }
++            }
++            for at in [PAGE * 3, 30 * MIB, HIGH] {
++                let word: u64 = memory.read_obj(GuestAddress(at)).expect("read");
++                assert_eq!(word, 0, "nobody wrote at {at:#x}");
++            }
++            let asleep = helper.get_mp_state().expect("its state").mp_state;
++            assert_eq!(
++                asleep, KVM_MP_STATE_UNINITIALIZED,
++                "the helper sleeps again"
++            );
++            let again = walk(&mut helper, &memory, &runs, writes, Duration::from_secs(30));
++            assert_eq!(
++                again.expect("walked"),
++                3 + 512 + 5000 + 700,
++                "and can walk again"
++            );
++        }
++    }
++
++    /// A walk that runs out of patience says how far it came, and gives the
++    /// pages it borrowed back all the same.
++    #[test]
++    #[ignore = "needs /dev/kvm"]
++    fn a_walk_ends_with_its_patience_and_gives_back_what_it_borrowed() {
++        let (_vm, mut helper, memory) = machine();
++        let runs = [(0, 64 * MIB / PAGE)];
++        marked(&memory, &runs);
++        let walked = walk(&mut helper, &memory, &runs, true, Duration::ZERO).expect("walked");
++        assert!(walked < 64 * MIB / PAGE, "{walked}");
++        for page in 0..64 * MIB / PAGE {
++            let word: u64 = memory.read_obj(GuestAddress(page * PAGE)).expect("read");
++            assert_eq!(word, (page * PAGE) ^ 0x5a5a);
++        }
++    }
++
++    /// A walk into memory the machine does not have is an error, not an end
++    /// of the vmm, and the borrowed pages are given back.
++    #[test]
++    #[ignore = "needs /dev/kvm"]
++    fn a_walk_out_of_the_machine_s_memory_fails_and_gives_back() {
++        let (_vm, mut helper, memory) = machine();
++        marked(&memory, &[(AT, 64)]);
++        walk(
++            &mut helper,
++            &memory,
++            &[(200 * MIB, 4)],
++            true,
++            Duration::from_secs(5),
++        )
++        .expect_err("there is no memory there");
++        for page in 0..64 {
++            let at = AT + page * PAGE;
++            let word: u64 = memory.read_obj(GuestAddress(at)).expect("read");
++            assert_eq!(word, at ^ 0x5a5a);
++        }
++    }
++
++    /// Not a check but a table: what a page costs a processor of the machine
++    /// at its first touch, as far as its memory was settled before. The
++    /// machine's memory is a private mapping of a file here, as that of a
++    /// machine started from a point is of its layer.
++    #[test]
++    #[ignore = "needs /dev/kvm; a measurement"]
++    fn what_a_first_touch_costs() {
++        use std::os::fd::FromRawFd;
++        use vm_memory::{FileOffset, MmapRegion};
++        const PAGES: u64 = 32768;
++        let size = (PAGES * PAGE) as usize;
++        for _round in 0..3 {
++            for stage in [
++                "as now",
++                "mapped in the vmm",
++                "and in KVM",
++                "and walked",
++                "and walked twice",
++            ] {
++                // SAFETY: a name that ends; the descriptor is the file's own.
++                let file =
++                    unsafe { std::fs::File::from_raw_fd(libc::memfd_create(c"layer".as_ptr(), 0)) };
++                let layer: Vec<u8> = (0..size).map(|at| (at >> 12) as u8 | 1).collect();
++                std::os::unix::fs::FileExt::write_all_at(&file, &layer, 0).expect("the layer");
++                let region = MmapRegion::build(
++                    Some(FileOffset::new(file, 0)),
++                    size,
++                    libc::PROT_READ | libc::PROT_WRITE,
++                    libc::MAP_PRIVATE | libc::MAP_NORESERVE,
++                )
++                .expect("mapped");
++                let memory = GuestMemoryMmap::<()>::from_regions(vec![
++                    vm_memory::GuestRegionMmap::new(region, GuestAddress(0)).expect("a region"),
++                ])
++                .expect("memory");
++                let host = memory.iter().next().expect("it").as_ptr();
++                // SAFETY: the region's own live mapping, whole.
++                unsafe { libc::madvise(host.cast(), size, libc::MADV_NOHUGEPAGE) };
++                let kvm = Kvm::new().expect("KVM");
++                let vm = kvm.create_vm().expect("a VM");
++                vm.set_tss_address(0xfffb_d000).expect("its TSS");
++                vm.create_irq_chip().expect("its interrupt controllers");
++                let slot = kvm_bindings::kvm_userspace_memory_region {
++                    memory_size: size as u64,
++                    userspace_addr: host.addr() as u64,
++                    ..Default::default()
++                };
++                // SAFETY: the mapping outlives the machine.
++                unsafe { vm.set_user_memory_region(slot) }.expect("a slot");
++                let cpuid = kvm
++                    .get_supported_cpuid(kvm_bindings::KVM_MAX_CPUID_ENTRIES)
++                    .expect("CPUID");
++                let (mut first, mut helper) = (
++                    vm.create_vcpu(0).expect("one"),
++                    vm.create_vcpu(8).expect("two"),
++                );
++                first.set_cpuid2(&cpuid).expect("its CPUID");
++                helper.set_cpuid2(&cpuid).expect("its CPUID");
++                let runs = [(32 * MIB, PAGES - 32 * MIB / PAGE)];
++                let began = Instant::now();
++                if stage != "as now" {
++                    // SAFETY: as above.
++                    let answer =
++                        unsafe { libc::madvise(host.cast(), size, libc::MADV_POPULATE_WRITE) };
++                    assert_eq!(answer, 0, "populated");
++                }
++                let populated = began.elapsed();
++                if stage.starts_with("and") {
++                    crate::vm::refill::map(&helper, runs[0].0, runs[0].1 * PAGE).expect("mapped");
++                }
++                let mapped = began.elapsed();
++                let long = Duration::from_secs(60);
++                if stage.starts_with("and walked") {
++                    walk(&mut helper, &memory, &runs, true, long).expect("walked");
++                }
++                if stage.ends_with("twice") {
++                    walk(&mut helper, &memory, &runs, true, long).expect("walked");
++                }
++                let settled = began.elapsed();
++                let mut each = Vec::new();
++                for writes in [false, true, true] {
++                    let began = Instant::now();
++                    let pages = walk(&mut first, &memory, &runs, writes, long).expect("touched");
++                    each.push(began.elapsed().as_secs_f64() * 1e6 / pages as f64);
++                }
++                println!(
++                    "{stage:<18} first read {:7.2} us, first write {:7.2} us, again {:5.2} us a page; settling took {:?} (vmm {:?}, KVM {:?})",
++                    each[0],
++                    each[1],
++                    each[2],
++                    settled,
++                    populated,
++                    mapped - populated
++                );
++            }
++        }
++    }
++}
+diff --git a/worker/vmm/src/vm/mod.rs b/worker/vmm/src/vm/mod.rs
+index 033d308..1510fad 100644
+--- a/worker/vmm/src/vm/mod.rs
++++ b/worker/vmm/src/vm/mod.rs
+@@ -8,6 +8,7 @@ pub mod pci;
+ pub mod processors;
+ pub mod refill;
+ pub mod serial;
++pub mod settle;
+ pub mod vcpu;
+ pub mod virtio;
+ 
+@@ -1057,6 +1058,9 @@ struct Built {
+     irqchip: arch::Irqchip,
+     room: Room,
+     giver: Arc<memory::Giver>,
++    /// Whether all the machine has of its memory is in its processors' sight
++    /// already ([`settle`]).
++    in_sight: bool,
+     steps: Steps,
+     /// Whether the processors the machine is given are in its comeback page:
+     /// not yet in a build deferred until its state comes.
+@@ -1415,6 +1419,7 @@ impl Built {
+             irqchip,
+             room,
+             giver,
++            in_sight: false,
+             steps,
+             presence_written: !defer,
+         })
+@@ -1530,6 +1535,7 @@ impl Built {
+             irqchip,
+             room,
+             giver,
++            in_sight,
+             mut steps,
+             presence_written,
+         } = self;
+@@ -1570,12 +1576,14 @@ impl Built {
+             _ => None,
+         };
+         // A machine that comes from a state has none of its memory in its
+-        // processors' sight: it is put back once it runs.
++        // processors' sight: it is put back once it runs. A settled one has it
++        // all there already, and mapping it again would have a hypervisor
++        // below this host drop what it filled.
+         let refill = helper.map(|helper| match refills {
+             true => refill::Refill::start(
+                 helper,
+                 guest.clone(),
+-                how != How::Booted,
++                how != How::Booted && !in_sight,
+                 wanted != Wanted::Pause,
+             ),
+             false => refill::Refill::idle(helper),
+@@ -1844,6 +1852,17 @@ impl Vm {
+                         Box::new(virtio::stand_in::StandIn::of(device)?),
+                     )?;
+                 }
++                // Before the state is set, and with it the clocks, and before
++                // any device has a request to serve: what this takes is no
++                // time of the machine's, and nobody else is at its memory.
++                let asked = settle::Settle::asked();
++                let runs = settle::settle_and_say(&built.guest, asked);
++                if let Some(helper) = &mut built.helper
++                    && !runs.is_empty()
++                {
++                    built.in_sight = settle::sight(helper, state, &built.guest, &runs, asked);
++                }
++                built.steps.mark("settled");
+                 comeback::carried(&built.guest)?;
+                 built.set(state)?;
+                 built.finish(wanted, How::Carried)
+diff --git a/worker/vmm/src/vm/refill.rs b/worker/vmm/src/vm/refill.rs
+index 1229030..31face8 100644
+--- a/worker/vmm/src/vm/refill.rs
++++ b/worker/vmm/src/vm/refill.rs
+@@ -411,6 +411,27 @@ enum SliceEnd {
+     Failed,
+ }
+ 
++/// Maps `size` bytes at `gpa` in KVM through `helper`, all of it at once: for
++/// a machine no processor of which runs yet, so that nothing waits.
++pub fn map(helper: &VcpuFd, gpa: u64, size: u64) -> std::io::Result<()> {
++    let mut range = PreFault {
++        gpa,
++        size,
++        ..PreFault::default()
++    };
++    while range.size > 0 {
++        // SAFETY: the helper's own descriptor and a live struct of the size
++        // the call says; KVM writes only the range left over back to it.
++        if unsafe { libc::ioctl(helper.as_raw_fd(), PRE_FAULT_MEMORY, &raw mut range) } < 0 {
++            let error = std::io::Error::last_os_error();
++            if !matches!(error.raw_os_error(), Some(libc::EINTR | libc::EAGAIN)) {
++                return Err(error);
++            }
++        }
++    }
++    Ok(())
++}
++
+ fn pre_fault(shared: &Shared, helper: &VcpuFd, gpa: u64, size: u64) -> Result<(), SliceEnd> {
+     let end = gpa + size;
+     let mut range = PreFault::default();
+diff --git a/worker/vmm/src/vm/settle.rs b/worker/vmm/src/vm/settle.rs
+new file mode 100644
+index 0000000..83925d5
+--- /dev/null
++++ b/worker/vmm/src/vm/settle.rs
+@@ -0,0 +1,429 @@
++//! A machine carried on from a point begins as warm as the one it was taken
++//! from: what the point has of its memory is in the vmm's mapping, and in its
++//! processors' sight, before any of them runs and before its clocks are set.
++//!
++//! Without this a machine started from a point faults at its first touch of
++//! each page, and again at its first write to one it read. That is a cost to
++//! most machines, and a wrong answer to some: two threads that wake at the
++//! same moment are each held up for as long as their pages take, so the order
++//! of what they do next is the faults' and no longer the program's. A race
++//! that the source won half of the time was lost by every copy of it.
++//!
++//! Off unless asked for ([`Settle::asked`]), because it costs what sharing
++//! saves: each page settled for writing is the copy's own from the start.
++//!
++//! It goes before the state is set, so the machine's clocks count none of it
++//! and no device of its touches its memory meanwhile. In three steps:
++//!
++//! 1. [`settle`] faults each page the point has into the vmm's mapping, as a
++//!    write does where it is to be the machine's own.
++//! 2. [`sight`] maps those pages in KVM (KVM_PRE_FAULT_MEMORY).
++//! 3. On a host that is itself a guest, a processor the machine is never told
++//!    of then touches each page ([`arch::walk`]), because the host's own
++//!    hypervisor keeps page tables of its own and fills them at a touch.
++
++use std::fs::File;
++use std::os::unix::fs::FileExt;
++use std::time::{Duration, Instant};
++
++use vm_memory::{GuestMemoryBackend, GuestMemoryMmap, GuestMemoryRegion};
++
++use super::{arch, refill};
++
++const PAGE: usize = 4096;
++/// How much one thread settles before it takes the next piece.
++const PIECE: usize = 8 << 20;
++const PRESENT: u64 = 1 << 63;
++const FRAME: u64 = (1 << 55) - 1;
++/// What asks for it, in the worker's environment, which its vmms have too.
++pub const ASKED_BY: &str = "VIRTAX_SETTLE";
++
++/// How far a machine carried on is settled before it runs.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum Settle {
++    /// Not at all: each page costs its first touch a fault.
++    No,
++    /// Each page the point has is there to be read: still shared with the
++    /// machine's siblings, and its first write still a fault and a copy.
++    Reads,
++    /// Each page the point has is the machine's own, there to be written.
++    Writes,
++}
++
++impl Settle {
++    fn of(word: Option<&str>) -> Result<Self, String> {
++        match word.map(str::trim) {
++            None | Some("" | "no") => Ok(Self::No),
++            Some("reads") => Ok(Self::Reads),
++            Some("writes") => Ok(Self::Writes),
++            Some(other) => Err(other.to_owned()),
++        }
++    }
++
++    /// What this host's worker was told, read once. A word that is not one of
++    /// ours is said and settles nothing: a machine is never refused for it.
++    pub fn asked() -> Self {
++        static ASKED: std::sync::OnceLock<Settle> = std::sync::OnceLock::new();
++        *ASKED.get_or_init(|| {
++            Self::of(std::env::var(ASKED_BY).ok().as_deref()).unwrap_or_else(|word| {
++                tracing::warn!(
++                    word,
++                    "{ASKED_BY} is no, reads or writes: no machine is settled"
++                );
++                Self::No
++            })
++        })
++    }
++}
++
++/// What a settling came to.
++#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
++pub struct Settled {
++    /// Pages the point has, now mapped.
++    pub read: u64,
++    /// Those of them that are the machine's own now.
++    pub written: u64,
++    /// Pages no layer has: left as they are, so that nothing is made where
++    /// the machine never wrote.
++    pub holes: u64,
++    /// Whether the host refused some: the machine faults there as before.
++    pub short: bool,
++    pub took: Duration,
++}
++
++/// Reads the pagemap's word for each page from `at` on; whether it could.
++fn entries(pagemap: &File, at: usize, words: &mut [u64]) -> bool {
++    let mut bytes = vec![0u8; words.len() * 8];
++    if pagemap
++        .read_exact_at(&mut bytes, (at / PAGE * 8) as u64)
++        .is_err()
++    {
++        return false;
++    }
++    for (word, eight) in words.iter_mut().zip(bytes.as_chunks::<8>().0) {
++        *word = u64::from_le_bytes(*eight);
++    }
++    true
++}
++
++/// Has the kernel fault `[at, at + length)` in, as a read or as a write does.
++/// A write of this kind changes no byte.
++fn populate(at: usize, length: usize, advice: libc::c_int) -> std::io::Result<()> {
++    loop {
++        // SAFETY: the range is part of a live mapping of the machine's memory; populating it alters none of its bytes.
++        let done =
++            unsafe { libc::madvise(std::ptr::with_exposed_provenance_mut(at), length, advice) };
++        if done == 0 {
++            return Ok(());
++        }
++        let error = std::io::Error::last_os_error();
++        if !matches!(error.raw_os_error(), Some(libc::EINTR | libc::EAGAIN)) {
++            return Err(error);
++        }
++    }
++}
++
++/// A run of pages the machine has: its first guest address, and how many.
++pub type Run = (u64, u64);
++
++/// The frame that pages no layer has are mapped to. The host module keeps one
++/// page of zeros for all of them, so it is the only frame that more than one
++/// page is in.
++fn hole(words: &[u64]) -> Option<u64> {
++    let mut frames: Vec<u64> = words
++        .iter()
++        .filter(|word| *word & PRESENT != 0)
++        .map(|word| word & FRAME)
++        .collect();
++    frames.sort_unstable();
++    frames
++        .chunk_by(|one, next| one == next)
++        .filter(|same| same.len() > 1)
++        .max_by_key(|same| same.len())
++        .map(|same| same[0])
++}
++
++/// Does `work` for each of `pieces` on a few threads; whether all of it went.
++fn by_hands(pieces: &[(usize, usize)], work: impl Fn(usize, usize) -> bool + Sync) -> bool {
++    let next = std::sync::atomic::AtomicUsize::new(0);
++    let whole = std::sync::atomic::AtomicBool::new(true);
++    let hand = || {
++        while let Some((at, length)) =
++            pieces.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
++        {
++            if !work(*at, *length) {
++                whole.store(false, std::sync::atomic::Ordering::Relaxed);
++            }
++        }
++    };
++    let hands = std::thread::available_parallelism().map_or(1, |some| some.get().min(4));
++    std::thread::scope(|scope| {
++        for _ in 1..hands {
++            // One that cannot be made leaves its share to the others.
++            let _ = std::thread::Builder::new()
++                .name("virtax-settle".into())
++                .spawn_scoped(scope, hand);
++        }
++        hand();
++    });
++    whole.into_inner()
++}
++
++fn cut(pieces: impl Iterator<Item = (usize, usize)>) -> Vec<(usize, usize)> {
++    pieces
++        .flat_map(|(at, length)| {
++            (0..length)
++                .step_by(PIECE)
++                .map(move |from| (at + from, PIECE.min(length - from)))
++        })
++        .collect()
++}
++
++/// Settles `memory` in the vmm's mapping as `how` says, and answers with the
++/// runs of pages the machine has. Never fails: what the host refuses costs the
++/// machine its faults there, as before, and is said.
++pub fn settle(memory: &GuestMemoryMmap, how: Settle) -> (Settled, Vec<Run>) {
++    let (mut settled, mut runs) = (Settled::default(), Vec::new());
++    if how == Settle::No {
++        return (settled, runs);
++    }
++    let began = Instant::now();
++    let regions: Vec<(u64, usize, usize)> = memory
++        .iter()
++        .map(|region| {
++            (
++                region.start_addr().0,
++                region.as_ptr().expose_provenance(),
++                region.len() as usize,
++            )
++        })
++        .collect();
++    let all = cut(regions.iter().map(|(_, at, length)| (*at, *length)));
++    settled.short = !by_hands(&all, |at, length| {
++        populate(at, length, libc::MADV_POPULATE_READ).is_ok()
++    });
++    let mut words: Vec<Vec<u64>> = Vec::new();
++    for (_, at, length) in &regions {
++        let mut some = vec![0; length / PAGE];
++        let read =
++            File::open("/proc/self/pagemap").is_ok_and(|pagemap| entries(&pagemap, *at, &mut some));
++        // Without CAP_SYS_ADMIN the kernel gives each page's frame as 0.
++        if !read || some.iter().all(|word| word & FRAME == 0) {
++            tracing::warn!(
++                "the machine is settled no further: the vmm is not told which pages it has"
++            );
++            settled.short = true;
++            settled.took = began.elapsed();
++            return (settled, runs);
++        }
++        words.push(some);
++    }
++    let hole = hole(&words.concat());
++    let has = |word: u64| word & PRESENT != 0 && Some(word & FRAME) != hole;
++    let mut own = Vec::new();
++    for ((start, at, _), words) in regions.iter().zip(&words) {
++        let mut page = 0;
++        for same in words.chunk_by(|one, next| has(*one) == has(*next)) {
++            if has(same[0]) {
++                runs.push((start + (page * PAGE) as u64, same.len() as u64));
++                own.push((at + page * PAGE, same.len() * PAGE));
++                settled.read += same.len() as u64;
++            } else {
++                settled.holes += same.len() as u64;
++            }
++            page += same.len();
++        }
++    }
++    if how == Settle::Writes {
++        let written = by_hands(&cut(own.into_iter()), |at, length| {
++            populate(at, length, libc::MADV_POPULATE_WRITE).is_ok()
++        });
++        settled.short |= !written;
++        settled.written = if written { settled.read } else { 0 };
++    }
++    settled.took = began.elapsed();
++    (settled, runs)
++}
++
++/// Settles as [`settle`] does, and says what came of it.
++pub fn settle_and_say(memory: &GuestMemoryMmap, how: Settle) -> Vec<Run> {
++    let (settled, runs) = settle(memory, how);
++    if how != Settle::No {
++        tracing::info!(
++            pages = settled.read,
++            own = settled.written,
++            holes = settled.holes,
++            short = settled.short,
++            took_ms = settled.took.as_millis(),
++            "the machine's memory is settled before it runs"
++        );
++    }
++    runs
++}
++
++/// The longest a processor walks the memory of a machine before its start.
++/// Pages it did not come to cost their first touch a fault, as before.
++const PATIENCE: Duration = Duration::from_secs(10);
++
++/// Puts `runs` in the sight of the machine's processors through `helper`,
++/// before any of them runs; whether all of it is there. Where it is not, the
++/// machine runs all the same, and faults as before.
++pub fn sight(
++    helper: &mut kvm_ioctls::VcpuFd,
++    state: &crate::proto::saved::State,
++    memory: &GuestMemoryMmap,
++    runs: &[Run],
++    how: Settle,
++) -> bool {
++    let all: u64 = runs.iter().map(|(_, pages)| pages).sum();
++    let began = Instant::now();
++    // What it is shown says how deep KVM's tables for it are, and whether it
++    // may run as the walk has it run: first of all, then.
++    if let Err(error) = arch::shown_as_first(helper, state) {
++        tracing::warn!("the machine's memory is not put in sight before it runs: {error:#}");
++        return false;
++    }
++    for &(at, pages) in runs {
++        if let Err(error) = refill::map(helper, at, pages * PAGE as u64) {
++            tracing::warn!("the machine's memory is not mapped before it runs: {error}");
++            return false;
++        }
++    }
++    let mapped = began.elapsed();
++    let walked = if refill::host_is_a_guest() {
++        arch::walk(helper, memory, runs, how == Settle::Writes, PATIENCE)
++    } else {
++        Ok(all)
++    };
++    match walked {
++        Ok(pages) => {
++            tracing::info!(
++                pages,
++                of = all,
++                mapped_ms = mapped.as_millis(),
++                took_ms = began.elapsed().as_millis(),
++                "the machine's memory is in its processors' sight before it runs"
++            );
++            pages == all
++        }
++        Err(error) => {
++            tracing::warn!("the machine's memory is not walked before it runs: {error:#}");
++            false
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use vm_memory::{Bytes, GuestAddress};
++
++    use super::*;
++
++    const MIB: usize = 1 << 20;
++
++    /// Memory of two regions in pages of 4 KiB, each page of the first
++    /// `written` bytes of both marked with its own number.
++    fn memory(written: usize) -> GuestMemoryMmap {
++        let memory = GuestMemoryMmap::<()>::from_ranges(&[
++            (GuestAddress(0), 24 * MIB),
++            (GuestAddress(1 << 32), 9 * MIB),
++        ])
++        .expect("memory");
++        for region in memory.iter() {
++            // SAFETY: the region's own live mapping, whole.
++            let advised = unsafe {
++                libc::madvise(
++                    region.as_ptr().cast(),
++                    region.len() as usize,
++                    libc::MADV_NOHUGEPAGE,
++                )
++            };
++            assert_eq!(advised, 0, "{}", std::io::Error::last_os_error());
++        }
++        for base in [0, 1 << 32] {
++            for at in (0..written).step_by(PAGE) {
++                memory
++                    .write_obj(at as u64 + 7, GuestAddress(base + at as u64))
++                    .expect("written");
++            }
++        }
++        memory
++    }
++
++    /// Whether the kernel says which frame a page is in: only to root.
++    fn told() -> bool {
++        // SAFETY: geteuid has no preconditions.
++        unsafe { libc::geteuid() == 0 }
++    }
++
++    #[test]
++    fn only_our_words_ask_for_it_and_none_is_no() {
++        assert_eq!(Settle::of(None), Ok(Settle::No));
++        assert_eq!(Settle::of(Some("")), Ok(Settle::No));
++        assert_eq!(Settle::of(Some("no")), Ok(Settle::No));
++        assert_eq!(Settle::of(Some("reads")), Ok(Settle::Reads));
++        assert_eq!(Settle::of(Some(" writes\n")), Ok(Settle::Writes));
++        assert_eq!(Settle::of(Some("yes")), Err("yes".to_owned()));
++    }
++
++    #[test]
++    fn asked_for_nothing_it_touches_nothing() {
++        assert_eq!(
++            settle(&memory(MIB), Settle::No),
++            (Settled::default(), Vec::new())
++        );
++    }
++
++    /// What is settled for writing is what was written, no byte of it
++    /// changes, and a page that nothing wrote stays a hole.
++    #[test]
++    fn what_was_written_is_settled_as_it_was_and_holes_stay_holes() {
++        const WRITTEN: usize = 5 * MIB + 3 * PAGE;
++        for how in [Settle::Reads, Settle::Writes] {
++            let memory = memory(WRITTEN);
++            let (settled, runs) = settle(&memory, how);
++            for base in [0, 1 << 32] {
++                for at in (0..9 * MIB).step_by(PAGE) {
++                    let word: u64 = memory.read_obj(GuestAddress(base + at as u64)).unwrap();
++                    let wanted = if at < WRITTEN { at as u64 + 7 } else { 0 };
++                    assert_eq!(word, wanted, "the page at {base:#x}+{at:#x}");
++                }
++            }
++            if !told() {
++                // Not root: the kernel does not say which pages are holes,
++                // and then none is made the machine's own.
++                assert_eq!(settled.written, 0);
++                continue;
++            }
++            let pages = (2 * WRITTEN / PAGE) as u64;
++            assert_eq!(settled.read, pages);
++            assert_eq!(settled.holes, (33 * MIB / PAGE) as u64 - pages);
++            assert_eq!(
++                settled.written,
++                if how == Settle::Writes { pages } else { 0 }
++            );
++            assert!(!settled.short);
++            let each = (WRITTEN / PAGE) as u64;
++            assert_eq!(runs, [(0, each), (1 << 32, each)]);
++            let (again, _) = settle(&memory, how);
++            assert_eq!(
++                (again.read, again.holes),
++                (settled.read, settled.holes),
++                "settling made nothing where nothing was written"
++            );
++        }
++    }
++
++    /// Memory the host will not give costs the machine its faults, and not
++    /// its start.
++    #[test]
++    fn what_the_host_refuses_is_said_and_nothing_fails() {
++        let memory = memory(MIB);
++        let region = memory.iter().next().expect("a region");
++        // SAFETY: the region's own live mapping; none of it is used after but by the settling, which the kernel answers for it.
++        let refused = unsafe { libc::mprotect(region.as_ptr().cast(), PIECE, libc::PROT_NONE) };
++        assert_eq!(refused, 0);
++        let (settled, _) = settle(&memory, Settle::Writes);
++        assert!(settled.short);
++    }
++}

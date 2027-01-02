@@ -9,3 +9,8 @@ https://docs.virtax.dev/setup/licenses.
 
 The runner image is built from the GitHub Actions runner (MIT) and Ubuntu packages, each under its own licence. This
 repository contains the recipe, not the image.
+
+The directory patches/virtax-settle is an exception. It holds a change to virtax itself, and has virtax's licence and not
+this one. See the README there.
+
+Required Notice: Copyright (c) 2026 Azin Tech Operating Company B.V.

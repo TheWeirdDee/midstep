@@ -55,7 +55,14 @@ function docs(): Plugin {
       const title = /^# (.+)$/m.exec(source)?.[1];
       if (title === undefined) throw new Error(`${basename(id)} has no title`);
       const html = marked.parse(source, { async: false });
-      return { code: `export default ${JSON.stringify({ title, html })}`, moduleType: 'js' };
+      // A picture becomes a file of the site, as the site shows none from elsewhere.
+      const pictures = [...new Set([...html.matchAll(/ src="(images\/[\w.-]+)"/g)].map(([, src = '']) => src))];
+      const imports = pictures.map((src, i) => `import p${i} from './${src}';\n`).join('');
+      const placed = pictures.map((src, i) => `.replaceAll(${JSON.stringify(`"${src}"`)}, '"' + p${i} + '"')`).join('');
+      return {
+        code: `${imports}export default { title: ${JSON.stringify(title)}, html: ${JSON.stringify(html)}${placed} }`,
+        moduleType: 'js',
+      };
     },
   };
 }

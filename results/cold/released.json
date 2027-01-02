@@ -1,0 +1,667 @@
+{
+  "schema": "midstep.cold-copies/1",
+  "startedAt": "2027-01-02T01:08:24.644Z",
+  "finishedAt": "2027-01-02T01:16:29.289Z",
+  "gitSha": null,
+  "host": {
+    "virtaxBuild": "dba406df9d07b3d9",
+    "sdkVersion": "0.1.21",
+    "architecture": "x86-64",
+    "workers": 1,
+    "virtualization": "nested",
+    "apiMs": 1.5
+  },
+  "image": "docker.io/library/postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57",
+  "asked": {
+    "runs": 24,
+    "copies": 24,
+    "atOnce": 1,
+    "offsetsUs": [
+      200,
+      3000
+    ],
+    "raceMs": 5000,
+    "captureAtMs": 2200
+  },
+  "answer": {
+    "verdict": "copies_fail_more",
+    "headline": "Copies fail more often than the original. A race in a copy on this cluster is decided by its memory, and not by the program.",
+    "notes": [
+      "A worker took 74 ms in a copy, and 0.7 ms where nothing was captured (median).",
+      "The first touch of a page took much longer in a copy than in the machine that it was taken of."
+    ]
+  },
+  "races": [
+    {
+      "offsetUs": 200,
+      "uncaptured": [
+        {
+          "kept": true,
+          "firstUs": 728,
+          "secondUs": 4847
+        },
+        {
+          "kept": false,
+          "firstUs": 773,
+          "secondUs": 949
+        },
+        {
+          "kept": true,
+          "firstUs": 628,
+          "secondUs": 3315
+        },
+        {
+          "kept": true,
+          "firstUs": 834,
+          "secondUs": 2587
+        },
+        {
+          "kept": false,
+          "firstUs": 1314,
+          "secondUs": 1097
+        },
+        {
+          "kept": false,
+          "firstUs": 942,
+          "secondUs": 902
+        },
+        {
+          "kept": false,
+          "firstUs": 670,
+          "secondUs": 906
+        },
+        {
+          "kept": false,
+          "firstUs": 782,
+          "secondUs": 762
+        },
+        {
+          "kept": true,
+          "firstUs": 630,
+          "secondUs": 1311
+        },
+        {
+          "kept": false,
+          "firstUs": 803,
+          "secondUs": 791
+        },
+        {
+          "kept": false,
+          "firstUs": 775,
+          "secondUs": 902
+        },
+        {
+          "kept": false,
+          "firstUs": 812,
+          "secondUs": 850
+        },
+        {
+          "kept": true,
+          "firstUs": 732,
+          "secondUs": 1225
+        },
+        {
+          "kept": false,
+          "firstUs": 723,
+          "secondUs": 761
+        },
+        {
+          "kept": false,
+          "firstUs": 800,
+          "secondUs": 1016
+        },
+        {
+          "kept": false,
+          "firstUs": 827,
+          "secondUs": 838
+        },
+        {
+          "kept": false,
+          "firstUs": 1245,
+          "secondUs": 917
+        },
+        {
+          "kept": false,
+          "firstUs": 597,
+          "secondUs": 638
+        },
+        {
+          "kept": false,
+          "firstUs": 876,
+          "secondUs": 996
+        },
+        {
+          "kept": false,
+          "firstUs": 678,
+          "secondUs": 687
+        },
+        {
+          "kept": false,
+          "firstUs": 1030,
+          "secondUs": 1194
+        },
+        {
+          "kept": false,
+          "firstUs": 845,
+          "secondUs": 830
+        },
+        {
+          "kept": false,
+          "firstUs": 516,
+          "secondUs": 671
+        },
+        {
+          "kept": false,
+          "firstUs": 739,
+          "secondUs": 749
+        }
+      ],
+      "copies": [
+        {
+          "kept": false,
+          "firstUs": 90946,
+          "secondUs": 90954
+        },
+        {
+          "kept": false,
+          "firstUs": 94005,
+          "secondUs": 94763
+        },
+        {
+          "kept": false,
+          "firstUs": 76655,
+          "secondUs": 76624
+        },
+        {
+          "kept": false,
+          "firstUs": 84254,
+          "secondUs": 85770
+        },
+        {
+          "kept": false,
+          "firstUs": 70113,
+          "secondUs": 70140
+        },
+        {
+          "kept": false,
+          "firstUs": 71888,
+          "secondUs": 71918
+        },
+        {
+          "kept": false,
+          "firstUs": 87834,
+          "secondUs": 88978
+        },
+        {
+          "kept": false,
+          "firstUs": 96598,
+          "secondUs": 96587
+        },
+        {
+          "kept": false,
+          "firstUs": 69917,
+          "secondUs": 69930
+        },
+        {
+          "kept": false,
+          "firstUs": 100121,
+          "secondUs": 100185
+        },
+        {
+          "kept": false,
+          "firstUs": 71243,
+          "secondUs": 71254
+        },
+        {
+          "kept": false,
+          "firstUs": 80345,
+          "secondUs": 80328
+        },
+        {
+          "kept": false,
+          "firstUs": 72354,
+          "secondUs": 72316
+        },
+        {
+          "kept": false,
+          "firstUs": 84518,
+          "secondUs": 84504
+        },
+        {
+          "kept": false,
+          "firstUs": 76276,
+          "secondUs": 76330
+        },
+        {
+          "kept": false,
+          "firstUs": 70876,
+          "secondUs": 70857
+        },
+        {
+          "kept": false,
+          "firstUs": 70958,
+          "secondUs": 70991
+        },
+        {
+          "kept": false,
+          "firstUs": 74172,
+          "secondUs": 76012
+        },
+        {
+          "kept": false,
+          "firstUs": 76885,
+          "secondUs": 76914
+        },
+        {
+          "kept": false,
+          "firstUs": 64833,
+          "secondUs": 64842
+        },
+        {
+          "kept": false,
+          "firstUs": 93794,
+          "secondUs": 93771
+        },
+        {
+          "kept": false,
+          "firstUs": 68872,
+          "secondUs": 68886
+        },
+        {
+          "kept": false,
+          "firstUs": 66893,
+          "secondUs": 66885
+        },
+        {
+          "kept": false,
+          "firstUs": 68306,
+          "secondUs": 68318
+        }
+      ],
+      "source": {
+        "kept": false,
+        "firstUs": 81873,
+        "secondUs": 82908
+      },
+      "pointReadyMs": 354,
+      "lost": [],
+      "summary": {
+        "uncaptured": {
+          "passed": 5,
+          "of": 24,
+          "first": {
+            "median": 0.775,
+            "worst": 1.314
+          },
+          "second": {
+            "median": 0.902,
+            "worst": 4.847
+          }
+        },
+        "copies": {
+          "passed": 0,
+          "of": 24,
+          "first": {
+            "median": 74.172,
+            "worst": 100.121
+          },
+          "second": {
+            "median": 76.012,
+            "worst": 100.185
+          }
+        },
+        "fisherP": 0.04964539007092118
+      }
+    },
+    {
+      "offsetUs": 3000,
+      "uncaptured": [
+        {
+          "kept": true,
+          "firstUs": 736,
+          "secondUs": 3731
+        },
+        {
+          "kept": true,
+          "firstUs": 757,
+          "secondUs": 3446
+        },
+        {
+          "kept": true,
+          "firstUs": 801,
+          "secondUs": 3444
+        },
+        {
+          "kept": true,
+          "firstUs": 1570,
+          "secondUs": 3686
+        },
+        {
+          "kept": true,
+          "firstUs": 681,
+          "secondUs": 3989
+        },
+        {
+          "kept": true,
+          "firstUs": 720,
+          "secondUs": 3474
+        },
+        {
+          "kept": true,
+          "firstUs": 693,
+          "secondUs": 3364
+        },
+        {
+          "kept": true,
+          "firstUs": 859,
+          "secondUs": 3426
+        },
+        {
+          "kept": true,
+          "firstUs": 618,
+          "secondUs": 3391
+        },
+        {
+          "kept": true,
+          "firstUs": 657,
+          "secondUs": 3531
+        },
+        {
+          "kept": true,
+          "firstUs": 589,
+          "secondUs": 3422
+        },
+        {
+          "kept": true,
+          "firstUs": 604,
+          "secondUs": 3358
+        },
+        {
+          "kept": true,
+          "firstUs": 850,
+          "secondUs": 3542
+        },
+        {
+          "kept": true,
+          "firstUs": 700,
+          "secondUs": 3427
+        },
+        {
+          "kept": true,
+          "firstUs": 869,
+          "secondUs": 3573
+        },
+        {
+          "kept": true,
+          "firstUs": 663,
+          "secondUs": 3696
+        },
+        {
+          "kept": true,
+          "firstUs": 578,
+          "secondUs": 4278
+        },
+        {
+          "kept": true,
+          "firstUs": 560,
+          "secondUs": 3351
+        },
+        {
+          "kept": true,
+          "firstUs": 558,
+          "secondUs": 3343
+        },
+        {
+          "kept": true,
+          "firstUs": 550,
+          "secondUs": 3450
+        },
+        {
+          "kept": true,
+          "firstUs": 688,
+          "secondUs": 3505
+        },
+        {
+          "kept": true,
+          "firstUs": 569,
+          "secondUs": 3342
+        },
+        {
+          "kept": true,
+          "firstUs": 774,
+          "secondUs": 3348
+        },
+        {
+          "kept": true,
+          "firstUs": 790,
+          "secondUs": 3361
+        }
+      ],
+      "copies": [
+        {
+          "kept": false,
+          "firstUs": 77950,
+          "secondUs": 77920
+        },
+        {
+          "kept": false,
+          "firstUs": 75693,
+          "secondUs": 75685
+        },
+        {
+          "kept": false,
+          "firstUs": 70914,
+          "secondUs": 70924
+        },
+        {
+          "kept": false,
+          "firstUs": 76638,
+          "secondUs": 76661
+        },
+        {
+          "kept": false,
+          "firstUs": 86596,
+          "secondUs": 86628
+        },
+        {
+          "kept": false,
+          "firstUs": 71682,
+          "secondUs": 71966
+        },
+        {
+          "kept": false,
+          "firstUs": 71909,
+          "secondUs": 71917
+        },
+        {
+          "kept": false,
+          "firstUs": 74300,
+          "secondUs": 74266
+        },
+        {
+          "kept": false,
+          "firstUs": 53443,
+          "secondUs": 53660
+        },
+        {
+          "kept": false,
+          "firstUs": 75648,
+          "secondUs": 75638
+        },
+        {
+          "kept": false,
+          "firstUs": 72588,
+          "secondUs": 72958
+        },
+        {
+          "kept": false,
+          "firstUs": 80360,
+          "secondUs": 80333
+        },
+        {
+          "kept": false,
+          "firstUs": 72830,
+          "secondUs": 73223
+        },
+        {
+          "kept": false,
+          "firstUs": 78857,
+          "secondUs": 78822
+        },
+        {
+          "kept": false,
+          "firstUs": 76427,
+          "secondUs": 76431
+        },
+        {
+          "kept": false,
+          "firstUs": 84951,
+          "secondUs": 84951
+        },
+        {
+          "kept": false,
+          "firstUs": 79622,
+          "secondUs": 79866
+        },
+        {
+          "kept": false,
+          "firstUs": 79468,
+          "secondUs": 79446
+        },
+        {
+          "kept": false,
+          "firstUs": 81361,
+          "secondUs": 81350
+        },
+        {
+          "kept": false,
+          "firstUs": 63527,
+          "secondUs": 63761
+        },
+        {
+          "kept": false,
+          "firstUs": 63957,
+          "secondUs": 63967
+        },
+        {
+          "kept": false,
+          "firstUs": 79608,
+          "secondUs": 79647
+        },
+        {
+          "kept": false,
+          "firstUs": 63892,
+          "secondUs": 63891
+        },
+        {
+          "kept": false,
+          "firstUs": 67927,
+          "secondUs": 67893
+        }
+      ],
+      "source": {
+        "kept": false,
+        "firstUs": 49289,
+        "secondUs": 48715
+      },
+      "pointReadyMs": 142,
+      "lost": [],
+      "summary": {
+        "uncaptured": {
+          "passed": 24,
+          "of": 24,
+          "first": {
+            "median": 0.688,
+            "worst": 1.57
+          },
+          "second": {
+            "median": 3.444,
+            "worst": 4.278
+          }
+        },
+        "copies": {
+          "passed": 0,
+          "of": 24,
+          "first": {
+            "median": 75.648,
+            "worst": 86.596
+          },
+          "second": {
+            "median": 75.638,
+            "worst": 86.628
+          }
+        },
+        "fisherP": 6.202011224319632e-14
+      }
+    }
+  ],
+  "touched": {
+    "original": [
+      {
+        "what": "first read",
+        "mean": 1.57,
+        "median": 0.86,
+        "worst": 1204.46
+      },
+      {
+        "what": "first write, already read",
+        "mean": 0.91,
+        "median": 0.85,
+        "worst": 146.19
+      },
+      {
+        "what": "first write, not read",
+        "mean": 0.58,
+        "median": 0.59,
+        "worst": 6.05
+      },
+      {
+        "what": "read again",
+        "mean": 0.57,
+        "median": 0.51,
+        "worst": 139.32
+      },
+      {
+        "what": "write again",
+        "mean": 0.53,
+        "median": 0.5,
+        "worst": 57.72
+      }
+    ],
+    "copy": [
+      {
+        "what": "first read",
+        "mean": 209.74,
+        "median": 189.82,
+        "worst": 17430.56
+      },
+      {
+        "what": "first write, already read",
+        "mean": 480.37,
+        "median": 458.72,
+        "worst": 2010.46
+      },
+      {
+        "what": "first write, not read",
+        "mean": 219.48,
+        "median": 204.94,
+        "worst": 865.24
+      },
+      {
+        "what": "read again",
+        "mean": 0.87,
+        "median": 0.54,
+        "worst": 155.52
+      },
+      {
+        "what": "write again",
+        "mean": 0.83,
+        "median": 0.59,
+        "worst": 279.59
+      }
+    ]
+  },
+  "touchedProblem": null,
+  "atOnce": 1,
+  "nothingLeft": true
+}
