@@ -6,13 +6,15 @@ Midstep can look for that moment. It runs the step in a copy, captures the copy 
 
 ## How it works
 
-1. **Record.** A copy of the [point before the step](mechanism.md#one-step-from-start-to-end) runs the step. Midstep captures it up to 16 times, spread over the time that the step took in the job, and never more often than every 100 ms. If the run passes, its captures are deleted and another one is recorded, 12 times at most.
+1. **Record.** A copy of the [point before the step](mechanism.md#one-step-from-start-to-end) runs the step. Midstep captures it up to 16 times, spread over the time that the step took in the job, and never more often than every 100 ms. If the run passes, its captures are deleted and another one is recorded, 12 times at most. If it takes longer than the job did and all its captures are used, every second one is deleted, never the first or the newest, and it goes on at twice the interval.
 2. **Search.** Once a run has failed, copies are started from its captures. The step goes on in each of them from where it was, and runs to its end. If one copy of a capture passes, the run was not lost yet at that capture. If none of them does, it was. Halving the run each time, a few captures are enough to find two next to each other, one on each side.
 3. **Count.** Those two get all their copies, 12 unless you ask for another number. So does the capture behind them, because a small chance that is still there would show in it.
 4. **Compare.** The same number of copies runs the step from the start, with no capture while it runs. That is a plain replay. If it passes much more often than the first capture does, being copied changed the step, and the answer is worth less.
 5. **Look.** One copy of each side is stopped where it is, and Midstep lists what is different: processes, files and what the step printed.
 
 A capture lies between two looks at the machine's own clock, just before and just after it. The answer goes from the earlier look of the one to the later look of the other, so it is a little too wide rather than too narrow.
+
+The cluster does not say how long a machine was held still for a capture. What is shown is the time from asking for it until it was ready, which is more than that.
 
 ## What the answers mean
 
@@ -30,9 +32,22 @@ It says **between which moments** a pass was lost. It does not say why. What cha
 
 ## The memory of a copy
 
-A new copy has all of its memory, but each page is only fetched when something touches it, and a page is copied when something writes to it. Inside the copy that is time which passes at places where none passed before. Who wins a race between two processes can depend on nothing else.
+A new copy has all of its memory, but each page is only fetched when something touches it, and a page is copied when something writes to it. Inside the copy that is time which passes at places where none passed before. Who wins a race between two processes can depend on nothing else. **So a copy whose memory is left as it was can give a false answer for such a race:** it fails, although the run was not lost yet.
 
-So before the step in a copy counts, [midstep-settle](../shim/bin/midstep-settle) touches every page of the step's processes:
+There are two places where this can be dealt with, and the result says what was done in the copy:
+
+| Where             | How                                                                                 | Setting          |
+| ----------------- | ----------------------------------------------------------------------------------- | ---------------- |
+| Inside the copy   | Midstep touches the memory of the step before it counts. For a cluster as it comes  | `--settle guest` |
+| Below the machine | The cluster has the memory in place before the copy runs. Stock virtax does not yet | `--settle none`  |
+
+The second is the better one where it is there: nothing in the copy is stopped or touched, and it covers the kernel and every other process too. Midstep cannot tell whether a cluster does this, so you have to choose it.
+
+The first is a remedy, and not shown to be enough. The step already goes on in the copy while its memory is being touched, so a race that is decided in the first moments is decided cold. Compare the first capture with the plain replays: if it passes much less often, the copies are not like the original, and the answer is not to be relied on.
+
+TODO-LIVE: how often a race between two processes passes when it was never captured, in stock copies, in copies made ready from inside, and in copies of a cluster that has the memory in place.
+
+From inside, [midstep-settle](../shim/bin/midstep-settle) touches every page of the step's processes:
 
 - It reads them while the step goes on.
 - It then stops the step for a moment, and writes each page that is the process's own back as it was. It only does that while every thread is seen to be stopped. Writing to the memory of a program that runs would undo what the program wrote in between.
@@ -41,8 +56,6 @@ So before the step in a copy counts, [midstep-settle](../shim/bin/midstep-settle
 How long the step stood still is measured in each copy, and is part of the result. If something lets the step go on in the middle of this, the copy does not count.
 
 A stop is not free. The clock goes on, so a timer that runs out meanwhile fires as soon as the step goes on, and a program that waits with `epoll_wait` or `nanosleep` can see its call end early. A step that measures its own time may notice. You can turn this off, and the result says which way it was done. The page cache and the kernel's own memory are not made ready in either case.
-
-TODO-LIVE: how often copies of a narrow race pass with this on and off, next to plain replays.
 
 ## What it cannot say
 

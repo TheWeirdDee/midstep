@@ -204,6 +204,7 @@ export class Views {
     const runs = this.#db.prepare('SELECT * FROM onset_runs WHERE search_id = ? ORDER BY ordinal').all(search.id) as OnsetRunRow[];
     const settled = runs.flatMap(({ settle_json }) => (settle_json === null ? [] : [JSON.parse(settle_json) as Settled]));
     const stops = settled.map(({ stoppedMs }) => stoppedMs).sort((a, b) => a - b);
+    const ready = this.#db.prepare('SELECT ready_ms FROM onset_captures WHERE id = ?').pluck();
     const shown = ({ open, ...tally }: Tally) => ({ ...tally, running: open });
     return {
       id: search.id,
@@ -219,7 +220,13 @@ export class Views {
       recordings: runs
         .filter(({ kind }) => kind === 'recording')
         .map((run) => ({ state: run.state, exitCode: run.exit_code, runMs: run.run_ms })),
-      moments: moments.map(({ ordinal, atMs, untilMs, tally }) => ({ ordinal, atMs, untilMs, ...shown(tally) })),
+      moments: moments.map(({ id, ordinal, atMs, untilMs, tally }) => ({
+        ordinal,
+        atMs,
+        untilMs,
+        readyMs: ready.get(id) as number,
+        ...shown(tally),
+      })),
       control: shown(control),
       endMs,
       settled:

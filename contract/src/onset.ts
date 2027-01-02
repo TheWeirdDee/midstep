@@ -92,7 +92,13 @@ export const onsetView = z.strictObject({
   /** Runs that were captured while they went on, oldest first. The last one is searched if it failed. */
   recordings: z.array(z.strictObject({ state: z.enum(ATTEMPT_STATES), exitCode: z.number().nullable(), runMs: z.number().nullable() })),
   /** The captures of the run that failed. Empty until there is one. */
-  moments: z.array(onsetMoment.extend(running)),
+  moments: z.array(
+    onsetMoment.extend({
+      ...running,
+      /** From asking for the capture until the point was ready. The machine was held still for a part of this. */
+      readyMs: z.number(),
+    }),
+  ),
   control: onsetTally.extend(running),
   /** How long the run that failed took. */
   endMs: z.number().nullable(),

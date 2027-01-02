@@ -119,7 +119,7 @@ function Ask({
         </Field>
         <Field
           label="Memory of a copy"
-          hint="A new copy is slower at first, because each page of its memory is fetched when it is touched. That alone can change who wins a race."
+          hint="A new copy is slower at first, because each page of its memory is fetched when it is touched. That alone can change who wins a race. Touching it first makes this smaller, and may not undo all of it."
         >
           {(ids) => (
             <select {...ids} value={settle} onChange={(event) => setSettle(event.target.value)}>
@@ -336,6 +336,7 @@ function Tried({ search, endMs, exitCode }: { search: OnsetView; endMs: number; 
           key={moment.ordinal}
           when={atSeconds(moment.atMs)}
           tally={moment}
+          note={`held still for at most ${duration(moment.readyMs)}`}
           {...(moment.ordinal === lost?.last?.ordinal ? { edge: 'last' } : {})}
           {...(moment.ordinal === lost?.first?.ordinal ? { edge: 'first' } : {})}
         />,
@@ -437,7 +438,7 @@ function Method({ search: { copies, settle, settled, recordings } }: { search: O
   return (
     <p className="muted">
       {recordings.length} {recordings.length === 1 ? 'run was' : 'runs were'} recorded, and each moment that mattered got {copies} copies.{' '}
-      {settle === 'none' && 'The memory of the copies was left as it was, so they were slower at first than the original.'}
+      {settle === 'none' && 'The memory of the copies was left as it was, so they may have been slower at first than the original.'}
       {settled !== null &&
         `The memory of ${settled.copies} copies was touched before their step counted. For that the step stood still for ${duration(settled.stoppedMs)} (median), and ${duration(settled.stoppedMsMax)} at most.`}
       {settled !== null && settled.partial > 0 && ` In ${settled.partial} of them not every page was reached.`}{' '}
