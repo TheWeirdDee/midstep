@@ -33,6 +33,7 @@ jobs:
       - run: npm test
       # The two helpers that look into the memory of other processes, on a real kernel.
       - run: sudo bash shim/test/track.sh
+      - run: sudo bash shim/test/quarantine.sh
       - run: npm audit --audit-level=high
       # Without an approved cluster, the commands that would make machines have to refuse (exit code 3) before they connect.
       - run: |
