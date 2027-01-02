@@ -26,6 +26,13 @@ export const forOnset = (config: Config): Config => ({
   infra: { ...config.infra, namespace: `${config.infra.namespace.slice(0, 25)}-onset` },
 });
 
+/** And so does the comparison of copies with their original. */
+export const forCold = (config: Config): Config => ({
+  ...config,
+  database: 'var/cold.db',
+  infra: { ...config.infra, namespace: `${config.infra.namespace.slice(0, 26)}-cold` },
+});
+
 /** The approval of the owner comes before the first connection, for every command that makes something. */
 export async function cluster(config: Config): Promise<VirtaxPort> {
   const { infra } = config;

@@ -43,6 +43,8 @@ jobs:
           done
           code=0; npm run --silent onset -- --fixture draw || code=$?
           test "$code" = 3
+          code=0; npm run --silent cold-copies || code=$?
+          test "$code" = 3
 
   browser:
     runs-on: ubuntu-24.04

@@ -14,7 +14,7 @@ import { GitHubClient } from '../../controller/src/github/client.ts';
 import { Runtime, type Log } from '../../controller/src/runtime.ts';
 import type { OwnedThing } from '../../controller/src/virtax/port.ts';
 import { commitHere } from '../../scripts/commit.ts';
-import { cluster, database, DRIVER_DB, forDriver, forOnset, host, Missing, Usage } from './cluster.ts';
+import { cluster, database, DRIVER_DB, forCold, forDriver, forOnset, host, Missing, Usage } from './cluster.ts';
 import { drive } from './driver.ts';
 import { examine } from './github.ts';
 import { DRIVER_IMAGE } from './guest.ts';
@@ -293,8 +293,8 @@ async function judgeFull(): Promise<number> {
 async function cleanup(remove: boolean): Promise<number> {
   const config = loadConfig(process.env);
   let left = 0;
-  // The controller's own things, the driver's, and those of a search without GitHub. Nothing else is ever listed.
-  for (const scope of [config, forDriver(config), forOnset(config)]) {
+  // The controller's own things, the driver's, and those of the two commands that need no GitHub. Nothing else is ever listed.
+  for (const scope of [config, forDriver(config), forOnset(config), forCold(config)]) {
     const port = await cluster(scope);
     const things = (await port.inventory()).sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
     say(`${scope.infra.namespace}: ${things.length === 0 ? 'nothing' : `${things.length} things, in the order they have to go`}`);

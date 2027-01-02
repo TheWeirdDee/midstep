@@ -1,0 +1,61 @@
+#!/usr/bin/perl
+# race OFFSET_US WAIT_MS DIR    two workers take 10 each from a number, and one of the two may be lost
+#
+# Both sleep until the same moment, WAIT_MS from now, and the second one for OFFSET_US longer. Each reads the number, adds
+# up 1 to 3000, and puts the number less 10 in its place. If the second one reads before the first one has written, its
+# update is all that is left. Nothing in this is drawn by chance: only how long things take decides it.
+#
+# How it went is in DIR/result, complete as soon as it is there, with the time at which each worker was done, counted from
+# the moment they waited for. perl itself takes some microseconds of that.
+use strict;
+use warnings;
+
+my ($offset, $wait, $dir) = @ARGV;
+die "race: bad arguments\n" unless @ARGV == 3 && "$offset $wait" =~ /^\d{1,7} \d{1,6}$/ && -d $dir;
+my $counter = "$dir/counter";
+
+# The module for a fine clock is not in every perl, so the kernel is asked directly: clock_gettime and clock_nanosleep.
+my ($gettime, $nanosleep) = @{ { 'x86_64' => [228, 230], 'aarch64' => [113, 115] }->{machine()} // die "race: unknown processor\n" };
+sub machine {
+  my $fields = "\0" x 390;    # uname: six fields of 65 bytes each, and the fifth is the machine
+  for my $number (63, 160) { return unpack 'x260 Z65', $fields if syscall($number, $fields) == 0 && $fields =~ /^Linux\0/ }
+  return '';
+}
+sub now { my $time = pack 'q2', 0, 0; syscall($gettime, 1, $time); my ($s, $ns) = unpack 'q2', $time; return $s * 1_000_000_000 + $ns }
+sub sleep_until {
+  my $time = pack 'q2', int($_[0] / 1_000_000_000), $_[0] % 1_000_000_000;
+  syscall($nanosleep, 1, 1, $time, 0) while now() < $_[0];
+}
+sub get { open my $file, '<', $counter or die "race: $!\n"; my $n = <$file>; return 0 + $n }
+sub put {
+  open my $file, '>', "$counter.$$" or die "race: $!\n";
+  print $file $_[0];
+  close $file;
+  rename "$counter.$$", $counter or die "race: $!\n";
+}
+
+put(100);
+my $meet = now() + $wait * 1_000_000;
+my @done;
+for my $worker (0, 1) {
+  pipe my $from, my $to or die "race: $!\n";
+  my $pid = fork // die "race: $!\n";
+  if (!$pid) {
+    sleep_until($meet + ($worker ? $offset * 1000 : 0));
+    my $n = get();
+    my $sum = 0;
+    $sum += $_ for 1 .. 3000;
+    put($n - 10);
+    syswrite $to, now() - $meet;
+    exit 0;
+  }
+  close $to;
+  push @done, $from;
+}
+my @took = map { my $pipe = $_; <$pipe> // die "race: a worker did not finish\n" } @done;
+1 while wait != -1;
+my $kept = get() == 80 ? 1 : 0;
+open my $result, '>', "$dir/result.new" or die "race: $!\n";
+printf $result "kept=%d first_us=%d second_us=%d\n", $kept, map { $_ / 1000 } @took;
+close $result;
+rename "$dir/result.new", "$dir/result";
