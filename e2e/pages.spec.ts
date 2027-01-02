@@ -261,7 +261,7 @@ test('the start page and the evidence show the searches as they were recorded, t
   const finding = page.getByRole('region', { name: 'We found a flaw in virtax’s copies, and wrote a patch.' });
   await expect(finding.getByRole('row', { name: /as released/ })).toHaveCount(2);
   await expect(finding.getByRole('row', { name: /Our lab, with our patch/ })).toContainText('24 of 24');
-  await expect(page.getByRole('region', { name: 'Why virtax?' }).getByRole('row')).toHaveCount(6);
+  await expect(page.getByRole('region', { name: 'Why virtax?' }).getByRole('row')).toHaveCount(7);
   const flaky = page.getByRole('region', { name: 'When did the flaky test go wrong?' });
   await expect(flaky).toContainText(`${last.passed} of ${last.passed + last.failed} copies still passed`);
   await expect(flaky).toContainText(`${first.passed} of ${first.passed + first.failed} did`);
@@ -275,6 +275,21 @@ test('the start page and the evidence show the searches as they were recorded, t
   await expect(searches.getByText('No', { exact: true })).toHaveCount(5);
   await expect(searches.getByRole('row', { name: /with our patch/ })).toContainText('24 of 24');
   await holds(page);
+});
+
+test('a failed machine on another worker is shown as it was recorded, and as no more than that', async ({ page }) => {
+  const record = JSON.parse(readFileSync('results/portable/cross-worker.json', 'utf8')) as {
+    routes: { summary: [{ good: number; of: number }] }[];
+  };
+  await page.goto('/');
+  const part = page.getByRole('region', { name: 'The worker died too? Open the machine on another one.' });
+  for (const [i, { summary }] of record.routes.entries())
+    await expect(part.getByRole('row').nth(i + 1)).toContainText(`${summary[0].good} of ${summary[0].of}`);
+  await expect(part).toContainText('the loss of a worker, and not of a server');
+  await part.getByRole('link', { name: 'The evidence' }).click();
+  await expect(page.getByRole('region', { name: 'On another worker', exact: true })).toContainText(
+    'The server itself and the storage were never lost',
+  );
 });
 
 test('without a recorded run the pages say so', async ({ page }) => {
