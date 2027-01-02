@@ -137,7 +137,8 @@ function Machine({ job }: { job: Job }) {
       <h2 id="machine">Look into the machine</h2>
       <p>
         The copy starts from the point that was taken after the step had failed. What was running then is running again, and not started
-        anew.
+        anew. The state is the same, and the timing is not: a copy is slower at first, which can change how a race ends.{' '}
+        <Link to="/report#copies">What we measured</Link>
       </p>
       <div className="live">
         {!ready && !opening && (

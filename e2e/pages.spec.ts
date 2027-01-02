@@ -502,6 +502,7 @@ test('a visitor opens the failed machine, asks it, and runs the step again, with
   await page.goto('/');
   await page.getByRole('link', { name: 'Open a failed machine' }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Open a failed machine' })).toBeVisible();
+  await expect(page.getByText('The state is the same, and the timing is not')).toBeVisible();
   await page.getByRole('button', { name: 'Open the failed machine' }).click();
   await expect(page.getByText(/seconds after you pressed/)).toBeVisible();
   await page.getByRole('button', { name: /Running processes/ }).click();
