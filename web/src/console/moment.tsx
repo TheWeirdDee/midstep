@@ -259,7 +259,7 @@ function Picture({ search, endMs, exitCode }: { search: OnsetView; endMs: number
         {band !== null && (
           <g className="band">
             <rect x={band.left} y={34} width={Math.max(2, band.right - band.left)} height={axis - 34} />
-            <path d={`M${band.left} 34V${axis}M${band.right} 34V${axis}`} />
+            <path d={`M${band.left} ${top}V${axis}M${band.right} ${top}V${axis}`} />
             <text x={Math.min(Math.max((band.left + band.right) / 2, from + 40), to - 40)} y={24} textAnchor="middle">
               lost in here
             </text>
