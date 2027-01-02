@@ -1,6 +1,6 @@
 # A patch for virtax: copies with their memory in place
 
-`settle.patch` changes virtax's virtual machine monitor (`worker/vmm`), release 0.1.30. With it, a machine that is started from a point has its memory ready before its first instruction. Why that matters is in [Copies that do not behave like the original](../../docs/cold-copies.md). We reported the cause to virtax as [issue 3355](https://github.com/boxd-sh/virtax/issues/3355).
+`settle.patch` changes virtax's virtual machine monitor (`worker/vmm`), release 0.1.30. With it, a machine that is started from a point has its memory ready before its first instruction. Why that matters is in [Copies that do not behave like the original](../../docs/cold-copies.md). virtax confirmed the cause in [issue 3355](https://github.com/boxd-sh/virtax/issues/3355): it is by design, and now in its documentation. **This patch is our experiment.** virtax has not taken it over. A choice of this kind is open there as a request, with no promise and no date.
 
 Nothing in Midstep needs it. The public Midstep server runs virtax as released, without it.
 

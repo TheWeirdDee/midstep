@@ -6,6 +6,8 @@ Then the search gave a wrong answer. We planted a race between two processes tha
 
 This page says why, how we changed virtax so that copies do pass, and how to check all of it on your own cluster.
 
+**virtax has confirmed it.** We described it in [issue 3355](https://github.com/boxd-sh/virtax/issues/3355) on 2 January 2027, and got an answer on the same day: it is as described, and it is by design. In the words of the answer, "the copy's state is the point's, exactly; its timing is not the original's". [virtax's page on points](https://docs.virtax.dev/concepts/points) now says that a race or a timeout can come out differently in a copy, and that nothing a caller can set today changes it. Our wish for a choice, a machine whose memory is ready before it runs, is open there as a request, with no promise and no date. The patch below is our own experiment.
+
 ## What we saw
 
 Two processes wait for the same moment. Then each reads a number, works for less than a millisecond, and writes the number back less 10. If the second one reads before the first has written, one update is lost, and the run fails. The second one starts a little later than the first. With a gap of 3 ms the first should always be done by then.
@@ -92,7 +94,7 @@ npm run cold-copies
 
 It needs a [cluster that you approved](install.md) and about six minutes. It runs the race without a capture and in copies, compares the two, times the first touch of memory in both, and says in one sentence whether copies behave like the original. It removes everything that it made. `--at-once 1` runs one copy at a time, so that copies cannot slow each other down. All figures in the first table were taken like that.
 
-The records behind this page are in [results/cold](../results/cold). We told the makers of virtax in [issue 3355](https://github.com/boxd-sh/virtax/issues/3355).
+The records behind this page are in [results/cold](../results/cold).
 
 ## What we did not show
 

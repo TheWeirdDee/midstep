@@ -118,7 +118,7 @@ function Foot() {
               <a href={SOURCE}>Source on GitHub</a>
             </li>
             <li>
-              <a href={FILM}>The film (MP4)</a>
+              <a href={FILM}>The film</a>
             </li>
             <li>
               <Link to="/app">Console</Link>

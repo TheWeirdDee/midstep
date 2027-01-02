@@ -98,4 +98,5 @@ export function reason(code: string | null): string {
 }
 
 export const SOURCE = 'https://github.com/TheWeirdDee/midstep';
-export const FILM = `${SOURCE}/releases/download/v0.4.0/midstep-demo.mp4`;
+export const FILM = 'https://youtu.be/fa7IMMt1otQ';
+export const REPORT = 'https://github.com/boxd-sh/virtax/issues/3355';

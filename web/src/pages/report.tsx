@@ -2,7 +2,7 @@ import type { EvidenceReport, PublicResults } from '@midstep/contract';
 import { Fragment } from 'react';
 import { Link } from 'react-router';
 import { useLoad } from '../api.ts';
-import { githubUrl, SOURCE } from '../format.ts';
+import { githubUrl, REPORT, SOURCE } from '../format.ts';
 import { Compared, Host, Measures } from '../measures.tsx';
 import { Capabilities } from '../capabilities.tsx';
 import { Cold, Known, Moved, moved, rightOf, WHERE } from '../known.tsx';
@@ -98,7 +98,8 @@ function Searches() {
       <h3 id="copies">Copies against the original</h3>
       <p>
         Why the lab’s answers were wrong: a copy starts with memory that is not there yet, and that alone decides a narrow race. The first
-        process here starts 3 ms before the second and should always win. <Link to="/docs/cold-copies">The whole story</Link>
+        process here starts 3 ms before the second and should always win. virtax <a href={REPORT}>confirmed</a> that this is by design, and
+        now documents it. <Link to="/docs/cold-copies">The whole story</Link>
       </p>
       <Cold times />
       <Raw of="cold" />

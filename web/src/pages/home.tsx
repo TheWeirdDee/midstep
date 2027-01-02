@@ -3,7 +3,7 @@ import { startTransition, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import workflow from '../../../.github/workflows/midstep-demo.yml?raw';
 import { Pairs } from '../charts.tsx';
-import { brief, FILM, SOURCE } from '../format.ts';
+import { brief, FILM, REPORT, SOURCE } from '../format.ts';
 import { Flow } from '../home/flow.tsx';
 import { Moments } from '../home/moments.tsx';
 import { Specimen } from '../home/specimen.tsx';
@@ -74,8 +74,8 @@ export default function Home() {
               </a>
             </div>
             <p className="muted">
-              <a href={FILM}>The film, 3 minutes (MP4)</a> · Open source · <Link to="/#virtax">Built on virtax</Link>, and{' '}
-              <Link to="/#finding">we found a flaw in it</Link>
+              <a href={FILM}>Watch the film, 3 minutes</a> · Open source · <Link to="/#virtax">Built on virtax</Link>, and{' '}
+              <Link to="/#finding">we measured where its copies differ</Link>
             </p>
           </div>
           <Specimen />
@@ -227,28 +227,34 @@ function Finding() {
   return (
     <section aria-labelledby="finding" className="wrap aside finding">
       <header>
-        <h2 id="finding">We found a flaw in virtax’s copies, and wrote a patch.</h2>
+        <h2 id="finding">A copy keeps the state, and not the timing. We measured it.</h2>
         <p>
           A race between two processes was won {live!.original.passed} of {live!.original.of} times in the original machine, and{' '}
           {live!.copies.passed} of {live!.copies.of} times in copies of it. virtax fetches a copy’s memory when something first touches it,
           and that takes long enough to change who wins. The failure looks real.
         </p>
         <p>
-          We changed virtax so that the memory is there before the copy runs. In our lab, copies then won {patched!.copies.passed} of{' '}
-          {patched!.copies.of}. Searches for the known moment of a flaky failure went from {before.right} of {before.of} right to{' '}
-          {after.right} of {after.of}.
+          <a href={REPORT}>virtax confirmed it</a>: this is by design, because it makes a start take milliseconds.{' '}
+          <a href="https://docs.virtax.dev/concepts/points">Its documentation</a> now says that a race or a timeout can come out differently
+          in a copy.
+        </p>
+        <p>
+          As an experiment we changed virtax so that the memory is there before the copy runs. In our lab, copies then won{' '}
+          {patched!.copies.passed} of {patched!.copies.of}. Searches for the known moment of a flaky failure went from {before.right} of{' '}
+          {before.of} right to {after.right} of {after.of}.
         </p>
         <p>
           <Link to="/docs/cold-copies">The whole story</Link> · <a href={`${SOURCE}/tree/main/patches/virtax-settle`}>The patch</a> ·{' '}
-          <a href="https://github.com/boxd-sh/virtax/issues/3355">Our report to virtax</a> · <Link to="/report#copies">The evidence</Link>
+          <Link to="/report#copies">The evidence</Link>
         </p>
       </header>
       <div>
         <Cold times />
         <p className="muted">
-          The patch has a price. In the lab, making a copy took 2.4 s with it instead of 15 ms, and each copy needed 168 MiB that copies
-          otherwise share. It is for virtax 0.1.30 and has run only in our lab, a virtual machine inside our server. This site runs virtax
-          as released. Shown for this race on nested virtual machines, and not measured on bare metal.
+          The patch is ours and not a part of virtax, and it has a price. In the lab, making a copy took 2.4 s with it instead of 15 ms, and
+          each copy needed 168 MiB that copies otherwise share. It is for virtax 0.1.30 and has run only in our lab, a virtual machine
+          inside our server. This site runs virtax as released. Shown for this race on nested virtual machines, and not measured on bare
+          metal.
         </p>
         <p className="muted">
           <code>npm run cold-copies</code> checks it on your own cluster.

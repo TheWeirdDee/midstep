@@ -258,7 +258,8 @@ test('the start page and the evidence show the searches as they were recorded, t
   }
   const { last, first } = read('onset/draw.json').verdict;
   await page.goto('/');
-  const finding = page.getByRole('region', { name: 'We found a flaw in virtax’s copies, and wrote a patch.' });
+  const finding = page.getByRole('region', { name: 'A copy keeps the state, and not the timing. We measured it.' });
+  await expect(finding.getByRole('link', { name: 'virtax confirmed it' })).toBeVisible();
   await expect(finding.getByRole('row', { name: /as released/ })).toHaveCount(2);
   await expect(finding.getByRole('row', { name: /Our lab, with our patch/ })).toContainText('24 of 24');
   await expect(page.getByRole('region', { name: 'Why virtax?' }).getByRole('row')).toHaveCount(7);
