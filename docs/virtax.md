@@ -76,6 +76,8 @@ Every inspection and every attempt of a replay is a machine of its own, made fro
 
 **When it goes wrong.** A network, the disks and the machine have to be made for one copy, and the controller can die between any two. Each is written down before it is asked for, and all are removed together. If the server has no room, the copy waits for its turn. If the point is gone from the cluster, the answer says so, instead of an exit code that nobody measured.
 
+**On another worker.** A point that is `ready` is in the storage that all workers share, and `on` in the request names the worker for the copy. Midstep leaves that to the cluster. [In a lab with two workers](another-worker.md) a machine that failed on one of them opened on the other.
+
 **How we know.** Live: "Forks and the original do not see each other’s writes", "Closing a fork removes its machine, network and disks", "After the original is gone, its failure point still opens for inspection", "If a point is gone from the cluster, the replay says so instead of giving a result". Tests: [virtax-sdk.test.ts](../controller/test/virtax-sdk.test.ts): "capture, then a fork on its own network with no egress and its own disk", [lifecycle.test.ts](../controller/test/lifecycle.test.ts): "a fork that is not what was asked for is torn down before anything runs in it".
 
 ## Machines from an OCI image
@@ -162,6 +164,6 @@ These are not in our code by plan. Each came out of a live run or a test, and ea
 ## What we do not use
 
 - **Virtax's hooks** before a capture and after a start from a point. [The comparison](mechanism.md#why-a-host-broker-and-not-virtaxs-hooks) says why.
-- **Hibernation and moves between workers.** A job lives for minutes, and we have one worker to try things on.
+- **Hibernation and moves of a running machine.** A job lives for minutes. A copy on another worker is made from its point instead.
 - **Public ports.** No machine of Midstep's can be reached from outside.
-- **More than one worker.** The code allows it, since the broker runs on each and asks its own. Nothing has been tried.
+- **More than one worker, on the live site.** It has one. In a lab with two, [a failed machine was opened on the other one](another-worker.md), also after the first had lost its power. The broker was not installed there.

@@ -4,7 +4,7 @@ import { SOURCE } from './format.ts';
 import { Mark, Table } from './ui.tsx';
 
 /** The searches whose answer is known, and the copies against their original. Every number comes from results/. */
-export const { all, cold, shown } = searches;
+export const { all, cold, moved, shown } = searches;
 export const WHERE = {
   live: 'Our server, virtax as released',
   released: 'Our lab, virtax as released',
@@ -45,6 +45,42 @@ export function Cold({ times = false }: { times?: boolean }) {
           )}
         </tr>
       ))}
+    </Table>
+  );
+}
+
+const worker = (name: string) => name.replace(/^worker-/, '').toUpperCase();
+const took = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+
+/** A machine that failed on one worker, opened on another one. */
+export function Moved() {
+  const mark = ({ good, of }: { good: number; of: number }) => (
+    <Mark tone={good === of ? 'good' : 'bad'}>
+      {good} of {of}
+    </Mark>
+  );
+  const { lost } = moved;
+  return (
+    <Table
+      name="Failed machines on another worker"
+      head={['It failed on', 'Opened on', 'Like the original', 'Running after', 'On the same worker']}
+    >
+      {moved.routes.map(({ from, to, other, same }) => (
+        <tr key={from}>
+          <th scope="row">Worker {worker(from)}</th>
+          <td>Worker {worker(to)}</td>
+          <td>{mark(other)}</td>
+          <td className="num">{took(other.runningMs)}</td>
+          <td className="num">{took(same.runningMs)}</td>
+        </tr>
+      ))}
+      <tr>
+        <th scope="row">Worker B, then its power was cut</th>
+        <td>Worker A</td>
+        <td>{mark(lost)}</td>
+        <td className="num">{took(lost.runningMs.toSorted((a, b) => a - b)[lost.runningMs.length >> 1]!)}</td>
+        <td className="num">Gone</td>
+      </tr>
     </Table>
   );
 }

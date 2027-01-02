@@ -5,7 +5,7 @@ import { useLoad } from '../api.ts';
 import { githubUrl, SOURCE } from '../format.ts';
 import { Compared, Host, Measures } from '../measures.tsx';
 import { Capabilities } from '../capabilities.tsx';
-import { Cold, Known, rightOf, WHERE } from '../known.tsx';
+import { Cold, Known, Moved, moved, rightOf, WHERE } from '../known.tsx';
 import { Records } from '../records.tsx';
 import { Loading, Mark, Page, Problem, Table } from '../ui.tsx';
 
@@ -106,6 +106,29 @@ function Searches() {
   );
 }
 
+/** Copies on another worker than their original. Also the project's own records, built into the page. */
+function Elsewhere() {
+  const { routes } = moved;
+  return (
+    <section aria-labelledby="elsewhere">
+      <h2 id="elsewhere">On another worker</h2>
+      <p>
+        A step fails on one worker, and the copies are started on the other. Each has to have the same value in memory, the same process,
+        the same start of the kernel and the same Postgres with the same rows, and the step has to end in it with the same exit code and the
+        same output. Where a copy runs is asked of virtax. One on the wrong worker ends the test. A copy tried {routes[0]!.tried} ways out
+        each time and reached {routes.every((route) => route.reached === 0) ? 'nothing' : 'something'}.{' '}
+        <Link to="/docs/another-worker">How it was tested</Link>
+      </p>
+      <Moved />
+      <p className="muted">
+        In our lab, 2 January 2027: two virtual machines on one server, virtax 0.1.30 as released, the shared storage on worker A. The times
+        are medians of this lab, and say nothing about virtax on real servers.
+      </p>
+      <Raw of="portable" />
+    </section>
+  );
+}
+
 export default function Report() {
   const results = useLoad<PublicResults>('/api/public/results');
   const report = results.data?.report;
@@ -146,6 +169,7 @@ export default function Report() {
         </>
       )}
       <Searches />
+      <Elsewhere />
       {results.data !== null && (
         <section aria-labelledby="records">
           <h2 id="records">Every recorded run</h2>

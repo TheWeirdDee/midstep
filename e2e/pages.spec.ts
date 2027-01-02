@@ -26,6 +26,7 @@ const PUBLIC = [
     'architecture',
     'onset',
     'cold-copies',
+    'another-worker',
   ].map((name) => `/docs/${name}`),
   '/no/such/page',
 ];

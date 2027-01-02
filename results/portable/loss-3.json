@@ -1,0 +1,160 @@
+{
+  "schema": "midstep.portable/1",
+  "startedAt": "2027-01-02T08:35:43.157Z",
+  "finishedAt": "2027-01-02T08:38:29.333Z",
+  "gitSha": "bcba0bc4543af7ca870f77379cd93ab913098d0c",
+  "host": {
+    "virtaxBuild": "dba406df9d07b3d9",
+    "sdkVersion": "0.1.21",
+    "architecture": "x86-64",
+    "workers": 2,
+    "virtualization": "nested",
+    "apiMs": 1.4
+  },
+  "image": "docker.io/library/postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57",
+  "answer": {
+    "holds": true,
+    "headline": "A machine that failed on one worker was opened on another one 1 of 1 times, and its step failed there in the same way.",
+    "problems": []
+  },
+  "routes": [
+    {
+      "from": "worker-b",
+      "to": "worker-a",
+      "capture": {
+        "beforeReadyMs": 2609,
+        "afterReadyMs": 450
+      },
+      "original": {
+        "exitCode": 1,
+        "outputSha256": "ee68746bf10fd3d964aeb08cc8f22415728f9a3156c7c5188c7e69ee693b6dd7"
+      },
+      "copies": [
+        {
+          "asked": "worker-a",
+          "round": 1,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1151,
+            "firstCommand": 1447,
+            "answered": 2963
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1284,
+            "firstCommandMs": 1494,
+            "stepMs": 1380
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 1,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 997,
+            "firstCommand": 1173,
+            "answered": 1951
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1046,
+            "firstCommandMs": 1233,
+            "stepMs": 1200
+          }
+        }
+      ],
+      "apart": {
+        "tried": 8,
+        "reached": [],
+        "writesSeenInCopy": 3,
+        "writesSeenInOriginal": 0
+      },
+      "lost": {
+        "worker": "worker-b",
+        "seenMs": 27942,
+        "copy": {
+          "asked": "worker-a",
+          "round": 1,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1121,
+            "firstCommand": 1453,
+            "answered": 2809
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1603,
+            "firstCommandMs": 1752,
+            "stepMs": 1040
+          }
+        }
+      },
+      "summary": [
+        {
+          "worker": "worker-a",
+          "of": 1,
+          "good": 1,
+          "first": {
+            "running": 1151,
+            "firstCommand": 1447,
+            "answered": 2963
+          },
+          "median": {
+            "running": 1151,
+            "firstCommand": 1447,
+            "answered": 2963
+          }
+        },
+        {
+          "worker": "worker-b",
+          "of": 1,
+          "good": 1,
+          "first": {
+            "running": 997,
+            "firstCommand": 1173,
+            "answered": 1951
+          },
+          "median": {
+            "running": 997,
+            "firstCommand": 1173,
+            "answered": 1951
+          }
+        }
+      ]
+    }
+  ],
+  "nothingLeft": true
+}

@@ -92,7 +92,7 @@ npm run cold-copies
 
 It needs a [cluster that you approved](install.md) and about six minutes. It runs the race without a capture and in copies, compares the two, times the first touch of memory in both, and says in one sentence whether copies behave like the original. It removes everything that it made. `--at-once 1` runs one copy at a time, so that copies cannot slow each other down. All figures in the first table were taken like that.
 
-The records behind this page are in [results/cold](../results/cold).
+The records behind this page are in [results/cold](../results/cold). We told the makers of virtax in [issue 3355](https://github.com/boxd-sh/virtax/issues/3355).
 
 ## What we did not show
 

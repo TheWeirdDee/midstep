@@ -1,0 +1,2278 @@
+{
+  "schema": "midstep.portable/1",
+  "startedAt": "2027-01-02T07:21:37.231Z",
+  "finishedAt": "2027-01-02T07:34:41.758Z",
+  "gitSha": "756b654d811eb98bd4126826b3fb8d770ce7909b",
+  "host": {
+    "virtaxBuild": "dba406df9d07b3d9",
+    "sdkVersion": "0.1.21",
+    "architecture": "x86-64",
+    "workers": 2,
+    "virtualization": "nested",
+    "apiMs": 1.6
+  },
+  "image": "docker.io/library/postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57",
+  "answer": {
+    "holds": false,
+    "headline": "It did not hold: 40 of 40 copies on another worker were like the original.",
+    "problems": [
+      "worker-a to worker-b, copy 14 on worker-a: it could not be used (quarantine_failed)",
+      "worker-b to worker-a, copy 16 on worker-b: it could not be used (quarantine_failed)"
+    ]
+  },
+  "routes": [
+    {
+      "from": "worker-a",
+      "to": "worker-b",
+      "capture": {
+        "beforeReadyMs": 681,
+        "afterReadyMs": 179
+      },
+      "original": {
+        "exitCode": 1,
+        "outputSha256": "ee68746bf10fd3d964aeb08cc8f22415728f9a3156c7c5188c7e69ee693b6dd7"
+      },
+      "copies": [
+        {
+          "asked": "worker-b",
+          "round": 1,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 3138,
+            "firstCommand": 3536,
+            "answered": 4424
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 2590,
+            "firstCommandMs": 2930,
+            "stepMs": 1590
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 1,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1104,
+            "firstCommand": 1305,
+            "answered": 2157
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 931,
+            "firstCommandMs": 1212,
+            "stepMs": 960
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 2,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 783,
+            "firstCommand": 1005,
+            "answered": 1820
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 989,
+            "firstCommandMs": 1196,
+            "stepMs": 740
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 2,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 2732,
+            "firstCommand": 3070,
+            "answered": 4191
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 2679,
+            "firstCommandMs": 3045,
+            "stepMs": 1330
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 3,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 2706,
+            "firstCommand": 3029,
+            "answered": 4358
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 3075,
+            "firstCommandMs": 3317,
+            "stepMs": 1670
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 3,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 897,
+            "firstCommand": 1115,
+            "answered": 2137
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 871,
+            "firstCommandMs": 1140,
+            "stepMs": 880
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 4,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 967,
+            "firstCommand": 1186,
+            "answered": 2188
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 976,
+            "firstCommandMs": 1211,
+            "stepMs": 750
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 4,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 2638,
+            "firstCommand": 2933,
+            "answered": 4039
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 2749,
+            "firstCommandMs": 3099,
+            "stepMs": 1190
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 5,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 3240,
+            "firstCommand": 3544,
+            "answered": 4585
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 2916,
+            "firstCommandMs": 3240,
+            "stepMs": 1350
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 5,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 890,
+            "firstCommand": 1130,
+            "answered": 2004
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1015,
+            "firstCommandMs": 1231,
+            "stepMs": 770
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 6,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 787,
+            "firstCommand": 970,
+            "answered": 1803
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1000,
+            "firstCommandMs": 1157,
+            "stepMs": 830
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 6,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 2966,
+            "firstCommand": 3236,
+            "answered": 4129
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 3025,
+            "firstCommandMs": 3293,
+            "stepMs": 1310
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 7,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 2677,
+            "firstCommand": 3032,
+            "answered": 4048
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 2761,
+            "firstCommandMs": 3066,
+            "stepMs": 1270
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 7,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 939,
+            "firstCommand": 1178,
+            "answered": 2196
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1121,
+            "firstCommandMs": 1283,
+            "stepMs": 880
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 8,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 720,
+            "firstCommand": 957,
+            "answered": 1839
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 965,
+            "firstCommandMs": 1162,
+            "stepMs": 740
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 8,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 3124,
+            "firstCommand": 3447,
+            "answered": 4612
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 2882,
+            "firstCommandMs": 3162,
+            "stepMs": 1520
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 9,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 3042,
+            "firstCommand": 3352,
+            "answered": 4330
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 2563,
+            "firstCommandMs": 3025,
+            "stepMs": 1310
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 9,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 955,
+            "firstCommand": 1171,
+            "answered": 1837
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1128,
+            "firstCommandMs": 1312,
+            "stepMs": 790
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 10,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 795,
+            "firstCommand": 1002,
+            "answered": 1866
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 941,
+            "firstCommandMs": 1187,
+            "stepMs": 710
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 10,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 3086,
+            "firstCommand": 3426,
+            "answered": 4500
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 3015,
+            "firstCommandMs": 3255,
+            "stepMs": 1210
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 11,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 3301,
+            "firstCommand": 3634,
+            "answered": 4861
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 2720,
+            "firstCommandMs": 2990,
+            "stepMs": 1210
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 11,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1110,
+            "firstCommand": 1378,
+            "answered": 2328
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1420,
+            "firstCommandMs": 1574,
+            "stepMs": 910
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 12,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 776,
+            "firstCommand": 906,
+            "answered": 1656
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1010,
+            "firstCommandMs": 1264,
+            "stepMs": 720
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 12,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 2872,
+            "firstCommand": 3198,
+            "answered": 4141
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 2900,
+            "firstCommandMs": 3333,
+            "stepMs": 1410
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 13,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 2655,
+            "firstCommand": 2911,
+            "answered": 3646
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 3891,
+            "firstCommandMs": 4056,
+            "stepMs": 1680
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 13,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1041,
+            "firstCommand": 1315,
+            "answered": 2533
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1133,
+            "firstCommandMs": 1347,
+            "stepMs": 900
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 14,
+          "problem": "quarantine_failed"
+        },
+        {
+          "asked": "worker-b",
+          "round": 14,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 2644,
+            "firstCommand": 3012,
+            "answered": 4071
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 2847,
+            "firstCommandMs": 3044,
+            "stepMs": 1240
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 15,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 2670,
+            "firstCommand": 3051,
+            "answered": 4110
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 2958,
+            "firstCommandMs": 3210,
+            "stepMs": 1480
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 15,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1180,
+            "firstCommand": 1428,
+            "answered": 2513
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1180,
+            "firstCommandMs": 1293,
+            "stepMs": 780
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 16,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1057,
+            "firstCommand": 1250,
+            "answered": 1943
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 960,
+            "firstCommandMs": 1288,
+            "stepMs": 700
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 16,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 2504,
+            "firstCommand": 2916,
+            "answered": 3994
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 2527,
+            "firstCommandMs": 2764,
+            "stepMs": 1210
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 17,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 2809,
+            "firstCommand": 3094,
+            "answered": 4086
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 2761,
+            "firstCommandMs": 3027,
+            "stepMs": 1620
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 17,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1029,
+            "firstCommand": 1339,
+            "answered": 2308
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 833,
+            "firstCommandMs": 1155,
+            "stepMs": 880
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 18,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 910,
+            "firstCommand": 1132,
+            "answered": 1950
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 944,
+            "firstCommandMs": 1169,
+            "stepMs": 710
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 18,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 3067,
+            "firstCommand": 3338,
+            "answered": 4498
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 2918,
+            "firstCommandMs": 3155,
+            "stepMs": 1310
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 19,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 2624,
+            "firstCommand": 2886,
+            "answered": 3972
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 2991,
+            "firstCommandMs": 3220,
+            "stepMs": 1540
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 19,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1181,
+            "firstCommand": 1484,
+            "answered": 2590
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 897,
+            "firstCommandMs": 1133,
+            "stepMs": 760
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 20,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 938,
+            "firstCommand": 1156,
+            "answered": 2173
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1257,
+            "firstCommandMs": 1371,
+            "stepMs": 820
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 20,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 2890,
+            "firstCommand": 3230,
+            "answered": 4373
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 3091,
+            "firstCommandMs": 3391,
+            "stepMs": 1660
+          }
+        }
+      ],
+      "apart": {
+        "tried": 8,
+        "reached": [],
+        "writesSeenInCopy": 3,
+        "writesSeenInOriginal": 0
+      },
+      "lost": null,
+      "summary": [
+        {
+          "worker": "worker-b",
+          "of": 20,
+          "good": 20,
+          "first": {
+            "running": 3138,
+            "firstCommand": 3536,
+            "answered": 4424
+          },
+          "median": {
+            "running": 2841,
+            "firstCommand": 3146,
+            "answered": 4166
+          }
+        },
+        {
+          "worker": "worker-a",
+          "of": 20,
+          "good": 19,
+          "first": {
+            "running": 1104,
+            "firstCommand": 1305,
+            "answered": 2157
+          },
+          "median": {
+            "running": 939,
+            "firstCommand": 1171,
+            "answered": 2137
+          }
+        }
+      ]
+    },
+    {
+      "from": "worker-b",
+      "to": "worker-a",
+      "capture": {
+        "beforeReadyMs": 2402,
+        "afterReadyMs": 435
+      },
+      "original": {
+        "exitCode": 1,
+        "outputSha256": "ee68746bf10fd3d964aeb08cc8f22415728f9a3156c7c5188c7e69ee693b6dd7"
+      },
+      "copies": [
+        {
+          "asked": "worker-a",
+          "round": 1,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1374,
+            "firstCommand": 1712,
+            "answered": 2897
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1101,
+            "firstCommandMs": 1556,
+            "stepMs": 1040
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 1,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1044,
+            "firstCommand": 1218,
+            "answered": 2120
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 889,
+            "firstCommandMs": 1368,
+            "stepMs": 920
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 2,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1066,
+            "firstCommand": 1497,
+            "answered": 2397
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 850,
+            "firstCommandMs": 1157,
+            "stepMs": 830
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 2,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1286,
+            "firstCommand": 1792,
+            "answered": 2814
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1469,
+            "firstCommandMs": 1651,
+            "stepMs": 910
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 3,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1485,
+            "firstCommand": 1768,
+            "answered": 2609
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1290,
+            "firstCommandMs": 1618,
+            "stepMs": 930
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 3,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 839,
+            "firstCommand": 1020,
+            "answered": 2222
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1119,
+            "firstCommandMs": 1377,
+            "stepMs": 790
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 4,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 905,
+            "firstCommand": 1046,
+            "answered": 2174
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1031,
+            "firstCommandMs": 1388,
+            "stepMs": 780
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 4,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1500,
+            "firstCommand": 1860,
+            "answered": 2773
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1611,
+            "firstCommandMs": 1847,
+            "stepMs": 1130
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 5,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1348,
+            "firstCommand": 1800,
+            "answered": 2765
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1532,
+            "firstCommandMs": 1748,
+            "stepMs": 910
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 5,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1036,
+            "firstCommand": 1423,
+            "answered": 2306
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1309,
+            "firstCommandMs": 1496,
+            "stepMs": 910
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 6,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1120,
+            "firstCommand": 1528,
+            "answered": 2458
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1411,
+            "firstCommandMs": 1641,
+            "stepMs": 880
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 6,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1675,
+            "firstCommand": 1934,
+            "answered": 2986
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1297,
+            "firstCommandMs": 1705,
+            "stepMs": 970
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 7,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1819,
+            "firstCommand": 2107,
+            "answered": 3206
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1277,
+            "firstCommandMs": 1702,
+            "stepMs": 1060
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 7,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1171,
+            "firstCommand": 1647,
+            "answered": 2617
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1465,
+            "firstCommandMs": 1681,
+            "stepMs": 1040
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 8,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1183,
+            "firstCommand": 1709,
+            "answered": 2902
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1111,
+            "firstCommandMs": 1442,
+            "stepMs": 910
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 8,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1498,
+            "firstCommand": 1900,
+            "answered": 3110
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1581,
+            "firstCommandMs": 1839,
+            "stepMs": 1090
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 9,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1811,
+            "firstCommand": 2107,
+            "answered": 3119
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1211,
+            "firstCommandMs": 1675,
+            "stepMs": 990
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 9,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1010,
+            "firstCommand": 1543,
+            "answered": 2601
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1312,
+            "firstCommandMs": 1524,
+            "stepMs": 970
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 10,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1346,
+            "firstCommand": 1739,
+            "answered": 2663
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1227,
+            "firstCommandMs": 1588,
+            "stepMs": 920
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 10,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1658,
+            "firstCommand": 1876,
+            "answered": 2813
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1228,
+            "firstCommandMs": 1593,
+            "stepMs": 880
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 11,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1498,
+            "firstCommand": 2008,
+            "answered": 3111
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1721,
+            "firstCommandMs": 1896,
+            "stepMs": 1020
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 11,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1360,
+            "firstCommand": 1759,
+            "answered": 2767
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1432,
+            "firstCommandMs": 1735,
+            "stepMs": 970
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 12,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1327,
+            "firstCommand": 1729,
+            "answered": 2729
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1219,
+            "firstCommandMs": 1506,
+            "stepMs": 1030
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 12,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1273,
+            "firstCommand": 1715,
+            "answered": 2664
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1633,
+            "firstCommandMs": 1985,
+            "stepMs": 990
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 13,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1264,
+            "firstCommand": 1862,
+            "answered": 2853
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1370,
+            "firstCommandMs": 1656,
+            "stepMs": 1030
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 13,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1249,
+            "firstCommand": 1650,
+            "answered": 2507
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1242,
+            "firstCommandMs": 1517,
+            "stepMs": 970
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 14,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1116,
+            "firstCommand": 1629,
+            "answered": 2704
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1281,
+            "firstCommandMs": 1567,
+            "stepMs": 990
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 14,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1227,
+            "firstCommand": 1702,
+            "answered": 2570
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1510,
+            "firstCommandMs": 1724,
+            "stepMs": 1000
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 15,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1241,
+            "firstCommand": 1794,
+            "answered": 2805
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1397,
+            "firstCommandMs": 1681,
+            "stepMs": 990
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 15,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 860,
+            "firstCommand": 1066,
+            "answered": 2035
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 932,
+            "firstCommandMs": 1341,
+            "stepMs": 970
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 16,
+          "problem": "quarantine_failed"
+        },
+        {
+          "asked": "worker-a",
+          "round": 16,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1264,
+            "firstCommand": 1790,
+            "answered": 2640
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1497,
+            "firstCommandMs": 1725,
+            "stepMs": 1010
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 17,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1438,
+            "firstCommand": 1873,
+            "answered": 2917
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1398,
+            "firstCommandMs": 1602,
+            "stepMs": 920
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 17,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 926,
+            "firstCommand": 1161,
+            "answered": 2408
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1296,
+            "firstCommandMs": 1460,
+            "stepMs": 820
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 18,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1038,
+            "firstCommand": 1507,
+            "answered": 2431
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 880,
+            "firstCommandMs": 1222,
+            "stepMs": 850
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 18,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1160,
+            "firstCommand": 1883,
+            "answered": 2953
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1552,
+            "firstCommandMs": 1701,
+            "stepMs": 920
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 19,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1232,
+            "firstCommand": 1770,
+            "answered": 2756
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 980,
+            "firstCommandMs": 1712,
+            "stepMs": 1060
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 19,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1213,
+            "firstCommand": 1644,
+            "answered": 2552
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1121,
+            "firstCommandMs": 1409,
+            "stepMs": 860
+          }
+        },
+        {
+          "asked": "worker-b",
+          "round": 20,
+          "on": "worker-b",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1117,
+            "firstCommand": 1541,
+            "answered": 2394
+          },
+          "replay": {
+            "on": "worker-b",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1156,
+            "firstCommandMs": 1502,
+            "stepMs": 870
+          }
+        },
+        {
+          "asked": "worker-a",
+          "round": 20,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1284,
+            "firstCommand": 1820,
+            "answered": 2812
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1464,
+            "firstCommandMs": 1698,
+            "stepMs": 960
+          }
+        }
+      ],
+      "apart": {
+        "tried": 8,
+        "reached": [],
+        "writesSeenInCopy": 3,
+        "writesSeenInOriginal": 0
+      },
+      "lost": {
+        "worker": "worker-b",
+        "seenMs": 30319,
+        "copy": {
+          "asked": "worker-a",
+          "round": 1,
+          "on": "worker-a",
+          "state": {
+            "sameMemory": true,
+            "sameProcess": true,
+            "stillRuns": true,
+            "sameBoot": true,
+            "samePostgres": true,
+            "sameRows": true
+          },
+          "ms": {
+            "running": 1558,
+            "firstCommand": 1869,
+            "answered": 2814
+          },
+          "replay": {
+            "on": "worker-a",
+            "exitCode": 1,
+            "sameExit": true,
+            "sameOutput": true,
+            "runningMs": 1134,
+            "firstCommandMs": 1594,
+            "stepMs": 1050
+          }
+        }
+      },
+      "summary": [
+        {
+          "worker": "worker-a",
+          "of": 20,
+          "good": 20,
+          "first": {
+            "running": 1374,
+            "firstCommand": 1712,
+            "answered": 2897
+          },
+          "median": {
+            "running": 1361,
+            "firstCommand": 1840,
+            "answered": 2814
+          }
+        },
+        {
+          "worker": "worker-b",
+          "of": 20,
+          "good": 19,
+          "first": {
+            "running": 1044,
+            "firstCommand": 1218,
+            "answered": 2120
+          },
+          "median": {
+            "running": 1116,
+            "firstCommand": 1541,
+            "answered": 2458
+          }
+        }
+      ]
+    }
+  ],
+  "nothingLeft": true
+}

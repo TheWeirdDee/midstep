@@ -7,6 +7,7 @@ const ORDER = [
   'mechanism',
   'onset',
   'cold-copies',
+  'another-worker',
   'virtax',
   'install',
   'github-app',

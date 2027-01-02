@@ -7,7 +7,7 @@ import { brief, SOURCE } from '../format.ts';
 import { Flow } from '../home/flow.tsx';
 import { Moments } from '../home/moments.tsx';
 import { Specimen } from '../home/specimen.tsx';
-import { Cold, cold, rightOf, shown as search } from '../known.tsx';
+import { Cold, cold, Moved, moved, rightOf, shown as search } from '../known.tsx';
 import { Picture, Tried } from '../searched.tsx';
 import { useStatus } from '../session.tsx';
 import { bad, check, compared, median, orders, packets, passed, recording, stat } from '../recording.ts';
@@ -100,6 +100,7 @@ function Rest() {
       </section>
 
       <Flaky />
+      <Elsewhere />
 
       <section aria-labelledby="how-it-works" className="deep">
         <div className="wrap">
@@ -238,7 +239,7 @@ function Finding() {
         </p>
         <p>
           <Link to="/docs/cold-copies">The whole story</Link> · <a href={`${SOURCE}/tree/main/patches/virtax-settle`}>The patch</a> ·{' '}
-          <Link to="/report#copies">The evidence</Link>
+          <a href="https://github.com/boxd-sh/virtax/issues/3355">Our report to virtax</a> · <Link to="/report#copies">The evidence</Link>
         </p>
       </header>
       <div>
@@ -306,6 +307,41 @@ function Why() {
       <p>
         <Link to="/docs/virtax">How Midstep uses virtax, call by call</Link>
       </p>
+    </section>
+  );
+}
+
+/** The point is kept apart from the server that it was taken on. */
+function Elsewhere() {
+  const { lost, routes } = moved;
+  const [good, of] = [routes.reduce((n, r) => n + r.other.good, 0), routes.reduce((n, r) => n + r.other.of, 0)];
+  return (
+    <section aria-labelledby="elsewhere" className="wrap aside elsewhere">
+      <header>
+        <h2 id="elsewhere">The server died too? Open the machine on another one.</h2>
+        <p>
+          virtax keeps a point in storage that its workers share. So we let a step fail on one worker and told virtax to start each copy on
+          the other. {good} of {of} copies had the same value in memory, the same processes and the same Postgres, not restarted. The step
+          failed in them with the same exit code and the same output.
+        </p>
+        <p>
+          Then we cut the power of the worker where a step had just failed, before anything was copied. The failed machine opened on the
+          other worker {lost.good} of {lost.of} times.
+        </p>
+        <p>
+          <Link to="/docs/another-worker">How it was tested</Link> · <Link to="/report#elsewhere">The evidence</Link>
+        </p>
+      </header>
+      <div>
+        <Moved />
+        <p className="muted">
+          In our lab: two virtual machines on one server, with virtax 0.1.30 as released. The shared storage was on worker A, which stayed.
+          This site has one worker.
+        </p>
+        <p className="muted">
+          <code>npm run judge-portable</code> does it on your own cluster. A copy on the wrong worker ends the test.
+        </p>
+      </div>
     </section>
   );
 }
@@ -519,8 +555,9 @@ function Proof() {
       <p className="muted">
         All of this is from one server with {host.workers} virtax worker,{' '}
         {host.virtualization === 'nested' ? 'itself a virtual machine' : host.virtualization}, {host.architecture}, build{' '}
-        <span className="mono">{host.virtaxBuild}</span>. Several servers, other machines and code from strangers have not been tried. The
-        medians of 3 are from three captures and three copies of that one job.
+        <span className="mono">{host.virtaxBuild}</span>. Two workers were only tried <Link to="/#elsewhere">in our lab</Link>. Bare metal,
+        other machines and code from strangers have not been tried. The medians of 3 are from three captures and three copies of that one
+        job.
       </p>
     </section>
   );

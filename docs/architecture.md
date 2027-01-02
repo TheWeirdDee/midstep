@@ -85,6 +85,7 @@ Each line names the code that keeps a promise and the tests that fail without it
 | Step shell                                         | Real processes, with signals, exit codes and a broker that disappears                                            |
 | Shell, broker and controller together              | Real programs over real sockets, with a fake cluster                                                             |
 | Following a step and writing to its memory         | On a real Linux kernel, as root, by [track.sh](../shim/test/track.sh)                                            |
+| Ending what a copy took over of the step shell     | On a real Linux kernel, as root, 150 times, by [quarantine.sh](../shim/test/quarantine.sh)                       |
 | Scripts inside a machine, and the broker's program | On Linux, in the images they run from                                                                            |
 | The driver's own judgement                         | Against pretend machines that lose memory, restart Postgres or leak a connection, each of which it has to notice |
 | Web app                                            | In a browser, against a real controller with a fake cluster                                                      |

@@ -42,7 +42,12 @@ declare module 'virtual:searches' {
     /** When the first process was done, in milliseconds, in the median. */
     readonly firstMs: number;
   }
-  /** What the files in results/onset and results/cold said when the site was built. See `searches()` in vite.config.ts. */
+  interface Moved {
+    readonly of: number;
+    readonly good: number;
+    readonly runningMs: number;
+  }
+  /** What the files in results/onset, results/cold and results/portable said when the site was built. See `searches()` in vite.config.ts. */
   const searches: {
     readonly all: readonly {
       readonly file: string;
@@ -63,6 +68,20 @@ declare module 'virtual:searches' {
       readonly trueMs: number;
     };
     readonly cold: readonly { readonly where: Where; readonly original: Side; readonly copies: Side }[];
+    /** Copies on another worker than their original, from results/portable. */
+    readonly moved: {
+      readonly at: string;
+      readonly routes: readonly {
+        readonly from: string;
+        readonly to: string;
+        readonly other: Moved;
+        readonly same: Moved;
+        readonly tried: number;
+        readonly reached: number;
+      }[];
+      /** Failures whose worker was cut off before anything was copied. */
+      readonly lost: { readonly of: number; readonly good: number; readonly runningMs: readonly number[] };
+    };
   };
   export default searches;
 }

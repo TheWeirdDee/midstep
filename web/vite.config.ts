@@ -5,6 +5,7 @@ import { comparison, evidenceReport, onsetVerdict, publicRun, walkthrough, type 
 import react from '@vitejs/plugin-react';
 import { Marked } from 'marked';
 import { defineConfig, type Plugin } from 'vite';
+import { wrong, type Route, type Side } from '../bench/src/portable-words.ts';
 
 const controller = process.env['MIDSTEP_DEV_CONTROLLER'] ?? 'http://127.0.0.1:8787';
 const REPOSITORY = 'https://github.com/TheWeirdDee/midstep/blob/main/';
@@ -135,6 +136,11 @@ interface RecordedRace {
   >;
 }
 
+interface RecordedRoutes {
+  readonly startedAt: string;
+  readonly routes: readonly (Route & { readonly summary: readonly Side[] })[];
+}
+
 /** Whether the answer of a search holds what its step noted for itself. The two steps without chance have one right answer. */
 function right({ step, verdict, truth }: RecordedSearch): boolean {
   if (step.name === 'always-fails') return verdict.kind === 'never';
@@ -202,7 +208,29 @@ function searches(): Plugin {
         });
         return { where, original: side('uncaptured'), copies: side('copies') };
       });
-      return { code: `export default ${JSON.stringify({ all, shown, cold })}`, moduleType: 'js' };
+      const portable = readdirSync(join(results, 'portable'))
+        .filter((file) => file.endsWith('.json'))
+        .map((file) => ({ file, record: read<RecordedRoutes>(`portable/${file}`) }));
+      const main = portable.find(({ file }) => file === 'cross-worker.json')!.record;
+      const side = ({ of, good, median }: Side) => ({ of, good, runningMs: median!.running });
+      const lost = portable.flatMap(({ record }) => record.routes.flatMap((route) => route.lost ?? []));
+      const moved = {
+        at: main.startedAt,
+        routes: main.routes.map(({ from, to, summary: [other, same], apart }) => ({
+          from,
+          to,
+          other: side(other!),
+          same: side(same!),
+          tried: apart.tried,
+          reached: apart.reached.length,
+        })),
+        lost: {
+          of: lost.length,
+          good: lost.filter(({ copy }) => wrong(copy).length === 0).length,
+          runningMs: lost.map((l) => l.copy.ms!.running),
+        },
+      };
+      return { code: `export default ${JSON.stringify({ all, shown, cold, moved })}`, moduleType: 'js' };
     },
   };
 }
