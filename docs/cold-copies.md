@@ -29,6 +29,20 @@ In a stock copy, work that takes one millisecond takes 12 to 14 on our server, a
 
 Nothing in the copy says so. The exit code, the output and the failed assertion are the ones of a real failure.
 
+## What that does to a search
+
+We then let the search for the moment run ten times in the lab, five times on each virtax. The step notes for itself when its race is decided. The search does not see that note.
+
+<img src="images/ten-searches.png" width="920" alt="Ten searches, each drawn as the answer it gave, against the moment at which the race was decided. Virtax as released: all five answers end 2.7 to 3.9 seconds too early. With our patch: all five answers hold the true moment.">
+
+**On virtax as released, all five answers were wrong, by 2.7 to 3.9 seconds. With our patch, all five were right.** A difference like this comes up by chance in less than 1 of 100 cases. Each search also ran the step 12 times without a capture, and it passed about as often on both: 32 and 28 of 60.
+
+The wrong answers do not look wrong. Each one names two moments next to each other, with copies that passed on one side and up to 30 that did not on the other.
+
+They are not all at the same place either. In copies from the first second or two of a run, the race still passed now and then. We think that the two processes had done less by then, so more of what they needed was touched in the copy before it mattered. We did not test that.
+
+On the live server, where a copy loses 14 ms and not 76, we ran this search once on virtax as released, and its answer was right. So whether a search is led astray depends on how narrow the race is, and on the server. [All records](../results/onset/README.md).
+
 ## Why
 
 virtax starts a copy in a few milliseconds because it copies nothing. Each page of memory is fetched when something in the machine touches it for the first time, and copied when something first writes to it. virtax's source says so, as a remark on speed:

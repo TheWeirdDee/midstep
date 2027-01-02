@@ -50,7 +50,16 @@ The second is the better one where it is there: nothing in the copy is stopped o
 
 The first is a remedy, and not shown to be enough. The step already goes on in the copy while its memory is being touched, so a race that is decided in the first moments is decided cold. Compare the first capture with the plain replays: if it passes much less often, the copies are not like the original, and the answer is not to be relied on.
 
-TODO-LIVE: how often a race between two processes passes when it was never captured, in stock copies, in copies made ready from inside, and in copies of a cluster that has the memory in place.
+We ran the same search ten times in our lab, five times on virtax 0.1.30 as released and five times with [our patch](../patches/virtax-settle/README.md), which does the second. The step was `race`, which notes for itself when it was decided:
+
+<img src="images/ten-searches.png" width="920" alt="Ten searches, each drawn as the answer it gave, against the moment at which the race was decided. Virtax as released: all five answers end 2.7 to 3.9 seconds too early. With our patch: all five answers hold the true moment.">
+
+|                    | Answers that hold the true moment | Passed without a capture | Passed in copies from before that moment | Passed in copies from after it |
+| ------------------ | --------------------------------- | ------------------------ | ---------------------------------------- | ------------------------------ |
+| Virtax as released | **0 of 5**                        | 32 of 60                 | 33 of 402                                | None was started               |
+| With our patch     | **5 of 5**                        | 28 of 60                 | 20 of 30                                 | 0 of 126                       |
+
+The first capture of each run is left out of the third column, and so are 66 copies with our patch whose capture cannot be put clearly before or after the moment: the two looks at the clock around it lie on either side. On our live server, which runs virtax as released and is one virtual machine less deep, the two searches that we ran for this step were both right, one with and one without the touching from inside. [The records](../results/onset/README.md) have every copy.
 
 From inside, [midstep-settle](../shim/bin/midstep-settle) touches every page of the step's processes:
 
@@ -99,11 +108,21 @@ The second and third command boot a stock Postgres image on a [cluster that you 
 
 The search does not know that there is such a note. It is read by another program and compared when the answer is there.
 
-TODO-LIVE: the answer next to the true moment, for each of these.
+On our live server, 2 January 2027, all five answers were right:
+
+| Name            | Answer                          | Noted by the step |
+| --------------- | ------------------------------- | ----------------- |
+| `draw`          | Lost between 5.31 s and 6.29 s  | 5.51 s            |
+| `race`          | Lost between 4.92 s and 5.57 s  | 5.18 s            |
+| `lock`          | Lost between 4.15 s and 5.12 s  | 4.27 s            |
+| `always-fails`  | No copy passed, from any moment | 0.15 s            |
+| `always-passes` | The failure did not come back   | -                 |
+
+`always-fails` notes its start, as nothing is open after that. For `lock` the answer came with a warning: few copies pass at all, so it is less sure than the others. [All records](../results/onset/README.md).
 
 ## How we know
 
 - The search and its words: [onset-search.test.ts](../controller/test/onset-search.test.ts) plays it against hundreds of pretend steps whose moment is known.
 - The machines, points, limits, restarts and clean-up: [onset.test.ts](../controller/test/onset.test.ts), against the fake control plane of the virtax SDK with a pretend step in its machines.
 - The two programs in the machine: [track.sh](../shim/test/track.sh) runs them on a real Linux kernel. Four programs write to all of their memory while it is written back, and check every write. The same test without the stop has to find lost writes, and does.
-- On a cluster: TODO-LIVE.
+- On a cluster: seven searches on the live server and ten in a lab, for steps whose moment is known. [results/onset](../results/onset/README.md) has every one of them, also the five that were wrong.

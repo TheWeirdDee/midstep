@@ -1,0 +1,1243 @@
+{
+  "schema": "midstep.onset/1",
+  "startedAt": "2027-01-02T00:02:13.402Z",
+  "finishedAt": "2027-01-02T00:04:22.013Z",
+  "gitSha": null,
+  "host": {
+    "virtaxBuild": "8c7846ee18fee6db",
+    "sdkVersion": "0.1.21",
+    "architecture": "x86-64",
+    "workers": 1,
+    "virtualization": "nested",
+    "apiMs": 1.1
+  },
+  "image": "docker.io/library/postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57",
+  "limits": {
+    "machines": 3,
+    "points": 24
+  },
+  "step": {
+    "name": "race",
+    "sha256": "65738be51eb65c9cdcbcf38679eb17c89b0495bc08071cb612f49d2deb7f4048",
+    "exitCode": 1,
+    "tookMs": 8520
+  },
+  "asked": {
+    "copies": 12,
+    "recordings": 12,
+    "interval_ms": null,
+    "settle": "guest",
+    "stop": "write"
+  },
+  "state": "completed",
+  "errorCode": null,
+  "verdict": {
+    "kind": "between",
+    "last": {
+      "ordinal": 12,
+      "atMs": 4910,
+      "untilMs": 5020,
+      "passed": 1,
+      "failed": 11,
+      "infra": 0
+    },
+    "first": {
+      "ordinal": 13,
+      "atMs": 5350,
+      "untilMs": 5540,
+      "passed": 0,
+      "failed": 12,
+      "infra": 0
+    },
+    "endMs": 7270,
+    "earlier": [],
+    "control": {
+      "passed": 7,
+      "failed": 5,
+      "infra": 0
+    },
+    "atMost": 0.22092219194555585,
+    "byChance": 0.5,
+    "recorded": 1
+  },
+  "words": {
+    "headline": "The pass was lost between 4.91 s and 5.54 s.",
+    "notes": [
+      "From 4.91 s, 1 of 12 copies still passed. From 5.35 s on, 0 of 12.",
+      "0 of 12 rules out a chance to pass above 22% (at 95%).",
+      "Chance alone would show such a difference in 50% of cases. More copies would make this firmer.",
+      "A plain replay, with no capture while it ran, passed 7 of 12."
+    ]
+  },
+  "differences": {
+    "processes": {
+      "started": [],
+      "ended": [
+        "step ×2"
+      ]
+    },
+    "files": [
+      {
+        "path": "/etc/hostname",
+        "change": "changed",
+        "directory": false,
+        "before": "mch_37be8e11889277442bf5\n",
+        "after": "mch_37e11ac46b78d7cc2838\n"
+      },
+      {
+        "path": "/etc/hosts",
+        "change": "changed",
+        "directory": false,
+        "before": "127.0.0.1 localhost\n::1 localhost\n127.0.0.1 mch_37be8e11889277442bf5\n",
+        "after": "127.0.0.1 localhost\n::1 localhost\n127.0.0.1 mch_37e11ac46b78d7cc2838\n"
+      },
+      {
+        "path": "/etc/resolv.conf",
+        "change": "changed",
+        "directory": false,
+        "before": "nameserver 10.64.0.1\n",
+        "after": "nameserver 10.64.0.1\n"
+      },
+      {
+        "path": "/work/counter",
+        "change": "changed",
+        "directory": false,
+        "before": "0\n",
+        "after": "1\n"
+      }
+    ],
+    "output": "race: both workers are done\n",
+    "partial": false
+  },
+  "recordings": [
+    {
+      "run": 1,
+      "state": "command_failed",
+      "exitCode": 1,
+      "runMs": 7270,
+      "intervalMs": 444,
+      "captures": [
+        {
+          "ordinal": 1,
+          "atMs": 10,
+          "untilMs": 160,
+          "readyMs": 67,
+          "problem": null
+        },
+        {
+          "ordinal": 2,
+          "atMs": 470,
+          "untilMs": 580,
+          "readyMs": 45,
+          "problem": null
+        },
+        {
+          "ordinal": 3,
+          "atMs": 910,
+          "untilMs": 1020,
+          "readyMs": 50,
+          "problem": null
+        },
+        {
+          "ordinal": 4,
+          "atMs": 1380,
+          "untilMs": 1480,
+          "readyMs": 49,
+          "problem": null
+        },
+        {
+          "ordinal": 5,
+          "atMs": 1800,
+          "untilMs": 1890,
+          "readyMs": 38,
+          "problem": null
+        },
+        {
+          "ordinal": 6,
+          "atMs": 2240,
+          "untilMs": 2340,
+          "readyMs": 39,
+          "problem": null
+        },
+        {
+          "ordinal": 7,
+          "atMs": 2690,
+          "untilMs": 2790,
+          "readyMs": 40,
+          "problem": null
+        },
+        {
+          "ordinal": 8,
+          "atMs": 3140,
+          "untilMs": 3310,
+          "readyMs": 46,
+          "problem": null
+        },
+        {
+          "ordinal": 9,
+          "atMs": 3590,
+          "untilMs": 3700,
+          "readyMs": 46,
+          "problem": null
+        },
+        {
+          "ordinal": 10,
+          "atMs": 4020,
+          "untilMs": 4130,
+          "readyMs": 51,
+          "problem": null
+        },
+        {
+          "ordinal": 11,
+          "atMs": 4470,
+          "untilMs": 4580,
+          "readyMs": 49,
+          "problem": null
+        },
+        {
+          "ordinal": 12,
+          "atMs": 4910,
+          "untilMs": 5020,
+          "readyMs": 52,
+          "problem": null
+        },
+        {
+          "ordinal": 13,
+          "atMs": 5350,
+          "untilMs": 5540,
+          "readyMs": 63,
+          "problem": null
+        },
+        {
+          "ordinal": 14,
+          "atMs": 5800,
+          "untilMs": 5910,
+          "readyMs": 51,
+          "problem": null
+        },
+        {
+          "ordinal": 15,
+          "atMs": 6240,
+          "untilMs": 6350,
+          "readyMs": 44,
+          "problem": null
+        },
+        {
+          "ordinal": 16,
+          "atMs": 6680,
+          "untilMs": 6790,
+          "readyMs": 50,
+          "problem": null
+        }
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "run": 1,
+      "kind": "recording",
+      "capture": null,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 273,
+      "runMs": 7270,
+      "settle": null
+    },
+    {
+      "run": 2,
+      "kind": "copy",
+      "capture": 1,
+      "state": "passed",
+      "exitCode": 0,
+      "errorCode": null,
+      "launchMs": 583,
+      "runMs": 7320,
+      "settle": {
+        "mode": "write",
+        "processes": 9,
+        "read": 7718,
+        "written": 884,
+        "readMs": 98.5,
+        "stoppedMs": 64.3,
+        "partial": false
+      }
+    },
+    {
+      "run": 3,
+      "kind": "copy",
+      "capture": 1,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 625,
+      "runMs": 7330,
+      "settle": {
+        "mode": "write",
+        "processes": 9,
+        "read": 7671,
+        "written": 881,
+        "readMs": 92.8,
+        "stoppedMs": 64.7,
+        "partial": false
+      }
+    },
+    {
+      "run": 4,
+      "kind": "copy",
+      "capture": 1,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 445,
+      "runMs": 7230,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6219,
+        "written": 874,
+        "readMs": 73.9,
+        "stoppedMs": 50.3,
+        "partial": false
+      }
+    },
+    {
+      "run": 5,
+      "kind": "copy",
+      "capture": 9,
+      "state": "passed",
+      "exitCode": 0,
+      "errorCode": null,
+      "launchMs": 674,
+      "runMs": 7220,
+      "settle": {
+        "mode": "write",
+        "processes": 9,
+        "read": 7686,
+        "written": 878,
+        "readMs": 136.5,
+        "stoppedMs": 141.3,
+        "partial": false
+      }
+    },
+    {
+      "run": 6,
+      "kind": "copy",
+      "capture": 9,
+      "state": "passed",
+      "exitCode": 0,
+      "errorCode": null,
+      "launchMs": 722,
+      "runMs": 7220,
+      "settle": {
+        "mode": "write",
+        "processes": 9,
+        "read": 7686,
+        "written": 878,
+        "readMs": 141.9,
+        "stoppedMs": 137.9,
+        "partial": false
+      }
+    },
+    {
+      "run": 7,
+      "kind": "copy",
+      "capture": 9,
+      "state": "passed",
+      "exitCode": 0,
+      "errorCode": null,
+      "launchMs": 579,
+      "runMs": 7220,
+      "settle": {
+        "mode": "write",
+        "processes": 9,
+        "read": 7686,
+        "written": 878,
+        "readMs": 107.3,
+        "stoppedMs": 85.3,
+        "partial": false
+      }
+    },
+    {
+      "run": 8,
+      "kind": "copy",
+      "capture": 13,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 529,
+      "runMs": 7230,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6224,
+        "written": 514,
+        "readMs": 98.3,
+        "stoppedMs": 61.8,
+        "partial": false
+      }
+    },
+    {
+      "run": 9,
+      "kind": "copy",
+      "capture": 13,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 638,
+      "runMs": 7240,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6224,
+        "written": 514,
+        "readMs": 122.3,
+        "stoppedMs": 76.7,
+        "partial": false
+      }
+    },
+    {
+      "run": 10,
+      "kind": "copy",
+      "capture": 13,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 740,
+      "runMs": 7240,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6224,
+        "written": 514,
+        "readMs": 137.3,
+        "stoppedMs": 61.4,
+        "partial": false
+      }
+    },
+    {
+      "run": 11,
+      "kind": "copy",
+      "capture": 13,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 589,
+      "runMs": 7230,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6224,
+        "written": 514,
+        "readMs": 112.3,
+        "stoppedMs": 85.9,
+        "partial": false
+      }
+    },
+    {
+      "run": 12,
+      "kind": "copy",
+      "capture": 13,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 544,
+      "runMs": 7240,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6224,
+        "written": 514,
+        "readMs": 101.9,
+        "stoppedMs": 63.9,
+        "partial": false
+      }
+    },
+    {
+      "run": 13,
+      "kind": "copy",
+      "capture": 13,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 561,
+      "runMs": 7250,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6224,
+        "written": 514,
+        "readMs": 102.1,
+        "stoppedMs": 61.4,
+        "partial": false
+      }
+    },
+    {
+      "run": 14,
+      "kind": "copy",
+      "capture": 13,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 557,
+      "runMs": 7240,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6224,
+        "written": 514,
+        "readMs": 111.7,
+        "stoppedMs": 78.7,
+        "partial": false
+      }
+    },
+    {
+      "run": 15,
+      "kind": "copy",
+      "capture": 13,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 605,
+      "runMs": 7250,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6224,
+        "written": 514,
+        "readMs": 105,
+        "stoppedMs": 80.4,
+        "partial": false
+      }
+    },
+    {
+      "run": 16,
+      "kind": "copy",
+      "capture": 13,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 597,
+      "runMs": 7240,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6224,
+        "written": 514,
+        "readMs": 109.3,
+        "stoppedMs": 64.2,
+        "partial": false
+      }
+    },
+    {
+      "run": 17,
+      "kind": "copy",
+      "capture": 13,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 645,
+      "runMs": 7250,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6224,
+        "written": 514,
+        "readMs": 98.6,
+        "stoppedMs": 63,
+        "partial": false
+      }
+    },
+    {
+      "run": 18,
+      "kind": "copy",
+      "capture": 13,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 617,
+      "runMs": 7240,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6224,
+        "written": 514,
+        "readMs": 100.6,
+        "stoppedMs": 77.7,
+        "partial": false
+      }
+    },
+    {
+      "run": 19,
+      "kind": "copy",
+      "capture": 13,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 584,
+      "runMs": 7250,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6224,
+        "written": 514,
+        "readMs": 106.6,
+        "stoppedMs": 61.6,
+        "partial": false
+      }
+    },
+    {
+      "run": 20,
+      "kind": "plain",
+      "capture": null,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 302,
+      "runMs": 7290,
+      "settle": null
+    },
+    {
+      "run": 21,
+      "kind": "copy",
+      "capture": 11,
+      "state": "passed",
+      "exitCode": 0,
+      "errorCode": null,
+      "launchMs": 684,
+      "runMs": 7220,
+      "settle": {
+        "mode": "write",
+        "processes": 9,
+        "read": 7686,
+        "written": 878,
+        "readMs": 109.8,
+        "stoppedMs": 101.7,
+        "partial": false
+      }
+    },
+    {
+      "run": 22,
+      "kind": "copy",
+      "capture": 11,
+      "state": "passed",
+      "exitCode": 0,
+      "errorCode": null,
+      "launchMs": 588,
+      "runMs": 7220,
+      "settle": {
+        "mode": "write",
+        "processes": 9,
+        "read": 7686,
+        "written": 878,
+        "readMs": 105,
+        "stoppedMs": 80.7,
+        "partial": false
+      }
+    },
+    {
+      "run": 23,
+      "kind": "copy",
+      "capture": 12,
+      "state": "passed",
+      "exitCode": 0,
+      "errorCode": null,
+      "launchMs": 549,
+      "runMs": 7310,
+      "settle": {
+        "mode": "write",
+        "processes": 9,
+        "read": 7686,
+        "written": 878,
+        "readMs": 110.2,
+        "stoppedMs": 87.1,
+        "partial": false
+      }
+    },
+    {
+      "run": 24,
+      "kind": "copy",
+      "capture": 12,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 675,
+      "runMs": 7240,
+      "settle": {
+        "mode": "write",
+        "processes": 9,
+        "read": 6224,
+        "written": 514,
+        "readMs": 123.9,
+        "stoppedMs": 68.1,
+        "partial": false
+      }
+    },
+    {
+      "run": 25,
+      "kind": "copy",
+      "capture": 12,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 988,
+      "runMs": 7260,
+      "settle": {
+        "mode": "write",
+        "processes": 9,
+        "read": 6224,
+        "written": 514,
+        "readMs": 185.7,
+        "stoppedMs": 142.5,
+        "partial": false
+      }
+    },
+    {
+      "run": 26,
+      "kind": "copy",
+      "capture": 12,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 915,
+      "runMs": 7250,
+      "settle": {
+        "mode": "write",
+        "processes": 9,
+        "read": 6224,
+        "written": 514,
+        "readMs": 158.5,
+        "stoppedMs": 137.4,
+        "partial": false
+      }
+    },
+    {
+      "run": 27,
+      "kind": "copy",
+      "capture": 12,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 819,
+      "runMs": 7260,
+      "settle": {
+        "mode": "write",
+        "processes": 8,
+        "read": 6224,
+        "written": 514,
+        "readMs": 235.4,
+        "stoppedMs": 87.5,
+        "partial": false
+      }
+    },
+    {
+      "run": 28,
+      "kind": "copy",
+      "capture": 12,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 460,
+      "runMs": 7280,
+      "settle": {
+        "mode": "write",
+        "processes": 9,
+        "read": 7686,
+        "written": 514,
+        "readMs": 101.3,
+        "stoppedMs": 69.3,
+        "partial": false
+      }
+    },
+    {
+      "run": 29,
+      "kind": "copy",
+      "capture": 12,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 652,
+      "runMs": 7270,
+      "settle": {
+        "mode": "write",
+        "processes": 9,
+        "read": 6224,
+        "written": 514,
+        "readMs": 154.3,
+        "stoppedMs": 80.9,
+        "partial": false
+      }
+    },
+    {
+      "run": 30,
+      "kind": "copy",
+      "capture": 12,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 513,
+      "runMs": 7250,
+      "settle": {
+        "mode": "write",
+        "processes": 9,
+        "read": 6224,
+        "written": 514,
+        "readMs": 130.2,
+        "stoppedMs": 91.3,
+        "partial": false
+      }
+    },
+    {
+      "run": 31,
+      "kind": "copy",
+      "capture": 12,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 497,
+      "runMs": 7260,
+      "settle": {
+        "mode": "write",
+        "processes": 9,
+        "read": 6224,
+        "written": 514,
+        "readMs": 108.8,
+        "stoppedMs": 64.1,
+        "partial": false
+      }
+    },
+    {
+      "run": 32,
+      "kind": "copy",
+      "capture": 12,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 495,
+      "runMs": 7310,
+      "settle": {
+        "mode": "write",
+        "processes": 9,
+        "read": 7927,
+        "written": 514,
+        "readMs": 120,
+        "stoppedMs": 80.2,
+        "partial": false
+      }
+    },
+    {
+      "run": 33,
+      "kind": "copy",
+      "capture": 12,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 491,
+      "runMs": 7250,
+      "settle": {
+        "mode": "write",
+        "processes": 9,
+        "read": 6224,
+        "written": 514,
+        "readMs": 101.3,
+        "stoppedMs": 58.6,
+        "partial": false
+      }
+    },
+    {
+      "run": 34,
+      "kind": "copy",
+      "capture": 12,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 486,
+      "runMs": 7310,
+      "settle": {
+        "mode": "write",
+        "processes": 9,
+        "read": 7944,
+        "written": 514,
+        "readMs": 114.4,
+        "stoppedMs": 68.4,
+        "partial": false
+      }
+    },
+    {
+      "run": 35,
+      "kind": "plain",
+      "capture": null,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 302,
+      "runMs": 7170,
+      "settle": null
+    },
+    {
+      "run": 36,
+      "kind": "plain",
+      "capture": null,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 283,
+      "runMs": 7200,
+      "settle": null
+    },
+    {
+      "run": 37,
+      "kind": "copy",
+      "capture": 14,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 495,
+      "runMs": 7250,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6224,
+        "written": 514,
+        "readMs": 97.8,
+        "stoppedMs": 63.4,
+        "partial": false
+      }
+    },
+    {
+      "run": 38,
+      "kind": "copy",
+      "capture": 14,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 479,
+      "runMs": 7240,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6224,
+        "written": 514,
+        "readMs": 94.5,
+        "stoppedMs": 54.6,
+        "partial": false
+      }
+    },
+    {
+      "run": 39,
+      "kind": "copy",
+      "capture": 14,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 481,
+      "runMs": 7240,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6224,
+        "written": 514,
+        "readMs": 97.5,
+        "stoppedMs": 56.4,
+        "partial": false
+      }
+    },
+    {
+      "run": 40,
+      "kind": "copy",
+      "capture": 14,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 428,
+      "runMs": 7230,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6224,
+        "written": 514,
+        "readMs": 92.5,
+        "stoppedMs": 54.7,
+        "partial": false
+      }
+    },
+    {
+      "run": 41,
+      "kind": "copy",
+      "capture": 14,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 466,
+      "runMs": 7240,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6224,
+        "written": 514,
+        "readMs": 105.4,
+        "stoppedMs": 59.4,
+        "partial": false
+      }
+    },
+    {
+      "run": 42,
+      "kind": "copy",
+      "capture": 14,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 514,
+      "runMs": 7240,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6224,
+        "written": 514,
+        "readMs": 118.4,
+        "stoppedMs": 67.6,
+        "partial": false
+      }
+    },
+    {
+      "run": 43,
+      "kind": "copy",
+      "capture": 14,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 442,
+      "runMs": 7230,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6224,
+        "written": 514,
+        "readMs": 102.5,
+        "stoppedMs": 65.7,
+        "partial": false
+      }
+    },
+    {
+      "run": 44,
+      "kind": "copy",
+      "capture": 14,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 507,
+      "runMs": 7240,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6224,
+        "written": 514,
+        "readMs": 118.5,
+        "stoppedMs": 66.5,
+        "partial": false
+      }
+    },
+    {
+      "run": 45,
+      "kind": "copy",
+      "capture": 14,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 459,
+      "runMs": 7240,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6224,
+        "written": 514,
+        "readMs": 105.8,
+        "stoppedMs": 68.6,
+        "partial": false
+      }
+    },
+    {
+      "run": 46,
+      "kind": "copy",
+      "capture": 14,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 467,
+      "runMs": 7250,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6224,
+        "written": 514,
+        "readMs": 101.2,
+        "stoppedMs": 62.5,
+        "partial": false
+      }
+    },
+    {
+      "run": 47,
+      "kind": "copy",
+      "capture": 14,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 492,
+      "runMs": 7240,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6224,
+        "written": 514,
+        "readMs": 108.5,
+        "stoppedMs": 66.7,
+        "partial": false
+      }
+    },
+    {
+      "run": 48,
+      "kind": "copy",
+      "capture": 14,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 510,
+      "runMs": 7250,
+      "settle": {
+        "mode": "write",
+        "processes": 7,
+        "read": 6224,
+        "written": 514,
+        "readMs": 101.7,
+        "stoppedMs": 69.3,
+        "partial": false
+      }
+    },
+    {
+      "run": 49,
+      "kind": "plain",
+      "capture": null,
+      "state": "passed",
+      "exitCode": 0,
+      "errorCode": null,
+      "launchMs": 290,
+      "runMs": 7130,
+      "settle": null
+    },
+    {
+      "run": 50,
+      "kind": "plain",
+      "capture": null,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 277,
+      "runMs": 7140,
+      "settle": null
+    },
+    {
+      "run": 51,
+      "kind": "look",
+      "capture": 12,
+      "state": "passed",
+      "exitCode": null,
+      "errorCode": null,
+      "launchMs": 328,
+      "runMs": null,
+      "settle": null
+    },
+    {
+      "run": 52,
+      "kind": "look",
+      "capture": 13,
+      "state": "passed",
+      "exitCode": null,
+      "errorCode": null,
+      "launchMs": 392,
+      "runMs": null,
+      "settle": null
+    },
+    {
+      "run": 53,
+      "kind": "plain",
+      "capture": null,
+      "state": "passed",
+      "exitCode": 0,
+      "errorCode": null,
+      "launchMs": 285,
+      "runMs": 7130,
+      "settle": null
+    },
+    {
+      "run": 54,
+      "kind": "plain",
+      "capture": null,
+      "state": "passed",
+      "exitCode": 0,
+      "errorCode": null,
+      "launchMs": 265,
+      "runMs": 7160,
+      "settle": null
+    },
+    {
+      "run": 55,
+      "kind": "plain",
+      "capture": null,
+      "state": "command_failed",
+      "exitCode": 1,
+      "errorCode": null,
+      "launchMs": 271,
+      "runMs": 7150,
+      "settle": null
+    },
+    {
+      "run": 56,
+      "kind": "plain",
+      "capture": null,
+      "state": "passed",
+      "exitCode": 0,
+      "errorCode": null,
+      "launchMs": 296,
+      "runMs": 7130,
+      "settle": null
+    },
+    {
+      "run": 57,
+      "kind": "plain",
+      "capture": null,
+      "state": "passed",
+      "exitCode": 0,
+      "errorCode": null,
+      "launchMs": 282,
+      "runMs": 7120,
+      "settle": null
+    },
+    {
+      "run": 58,
+      "kind": "plain",
+      "capture": null,
+      "state": "passed",
+      "exitCode": 0,
+      "errorCode": null,
+      "launchMs": 280,
+      "runMs": 7170,
+      "settle": null
+    },
+    {
+      "run": 59,
+      "kind": "plain",
+      "capture": null,
+      "state": "passed",
+      "exitCode": 0,
+      "errorCode": null,
+      "launchMs": 292,
+      "runMs": 7130,
+      "settle": null
+    }
+  ],
+  "truth": {
+    "atMs": 5200,
+    "inside": true
+  },
+  "nothingLeft": true
+}
