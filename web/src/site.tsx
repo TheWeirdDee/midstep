@@ -24,6 +24,7 @@ function Top() {
   const button = useRef<HTMLButtonElement>(null);
   const bar = useRef<HTMLElement>(null);
   const { key } = useLocation();
+  const live = useStatus().data?.live !== false;
   const open = openAt === key;
   useEffect(() => {
     if (!open) return undefined;
@@ -59,6 +60,11 @@ function Top() {
           Menu
         </button>
         <nav aria-label="Main" id="links" className={open ? 'open' : undefined}>
+          {live && (
+            <NavLink className="try" to="/live">
+              Try it live
+            </NavLink>
+          )}
           <Link to="/#virtax">Why virtax</Link>
           <Link to="/#how-it-works">How it works</Link>
           <NavLink to="/report">Evidence</NavLink>

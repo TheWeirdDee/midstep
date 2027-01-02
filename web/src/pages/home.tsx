@@ -46,7 +46,8 @@ function useRest(): boolean {
 export default function Home() {
   const heading = useTitle('Debug the failure, not the entire pipeline');
   const rest = useRest();
-  const live = useStatus().data?.live === true;
+  // Offered from the first paint on. It goes away only where the server says that no machine is open.
+  const live = useStatus().data?.live !== false;
   return (
     <main id="main" className="home">
       <header className="hero">
@@ -63,19 +64,16 @@ export default function Home() {
             <div className="actions">
               {live && (
                 <Link className="button first" to="/live">
-                  Open a failed machine
+                  Open a failed machine, live
                 </Link>
               )}
               <Link className={live ? 'button' : 'button first'} to="/walkthrough">
                 Explore a recorded run
               </Link>
-              <a className="button" href={SOURCE}>
-                View source
-              </a>
             </div>
             <p className="muted">
-              <a href={FILM}>Watch the film, 3 minutes</a> · Open source · <Link to="/#virtax">Built on virtax</Link>, and{' '}
-              <Link to="/#finding">we measured where its copies differ</Link>
+              <a href={FILM}>Watch the film, 3 minutes</a> · <a href={SOURCE}>Open source</a> · <Link to="/#virtax">Built on virtax</Link>,
+              and <Link to="/#finding">we measured where its copies differ</Link>
             </p>
           </div>
           <Specimen />

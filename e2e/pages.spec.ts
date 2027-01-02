@@ -500,7 +500,8 @@ test('without motion there is nothing to replay', async ({ page }) => {
 
 test('a visitor opens the failed machine, asks it, and runs the step again, without signing in', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('link', { name: 'Open a failed machine' }).first().click();
+  await expect(page.getByRole('main').getByRole('link', { name: 'Open a failed machine, live' })).toBeVisible();
+  await (await links(page)).getByRole('link', { name: 'Try it live' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Open a failed machine' })).toBeVisible();
   await expect(page.getByText('The state is the same, and the timing is not')).toBeVisible();
   await page.getByRole('button', { name: 'Open the failed machine' }).click();
@@ -520,6 +521,7 @@ test('where no failed machine is open, the page says so and the start page does 
   await page.goto(`${BARE}/`);
   await expect(page.getByRole('link', { name: 'Explore a recorded run' }).first()).toBeVisible();
   await expect(page.getByRole('main').getByRole('link', { name: 'Open a failed machine' })).toHaveCount(0);
+  await expect((await links(page)).getByRole('link', { name: 'Try it live' })).toHaveCount(0);
   await page.goto(`${BARE}/live`);
   await expect(page.getByText('No failed machine is open here just now.')).toBeVisible();
 });

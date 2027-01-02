@@ -56,6 +56,12 @@
 .top nav a.active {
   box-shadow: inset 0 -1px var(--ink);
 }
+/* The one link that leads to something running, so it does not step back like the others. */
+.top nav a.try:not(.button) {
+  color: var(--ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
 .top .more {
   display: none;
 }
@@ -620,10 +626,7 @@ footer .now {
     gap: 0 1.25rem;
   }
 }
-@media (max-width: 46rem) {
-  :root:has(.site) {
-    --bar: 3.5rem;
-  }
+@media (max-width: 56rem) {
   .top .more {
     display: inline-flex;
     margin-left: auto;
@@ -654,6 +657,11 @@ footer .now {
   .top nav .button {
     margin-top: 1rem;
     justify-self: start;
+  }
+}
+@media (max-width: 46rem) {
+  :root:has(.site) {
+    --bar: 3.5rem;
   }
   footer .wrap {
     grid-template-columns: minmax(0, 1fr);
