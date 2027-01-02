@@ -75,7 +75,7 @@ export function Moved() {
         </tr>
       ))}
       <tr>
-        <th scope="row">Worker B, then its power was cut</th>
+        <th scope="row">Worker B, then its VM was killed</th>
         <td>Worker A</td>
         <td>{mark(lost)}</td>
         <td className="num">{took(lost.runningMs.toSorted((a, b) => a - b)[lost.runningMs.length >> 1]!)}</td>

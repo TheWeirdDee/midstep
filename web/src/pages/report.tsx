@@ -121,8 +121,8 @@ function Elsewhere() {
       </p>
       <Moved />
       <p className="muted">
-        In our lab, 2 January 2027: two virtual machines on one server, virtax 0.1.30 as released, the shared storage on worker A. The times
-        are medians of this lab, and say nothing about virtax on real servers.
+        In our lab, 2 January 2027: two virtual machines on one server, virtax 0.1.30 as released, the shared storage on worker A. The
+        server itself and the storage were never lost. The times are medians of this lab, and say nothing about virtax on real servers.
       </p>
       <Raw of="portable" />
     </section>

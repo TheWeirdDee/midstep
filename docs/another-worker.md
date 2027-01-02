@@ -2,7 +2,7 @@
 
 A failed machine is worth keeping only if it can still be opened. Until now everything in this repository ran on one server. So one question was open: is a failure tied to the worker on which it happened?
 
-**It is not.** In our lab a step failed on one worker, and copies of that machine ran on another one, with the same memory, the same processes and the same database. It also worked after we had cut the power of the first worker.
+**It is not.** In our lab a step failed on one worker, and copies of that machine ran on another one, with the same memory, the same processes and the same database. It also worked after we had killed the virtual machine of the first worker. Both workers were virtual machines on one server, and the shared storage was on the worker that stayed. So this shows the loss of a worker, and not the loss of a server or of its storage.
 
 virtax makes this possible: a point that is `ready` is kept whole in the storage that the workers share, and a machine can be made from it on each of them. The test shows that what Midstep needs from a copy is still true there.
 
@@ -31,7 +31,7 @@ Two workers in our lab, virtax 0.1.30 as released, SDK 0.1.21, on 2 January 2027
 
 Times are medians, from asking for the copy until it ran, with its own network and disks made first. Each count is a copy of the failure that had everything of step 4, and a second copy in which the step ended as in step 5. The 16 ways out that were tried all stayed closed, and the original saw none of the rows that a copy wrote.
 
-**With worker B's power cut** it held 3 of 3 times. We ended the virtual machine at once, without a shutdown. The cluster noticed after 27 to 28 seconds. Then the failure opened on worker A, 1.1 s to 1.7 s after it was asked for, and its step failed there in the same way.
+**With worker B killed** it held 3 of 3 times. We ended its virtual machine at once, without a shutdown. The cluster noticed after 27 to 28 seconds. Then the failure opened on worker A, 1.1 s to 1.7 s after it was asked for, and its step failed there in the same way.
 
 **An earlier run did not hold.** All 40 copies on the other worker were like the original, but two of the 40 on the same worker were refused. Our own script in the copy, which ends what is left of the original's step shell, said that it had not managed to. Such a copy is thrown away, as it should be. It did not come up again in 700 more copies, so we do not know what was left. The script now ends what it finds again and again for up to eight seconds, has [a test of its own](../shim/test/quarantine.sh), and the numbers above are from after that. [That run is kept](../results/portable/earlier/two-copies-refused.json).
 
@@ -47,8 +47,8 @@ The first run in the lab failed too, twice over, and both faults were ours. We h
 
 ## What this does not show
 
-- **It was a lab.** Both workers were virtual machines on one server, with processors of the same kind. Two real servers with a network between them were not tried, and the times say nothing about virtax on real hardware.
-- **The shared storage was on worker A**, as an NVMe disk over TCP. When we cut the power of worker B, the storage stayed. If the storage is lost, so are the points.
+- **It was a lab.** Both workers were virtual machines on one server, with processors of the same kind. The server itself never failed. Two servers with a network between them were not tried, and the times say nothing about virtax on real hardware.
+- **The shared storage was on worker A**, as an NVMe disk over TCP. When we killed worker B, the storage stayed. If the storage is lost, so are the points.
 - **No GitHub job was in it.** The host broker was not installed in this cluster, so the questions of the step shell went over the management channel, as they do in `make judge`.
 - **Our live site has one worker.** Nothing was moved there.
 - **The finding about [cold memory](cold-copies.md) holds here as well**, and more so: what a copy touches first may have to come from the other machine. The step here has no race in it.

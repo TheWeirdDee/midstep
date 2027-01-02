@@ -51,4 +51,4 @@ After version 0.1.0 we looked for what a longer outage would do. These were real
 - **virtax has no room left for a point.** In the tests the step runs without a point and the timeline says why. We did not fill the disk of the live server.
 - **The controller's own disk is full.** In the tests it answers GitHub with an error, so that GitHub shows the delivery as failed and it can be sent again.
 - **virtax answers a request and the answer is lost.** `make judge` does this on a real cluster for a copy. For all other requests it is a test against the SDK's stand-in.
-- **The host broker on more than one worker.** It runs on each and asks its own. Without the broker, and in a lab, [a machine that failed on one worker was opened on another](another-worker.md), 3 times after the power of the first had been cut.
+- **The host broker on more than one worker.** It runs on each and asks its own. Without the broker, and in a lab, [a machine that failed on one worker was opened on another](another-worker.md), 3 times after the virtual machine of the first had been killed. Both were on one server, and the loss of a server or of the shared storage has not been tried.

@@ -48,6 +48,8 @@ Hooks would do some things better. A copy would learn at once that it is one, an
 
 The copy starts from the point after the step. Each of its disks is copied first, because the disks of a point are read-only and belong to it. The process list, Postgres and open files are as they were at the failure. The copy ends when you end it or after ten minutes, counted from when it opened. If there is no room for it, it waits for up to ten minutes first.
 
+The copy does not have to run on the worker where the job ran. A point that is ready is in the storage that virtax's workers share, and virtax picks a worker for the copy. [In a lab with two workers](another-worker.md), both on one server, the failed machine also opened after the virtual machine of the first worker had been killed. If the shared storage is lost, so are the points.
+
 ## Running a step again
 
 Each attempt gets a copy of its own, from the point before the step. A helper runs the recorded script with the recorded environment and directory, once. When it ends, the copy is removed. Attempts do not see each other or the original.

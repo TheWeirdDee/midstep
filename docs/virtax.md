@@ -166,4 +166,4 @@ These are not in our code by plan. Each came out of a live run or a test, and ea
 - **Virtax's hooks** before a capture and after a start from a point. [The comparison](mechanism.md#why-a-host-broker-and-not-virtaxs-hooks) says why.
 - **Hibernation and moves of a running machine.** A job lives for minutes. A copy on another worker is made from its point instead.
 - **Public ports.** No machine of Midstep's can be reached from outside.
-- **More than one worker, on the live site.** It has one. In a lab with two, [a failed machine was opened on the other one](another-worker.md), also after the first had lost its power. The broker was not installed there.
+- **More than one worker, on the live site.** It has one. In a lab with two, [a failed machine was opened on the other one](another-worker.md), also after the virtual machine of the first had been killed. Both were on one server. The broker was not installed there.

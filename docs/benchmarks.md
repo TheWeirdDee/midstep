@@ -9,6 +9,8 @@ There are four recorded sets of numbers, all from one nested server with the con
 
 The first two are the driver's, and have no GitHub in them. They are never mixed with the other two.
 
+The records of [copies against their original](../results/cold/README.md), of [searches for a known moment](../results/onset/README.md) and of [copies on another worker](../results/portable/README.md) are separate again. Much of them is from a lab, a virtual machine inside that server, so their times are compared only with each other.
+
 ## Where numbers come from
 
 `make judge`, `make test-live` and the controller write every timing to a database as it is taken. The report is made from that database by a program. Nobody types a number, and a timing that was not taken is missing from the report.

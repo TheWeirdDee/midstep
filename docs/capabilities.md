@@ -6,6 +6,8 @@ The mechanism was shown live on one server on 26 December 2026, on virtax build 
 
 A job of [another repository](../results/independent/README.md), with a service of its own and none of the demo, was looked at on the same day: the failed machine was opened, and the step ran again unchanged and with a later commit. The table below does not count it, because it was not done by one of the two programs that write the evidence.
 
+Three more things were shown on 2 January 2027 by commands of their own, and the table does not count them either: [that a copy is not always like its original](cold-copies.md), [the search for the moment](onset.md) at which a flaky step was lost, and [a failed machine that opens on another worker](another-worker.md). The last one, and the patch for the first, were shown in a lab and not on the live server.
+
 ## What each part has now
 
 | Part                                                   | Without a cluster         | Shown live | What was seen, or what is missing                                                                                                                         | Needed for                   |

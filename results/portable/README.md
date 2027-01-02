@@ -4,8 +4,8 @@ What `npm run judge-portable` wrote down on 2 January 2027 in our lab. [Open a f
 
 | File | What was run |
 | --- | --- |
-| [cross-worker.json](cross-worker.json) | A failure on worker A opened on B, and one on B opened on A. Then the power of worker B cut: `--copies 20 --lose-with /root/power-off --back-with /root/power-on` |
-| [loss-2.json](loss-2.json), [loss-3.json](loss-3.json) | The power cut twice more: `--copies 1 --from worker-b --to worker-a --one-way`, with the same two commands |
+| [cross-worker.json](cross-worker.json) | A failure on worker A opened on B, and one on B opened on A. Then the virtual machine of worker B killed: `--copies 20 --lose-with /root/power-off --back-with /root/power-on` |
+| [loss-2.json](loss-2.json), [loss-3.json](loss-3.json) | Worker B killed twice more: `--copies 1 --from worker-b --to worker-a --one-way`, with the same two commands. They end and start the virtual machine, and not a server |
 | [earlier/two-copies-refused.json](earlier/two-copies-refused.json) | The same as the first, one commit earlier. It did **not** hold, see below |
 
 Each file names its commit, the two workers, every copy with what was wrong with it (an empty list means nothing), the times, and what the copy that tried to get out could reach.

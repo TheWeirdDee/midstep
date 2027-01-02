@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
-import { SOURCE } from './format.ts';
+import { FILM, SOURCE } from './format.ts';
 import { useStatus } from './session.tsx';
 import { Brand, Part } from './ui.tsx';
 
@@ -116,6 +116,9 @@ function Foot() {
           <ul>
             <li>
               <a href={SOURCE}>Source on GitHub</a>
+            </li>
+            <li>
+              <a href={FILM}>The film (MP4)</a>
             </li>
             <li>
               <Link to="/app">Console</Link>

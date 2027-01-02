@@ -3,7 +3,7 @@ import { startTransition, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import workflow from '../../../.github/workflows/midstep-demo.yml?raw';
 import { Pairs } from '../charts.tsx';
-import { brief, SOURCE } from '../format.ts';
+import { brief, FILM, SOURCE } from '../format.ts';
 import { Flow } from '../home/flow.tsx';
 import { Moments } from '../home/moments.tsx';
 import { Specimen } from '../home/specimen.tsx';
@@ -74,7 +74,8 @@ export default function Home() {
               </a>
             </div>
             <p className="muted">
-              Open source · <Link to="/#virtax">Built on virtax</Link>, and <Link to="/#finding">we found a flaw in it</Link>
+              <a href={FILM}>The film, 3 minutes (MP4)</a> · Open source · <Link to="/#virtax">Built on virtax</Link>, and{' '}
+              <Link to="/#finding">we found a flaw in it</Link>
             </p>
           </div>
           <Specimen />
@@ -283,6 +284,7 @@ const NEEDS = [
     'A management channel for commands and terminals',
     'The copy needs a way in, and then has a way out',
   ],
+  ['Open a failure when its worker is gone', 'Points in storage that all workers share', 'The state is on one worker, and is lost with it'],
 ] as const;
 
 function Why() {
@@ -311,22 +313,22 @@ function Why() {
   );
 }
 
-/** The point is kept apart from the server that it was taken on. */
+/** The point is kept apart from the worker that it was taken on. */
 function Elsewhere() {
   const { lost, routes } = moved;
   const [good, of] = [routes.reduce((n, r) => n + r.other.good, 0), routes.reduce((n, r) => n + r.other.of, 0)];
   return (
     <section aria-labelledby="elsewhere" className="wrap aside elsewhere">
       <header>
-        <h2 id="elsewhere">The server died too? Open the machine on another one.</h2>
+        <h2 id="elsewhere">The worker died too? Open the machine on another one.</h2>
         <p>
           virtax keeps a point in storage that its workers share. So we let a step fail on one worker and told virtax to start each copy on
           the other. {good} of {of} copies had the same value in memory, the same processes and the same Postgres, not restarted. The step
           failed in them with the same exit code and the same output.
         </p>
         <p>
-          Then we cut the power of the worker where a step had just failed, before anything was copied. The failed machine opened on the
-          other worker {lost.good} of {lost.of} times.
+          Then we killed the virtual machine of the worker where a step had just failed, before anything was copied. The failed machine
+          opened on the other worker {lost.good} of {lost.of} times.
         </p>
         <p>
           <Link to="/docs/another-worker">How it was tested</Link> · <Link to="/report#elsewhere">The evidence</Link>
@@ -335,8 +337,8 @@ function Elsewhere() {
       <div>
         <Moved />
         <p className="muted">
-          In our lab: two virtual machines on one server, with virtax 0.1.30 as released. The shared storage was on worker A, which stayed.
-          This site has one worker.
+          In our lab, with virtax 0.1.30 as released. Both workers were virtual machines on one server, and the shared storage was on worker
+          A, which stayed. So this is the loss of a worker, and not of a server. This site has one worker.
         </p>
         <p className="muted">
           <code>npm run judge-portable</code> does it on your own cluster. A copy on the wrong worker ends the test.
