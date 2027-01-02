@@ -159,7 +159,7 @@ export class PretendSteps {
       ...(drawn ? [['process', '41', '900', base64('reporter')]] : []),
       ['output', String(printed.length), base64(printed)],
       ['file', 'f', '2', drawn ? '20.5' : '10.5', '10.1', base64(drawn ? '1\n' : '0\n'), base64('/work/counter')],
-      ...(drawn ? [['file', 'd', '4096', '20.5', '20.5', '', base64('/tmp/lock')]] : []),
+      ...(drawn ? [['file', 'd', '4096', '20.5', '20.5', '', base64('/run/lock')]] : []),
       ['file', 'd', '4096', '20.5', '1.0', '', base64('/tmp')],
       ['end', '10.0'],
     ]

@@ -62,7 +62,7 @@ export function parseScene(answer: string): Scene | null {
 function counted(names: readonly string[]): string[] {
   const times = new Map<string, number>();
   for (const name of names) times.set(name, (times.get(name) ?? 0) + 1);
-  return [...times].map(([name, n]) => (n === 1 ? name : `${name} ×${n}`)).sort();
+  return [...times].map(([name, n]) => (n === 1 ? name : `${name} ×${n}`)).sort((a, b) => a.localeCompare(b, 'en'));
 }
 
 /** What changed between two moments of one run. It says what is different, and not what of it matters. */

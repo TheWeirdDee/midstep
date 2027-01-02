@@ -117,7 +117,7 @@ describe('a flaky step', () => {
     const found = onsetDifferences.parse(JSON.parse(search(id).differences_json!));
     expect(found.processes).toEqual({ started: ['reporter'], ended: [] });
     expect(found.files).toEqual([
-      { path: '/tmp/lock', change: 'created', directory: true, before: null, after: null },
+      { path: '/run/lock', change: 'created', directory: true, before: null, after: null },
       { path: '/work/counter', change: 'changed', directory: false, before: '0\n', after: '1\n' },
     ]);
   });

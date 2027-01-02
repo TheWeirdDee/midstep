@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import Database from 'better-sqlite3';
@@ -23,7 +23,8 @@ const USAGE = `usage: npm run onset -- --script FILE | --fixture NAME [options]
 Runs a step on an approved cluster until it fails, captures that run again and again while it goes on, and looks for the
 moment from which no copy of it passes any more. It needs no GitHub job, and removes everything that it made.
 
-  --script FILE       a program with a #! line, such as a shell script. It is the step, and runs in /work
+  --script FILE       a program with a #! line, such as a shell script, in this directory or below it. It is the step, and
+                      runs in /work
   --fixture NAME      one of ours, which notes its true moment for comparison: ${names.join(', ')}
   --image REF         the image of the machine (the same Postgres image as npm run judge)
   --interval MS       how often the run is captured, from ${INTERVAL_MIN_MS} (worked out from the time that the step takes)
@@ -81,11 +82,15 @@ function step(): { name: string; script: string } {
   const { script, fixture } = values;
   if ((script === undefined) === (fixture === undefined)) throw new Usage('Give one of --script and --fixture. See --help.');
   if (fixture !== undefined) {
-    if (!names.includes(fixture)) throw new Usage(`--fixture must be one of ${names.join(', ')}`);
-    return { name: fixture, script: readRepoFile(`fixtures/onset/${fixture}`) };
+    const name = names.find((ours) => ours === fixture);
+    if (name === undefined) throw new Usage(`--fixture must be one of ${names.join(', ')}`);
+    return { name, script: readRepoFile(`fixtures/onset/${name}`) };
   }
   if (!existsSync(script!)) throw new Usage(`there is no file ${script}`);
-  const text = readFileSync(script!, 'utf8').replaceAll('\r\n', '\n');
+  // The file goes to another machine. So a path that somebody, or a program, got wrong must not reach any file there is.
+  const [here, path] = [realpathSync(process.cwd()), realpathSync(script!)];
+  if (!path.startsWith(here.endsWith(sep) ? here : here + sep)) throw new Usage('the script must be in this directory or below it');
+  const text = readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
   if (!text.startsWith('#!/')) throw new Usage('the script needs a first line that says what runs it, such as #!/bin/bash');
   return { name: basename(script!), script: text };
 }

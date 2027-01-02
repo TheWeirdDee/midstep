@@ -235,7 +235,7 @@ class ColdLab {
       .split('\n')
       .map((line) => {
         const [what = '', ...numbers] = line.split('\t');
-        const [mean = NaN, median = NaN, worst = NaN] = numbers.map(Number);
+        const [mean = Number.NaN, median = Number.NaN, worst = Number.NaN] = numbers.map(Number);
         expect(!Number.isNaN(mean + median + worst), 'the table of touched pages cannot be read');
         return { what, mean, median, worst };
       });
