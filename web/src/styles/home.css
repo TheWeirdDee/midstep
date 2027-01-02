@@ -1281,3 +1281,86 @@
     border-color: var(--line);
   }
 }
+
+/* The search for a moment. */
+.flaky > * + * {
+  margin-top: 1.25rem;
+}
+.flaky > p {
+  max-width: 46rem;
+}
+/* What was found in virtax stands wider than the other asides, as it has more to say. */
+.home .finding {
+  grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+}
+.home .mark {
+  white-space: nowrap;
+}
+
+/* What is done without Midstep, next to how often that happens. */
+.problem .instead {
+  margin-top: 2rem;
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 2rem 4rem;
+  align-items: start;
+}
+.problem ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: instead;
+}
+.problem li {
+  counter-increment: instead;
+  display: grid;
+  grid-template-columns: 2.5rem 1fr;
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--line);
+  color: var(--soft);
+}
+.problem li::before {
+  content: counter(instead);
+  grid-row: span 2;
+  color: var(--soft);
+  font-family: var(--mono);
+}
+.problem li strong {
+  color: var(--ink);
+}
+.problem li:last-child strong {
+  color: var(--signal);
+}
+.problem dl {
+  display: grid;
+  gap: 1.25rem;
+  margin: 0;
+}
+.problem dl > div {
+  display: grid;
+  grid-template-columns: 8rem 1fr;
+  gap: 1rem;
+  align-items: center;
+}
+.problem dd {
+  order: -1;
+  margin: 0;
+  font-size: 2.75rem;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.problem blockquote {
+  margin: 1.75rem 0 0.5rem;
+  padding: 0 0 0 1rem;
+  border-left: 2px solid var(--signal);
+}
+.problem .turn {
+  max-width: 46rem;
+  margin-top: 2rem;
+  font-size: 1.25rem;
+}
+@media (max-width: 52rem) {
+  .problem .instead {
+    grid-template-columns: 1fr;
+  }
+}

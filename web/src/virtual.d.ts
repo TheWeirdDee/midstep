@@ -31,3 +31,38 @@ declare module 'virtual:recording' {
   };
   export default recording;
 }
+declare module 'virtual:searches' {
+  import type { OnsetTally, OnsetVerdict, OnsetView } from '@midstep/contract';
+
+  /** On our server, which runs virtax as released, or in the lab with and without our patch. */
+  type Where = 'live' | 'released' | 'patched';
+  interface Side {
+    readonly passed: number;
+    readonly of: number;
+    /** When the first process was done, in milliseconds, in the median. */
+    readonly firstMs: number;
+  }
+  /** What the files in results/onset and results/cold said when the site was built. See `searches()` in vite.config.ts. */
+  const searches: {
+    readonly all: readonly {
+      readonly file: string;
+      readonly where: Where;
+      readonly step: string;
+      readonly headline: string;
+      readonly trueMs: number | null;
+      readonly last: OnsetVerdict['last'];
+      readonly first: OnsetVerdict['first'];
+      readonly plain: OnsetTally;
+      readonly right: boolean;
+    }[];
+    /** The one that the start page draws. */
+    readonly shown: Pick<OnsetView, 'verdict' | 'control' | 'moments'> & {
+      readonly at: string;
+      readonly endMs: number;
+      readonly exitCode: number | null;
+      readonly trueMs: number;
+    };
+    readonly cold: readonly { readonly where: Where; readonly original: Side; readonly copies: Side }[];
+  };
+  export default searches;
+}

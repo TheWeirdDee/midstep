@@ -2,9 +2,9 @@
 
 **Inspect a failed GitHub Actions step where it failed, then replay it in an isolated copy.**
 
-[**Open a failed machine, live**](https://midstep.midstep-host.boxd.sh/live) · [Video](https://youtu.be/t3sHB9mVunk) · [Recorded walkthrough](https://midstep.midstep-host.boxd.sh/walkthrough) · [How to run it](#self-hosting) · [What is new](#what-was-built-during-the-hackathon) · [How it uses virtax](docs/virtax.md) · [What we found in virtax](docs/cold-copies.md) · [Evidence](#real-verification-results)
+[**Open a failed machine, live**](https://midstep.midstep-host.boxd.sh/live) · [Video](https://youtu.be/t3sHB9mVunk) · [Recorded walkthrough](https://midstep.midstep-host.boxd.sh/walkthrough) · [The problem](#the-problem) · [How to run it](#self-hosting) · [What is new](#what-was-built-during-the-hackathon) · [What we found in virtax](#what-we-found-in-virtax-a-copy-is-not-always-the-original) · [Why virtax](#why-virtax) · [Evidence](#real-verification-results)
 
-Built for the Virtax Holiday Hackathon, December 2026.
+Built for the Virtax Holiday Hackathon, December 2026. On the way we found that [a copy of a virtax machine can fail where the original passes](#what-we-found-in-virtax-a-copy-is-not-always-the-original), 0 of 24 against 24 of 24, and wrote a patch.
 
 <a href="https://youtu.be/t3sHB9mVunk"><img src="docs/images/demo-video.png" width="760" alt="Watch the demo video on YouTube, 2 minutes 16 seconds. The picture says: Midstep. Debug the failure. Not the entire pipeline."></a>
 
@@ -18,27 +18,23 @@ It has three parts: a **virtax host service** that knows which machine is asking
 
 _The recorded job, as the start page of the web app shows it. Every value in the picture is read from [results/github](results/github/README.md)._
 
-## What we found on the way: a copy is not the original
-
-For a step that fails only sometimes, Midstep can [find the moment at which it was lost](docs/onset.md). It captures a run again and again while it goes on, and starts copies of each capture. From one moment on, none of them passes any more.
-
-To test that we planted a race between two processes, with a moment that we knew. **Left alone, it passed 24 of 24 times. In copies taken before the race, it passed 0 of 24 times.**
-
-<img src="docs/images/cold-copies.png" width="760" alt="Each run is one mark. On the live server the original passed 24 of 24 and copies of it 0 of 24. In the lab the original passed 24 of 24, copies with virtax as released 0 of 24, and copies with our patch 24 of 24.">
-
-The memory of a copy is fetched page by page, when something first touches it. That is why virtax starts a copy in milliseconds. It also means that work which took half a millisecond in the original takes more than ten in the copy, and that alone decides who wins. The copy fails with a real exit code and a real message, and nothing in it says that the original would have passed.
-
-So we [changed virtax](patches/virtax-settle/README.md). With our patch the memory is in place before the first instruction of the copy, and its clock has not moved. On a server that is a virtual machine itself, that takes a touch from inside each machine. virtax has a hidden processor in every machine that never runs, and we let it run for this. **In our lab, copies then passed 24 of 24 times, like the original.**
-
-Then we ran the search itself ten times, for a race whose true moment we knew. On virtax as released, its answer was wrong five times out of five. With the patch, it was right five times out of five.
-
-<img src="docs/images/ten-searches.png" width="760" alt="Ten searches, each drawn as the answer it gave, against the moment at which the race was decided. Virtax as released: all five answers end 2.7 to 3.9 seconds too early. With our patch: all five answers hold the true moment.">
-
-[The whole story, with the numbers and what we did not show](docs/cold-copies.md). `npm run cold-copies` checks it on your own cluster in about six minutes.
-
 ## The problem
 
-When a job fails, its log says what the step printed. A runner that GitHub hosts is deleted after the job, and with it the database, the processes and whatever else would say why. To look closer you start the job again from the beginning, and hope that it fails in the same way.
+**The test failed. The machine that knew why is gone.**
+
+The row that was wrong, the process that hung, the value that was only ever in memory: [GitHub removes its machine when the job ends](https://docs.github.com/en/actions/how-tos/manage-runners/github-hosted-runners/use-github-hosted-runners), and all of that goes with it. You are left with a log, and a log has only what somebody thought of printing before anything was wrong. Everybody who uses CI knows what comes next:
+
+1. You read the log. It says what failed. It does not say why.
+2. You run the test on your computer. It passes. Your computer is not that machine.
+3. You print more, push, and wait for the whole job again: a new machine, built from nothing, to ask one question.
+4. This time it passes. The bug did not go away. The chance to look at it did.
+5. You press "Re-run" until it is green, and merge. The bug ships.
+
+This is not a rare case. At Google, [84% of the changes from pass to fail in CI involved a flaky test, and almost 16% of all tests were flaky to some degree](https://testing.googleblog.com/2016/05/flaky-tests-at-google-and-how-we.html). The same article says where that ends: "It is quite common to ignore legitimate failures in flaky tests."
+
+A re-run is another machine. So is your laptop. A cache brings back files, and a core dump one process. To know why, you need **that machine, at that moment, as often as you like**. That is what Midstep keeps.
+
+### One refund, still there
 
 The [demo job](.github/workflows/midstep-demo.yml) shows it with one refund. It starts Postgres with five orders, and a check that expects no negative amount finds one:
 
@@ -56,6 +52,62 @@ _The same database afterwards, in a copy of the failed machine. From the [record
 
 After the machine of the recorded job was deleted, a copy of it still had the same Postgres server, not restarted, with all five orders in it. The failed step ran again 20 times in copies from before it and failed each time. With a change to one file it passed. A refund may be negative, and the check was wrong.
 
+## What we found in virtax: a copy is not always the original
+
+A race between two processes passes **24 of 24** times in the original machine and **0 of 24** times in copies of it. The program is the same and so is its memory. What differs is that virtax fetches a copy's memory page by page, when something first touches it. That makes half a millisecond of work take tens of milliseconds, and the wrong process wins. The copy fails with a real exit code, and nothing says that the original would have passed.
+
+We [changed virtax](patches/virtax-settle/README.md) so that the memory is there before the copy's first instruction. Then copies pass 24 of 24 times too.
+
+| In our lab, virtax 0.1.30                                           | Original | Copy, virtax as released | Copy, with our patch |
+| ------------------------------------------------------------------- | -------- | ------------------------ | -------------------- |
+| The race is won                                                     | 24 of 24 | **0 of 24**              | **24 of 24**         |
+| First process done, in the median                                   | 0.7 ms   | 76 ms                    | 0.6 ms               |
+| A [search](docs/onset.md) finds the known moment of a flaky failure | –        | **0 of 5**               | **5 of 5**           |
+| What it costs: time to make a copy                                  | –        | 15 ms                    | 2.4 s                |
+| What it costs: memory that copies no longer share                   | –        | None                     | 168 MiB for each     |
+
+<img src="docs/images/cold-copies.png" width="760" alt="Each run is one mark. On the live server the original passed 24 of 24 and copies of it 0 of 24. In the lab the original passed 24 of 24, copies with virtax as released 0 of 24, and copies with our patch 24 of 24.">
+
+virtax has a hidden processor in every machine that never runs. On a server that is a virtual machine itself, only a touch from inside puts the last part of the memory in place, so the patch lets that processor run once, while the copy's clock stands still.
+
+**What is shown where.** The flaw also shows on our live server, which runs virtax 0.1.21 as released: 24 of 24, and 0 of 24 in copies. The patch has run only in our lab, a virtual machine inside that server. This is one kind of race on servers that are virtual machines themselves. It was not measured on bare metal, and it is no promise about every program.
+
+**Check it.** `npm run cold-copies` runs the original and the copies on your own [approved cluster](#prove-the-mechanism-on-your-own-cluster) in about six minutes.
+
+| To check                         | Where                                                                                                                                  |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| The patch, and how to build it   | [patches/virtax-settle](patches/virtax-settle/README.md), for virtax [v0.1.30](https://github.com/boxd-sh/virtax/releases/tag/v0.1.30) |
+| Every race, as JSON              | [live](results/cold/live.json), [lab as released](results/cold/released.json), [lab with the patch](results/cold/patched.json)         |
+| Every search, the wrong ones too | [results/onset](results/onset/README.md)                                                                                               |
+| The whole story                  | [docs/cold-copies.md](docs/cold-copies.md)                                                                                             |
+
+## Why virtax
+
+A cache brings back files. Midstep has to bring back a machine that was running, as often as it is asked, and make sure that no copy acts as if it were the original. Each of these is a part of virtax, and without it there would be nothing to show:
+
+| Midstep has to                                | virtax has                                                             | Without it                                                              |
+| --------------------------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Keep a running machine as it is at one moment | Points, which hold the disk and the memory while the machine goes on   | The database and the processes are gone with the runner                 |
+| Run a step again from that moment, many times | Machines from a point, each with disks and a network of its own        | Every attempt builds the environment anew, and may not get the same one |
+| Tell the original from its copies             | Host services, which ask the worker and not the machine who is calling | A copied runner goes on, and the step runs twice                        |
+| Keep a copy from reaching anybody             | Egress rules that are part of the request that makes the machine       | A copy can act before a rule is in place                                |
+| Look into a machine that has no network       | A management channel for commands and terminals                        | The copy needs a way in, and then has a way out                         |
+
+### How Midstep uses virtax
+
+Midstep works on the machines themselves, through virtax's SDK 0.1.21. [Call by call](docs/virtax.md), with what happens when one fails and the check that shows it:
+
+| Part of virtax                                                        | What Midstep does with it                                                                                                 | Where                                                      |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| [Points of a running machine](docs/virtax.md#points)                  | Takes one before each step and one after a failure, and lets the step go on only when the point is ready                  | [checkpoints.ts](controller/src/checkpoint/checkpoints.ts) |
+| [Memory in a point](docs/virtax.md#memory-in-a-point)                 | Has the same Postgres server and the same processes in the copy, not restarted                                            | [driver.ts](bench/src/driver.ts) checks it                 |
+| [Machines from a point](docs/virtax.md#machines-from-a-point)         | Starts each copy with disks and a network of its own                                                                      | [forks.ts](controller/src/replay/forks.ts)                 |
+| [Machines from OCI images](docs/virtax.md#machines-from-an-oci-image) | Boots GitHub's runner, one new machine for each job, from a copy of the imported image                                    | [jobs.ts](controller/src/queue/jobs.ts)                    |
+| [Host services](docs/virtax.md#host-services)                         | Runs the broker next to the machines. It asks the worker which machine is calling, so a copy cannot pass for the original | [broker.ts](services/host/src/broker.ts)                   |
+| [Egress rules](docs/virtax.md#egress-rules)                           | Gives a copy no way out from its first instruction, and keeps a job out of private networks                               | [egress.ts](controller/src/virtax/egress.ts)               |
+| [The management channel](docs/virtax.md#the-management-channel)       | Runs commands and terminals in copies that have no network                                                                | [inspect.ts](controller/src/replay/inspect.ts)             |
+| [Labels](docs/virtax.md#labels)                                       | Marks each thing with the request that made it, so that it is found after a crash, and nothing foreign is deleted         | [operations.ts](controller/src/domain/operations.ts)       |
+
 ## Product demonstration
 
 | Time   | What to do                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -64,6 +116,7 @@ After the machine of the recorded job was deleted, a copy of it still had the sa
 | 2 min  | **Look inside a failed job.** The [walkthrough](https://midstep.midstep-host.boxd.sh/walkthrough) shows what was in the machine of a real GitHub job after it had failed, and what the failed step did when it ran again. No sign-in. It is a recording. The live site sleeps when nobody uses it, and wakes in a few seconds. If it does not open, [start the same pages on your computer](#look-at-it-without-a-cluster) |
 | 1 min  | **Compare it with GitHub.** [This job](https://github.com/TheWeirdDee/midstep/actions/runs/52780285988/job/163367164075) failed on purpose. The hash, the process and the start time in its log are the ones in the walkthrough. GitHub shows logs only to people who are signed in there                                                                                                                                  |
 | 3 min  | **Watch the [video](https://youtu.be/t3sHB9mVunk)**: 2 minutes 16 seconds, with a voice. A real job of [another repository](https://github.com/TheWeirdDee/shop-example) on the live server, from the failure to a replay with the fix. Also [as a file](https://github.com/TheWeirdDee/midstep/releases/download/v0.3.0/midstep-demo.mp4), with subtitles                                                                 |
+| 1 min  | **See a search for a flaky moment**, [on the start page](https://midstep.midstep-host.boxd.sh/#flaky), and [every search that we recorded](https://midstep.midstep-host.boxd.sh/report#searches), the five wrong answers too                                                                                                                                                                                               |
 | 5 min  | **Read [what we found in virtax](docs/cold-copies.md)**: why a copy can fail where the original passes, and the patch that changes it                                                                                                                                                                                                                                                                                      |
 | 5 min  | **Read [how it uses virtax](docs/virtax.md)**: each call, what it is for, what happens when it fails, and the check that shows it                                                                                                                                                                                                                                                                                          |
 | 5 min  | **Run the same pages yourself**, from the evidence in this repository and [without a cluster](#look-at-it-without-a-cluster). This also works when the live site is off                                                                                                                                                                                                                                                    |
@@ -114,21 +167,6 @@ The new part is the pause around a step that rules this out:
 - **Every request to virtax is written down before it is sent**, and its number travels as a label. After a lost answer or a crash the controller finds what it made, and does not make it twice.
 
 [A set of scripts](fixtures/negative) tries to get past the network limits from inside a copy, and [tests](docs/architecture.md#what-is-promised-and-where-to-check-it) stand behind each promise. [The hard part](docs/virtax.md#the-hard-part) has the reasons one by one.
-
-## How Midstep uses virtax
-
-Midstep is not an application that happens to run on a virtual machine. It works on the machines themselves, through virtax's SDK 0.1.21, and without these parts of virtax there would be nothing to show:
-
-| Part of virtax                                                        | What Midstep does with it                                                                                                 | Where                                                      |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| [Points of a running machine](docs/virtax.md#points)                  | Takes one before each step and one after a failure, and lets the step go on only when the point is ready                  | [checkpoints.ts](controller/src/checkpoint/checkpoints.ts) |
-| [Memory in a point](docs/virtax.md#memory-in-a-point)                 | Has the same Postgres server and the same processes in the copy, not restarted                                            | [driver.ts](bench/src/driver.ts) checks it                 |
-| [Machines from a point](docs/virtax.md#machines-from-a-point)         | Starts each copy with disks and a network of its own                                                                      | [forks.ts](controller/src/replay/forks.ts)                 |
-| [Machines from OCI images](docs/virtax.md#machines-from-an-oci-image) | Boots GitHub's runner, one new machine for each job, from a copy of the imported image                                    | [jobs.ts](controller/src/queue/jobs.ts)                    |
-| [Host services](docs/virtax.md#host-services)                         | Runs the broker next to the machines. It asks the worker which machine is calling, so a copy cannot pass for the original | [broker.ts](services/host/src/broker.ts)                   |
-| [Egress rules](docs/virtax.md#egress-rules)                           | Gives a copy no way out from its first instruction, and keeps a job out of private networks                               | [egress.ts](controller/src/virtax/egress.ts)               |
-| [The management channel](docs/virtax.md#the-management-channel)       | Runs commands and terminals in copies that have no network                                                                | [inspect.ts](controller/src/replay/inspect.ts)             |
-| [Labels](docs/virtax.md#labels)                                       | Marks each thing with the request that made it, so that it is found after a crash, and nothing foreign is deleted         | [operations.ts](controller/src/domain/operations.ts)       |
 
 ## Architecture
 

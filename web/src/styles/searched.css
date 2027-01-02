@@ -1,0 +1,148 @@
+/* A search for the moment at which a run was lost, as a picture and as a list. */
+.run-picture {
+  margin: 1.5rem 0 0;
+}
+.run-picture svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-size: 13px;
+  fill: var(--soft);
+}
+.run-picture text {
+  font-family: var(--mono);
+  /* A line behind a number does not go through it. */
+  paint-order: stroke;
+  stroke: var(--ground);
+  stroke-width: 4px;
+}
+.run-picture .way {
+  stroke: var(--soft);
+  stroke-width: 2;
+  stroke-dasharray: 6 5;
+}
+.run-picture .floor {
+  stroke: var(--line);
+}
+.run-picture .diamond {
+  fill: var(--ground);
+  stroke: var(--soft);
+  stroke-width: 1.5;
+}
+.run-picture .diamond.kept {
+  fill: var(--ink);
+  stroke: var(--ink);
+}
+.run-picture .end {
+  fill: none;
+  stroke: var(--signal);
+  stroke-width: 2.5;
+}
+.run-picture .passed {
+  fill: var(--pass);
+}
+.run-picture .failed {
+  fill: var(--ground);
+  stroke: var(--signal);
+  stroke-width: 1.5;
+}
+.run-picture .band rect {
+  fill: var(--signal-soft);
+}
+.run-picture .band path {
+  stroke: var(--ink);
+}
+.run-picture .band text,
+.run-picture .edge {
+  fill: var(--ink);
+}
+.run-picture figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+.run-picture figcaption > span::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 0.5rem;
+  border: 1.5px solid var(--signal);
+}
+.run-picture figcaption > .passed::before {
+  border-color: var(--pass);
+  background: var(--pass);
+}
+.run-picture figcaption > .capture::before {
+  border-color: var(--ink);
+  background: var(--ink);
+  rotate: 45deg;
+}
+/* Read from top to bottom, along the line of the run. On a phone this is the picture. */
+.tried {
+  list-style: none;
+  margin: 1.5rem 0 0;
+  padding: 0;
+}
+.tried > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 0 1rem;
+  padding: 0.5rem 0 0.5rem 1.75rem;
+}
+.tried > li::before {
+  content: '';
+  position: absolute;
+  left: 0.5rem;
+  top: 0;
+  bottom: 0;
+  border-left: 2px dashed var(--soft);
+}
+.tried > :first-child::before {
+  top: 1.1rem;
+}
+.tried > :is(.rest, :last-child)::before {
+  bottom: auto;
+  height: 1.1rem;
+}
+.tried > .rest::before {
+  display: none;
+}
+.tried .at {
+  font-family: var(--mono);
+  font-size: 0.875rem;
+  line-height: 1.6rem;
+}
+.tried > li:not(.between, .done, .rest) > .at::before {
+  content: '';
+  position: absolute;
+  left: calc(0.5rem - 4px);
+  top: 0.95rem;
+  width: 10px;
+  height: 10px;
+  background: var(--ink);
+  rotate: 45deg;
+}
+.tried .split {
+  margin: 0.45rem 0 0.25rem;
+}
+.tried > .between {
+  background: var(--signal-soft);
+}
+.tried > .between > strong {
+  grid-column: 1 / -1;
+}
+.tried > .rest {
+  display: block;
+}
+@media (max-width: 46rem) {
+  .run-picture {
+    display: none;
+  }
+  .tried > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

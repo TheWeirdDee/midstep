@@ -43,6 +43,19 @@ Only jobs that meet all of these are taken:
 
 GitHub gives a waiting runner to any queued job with the same labels. The runner therefore checks the event itself before the first step and gives up a job started in any other way. The controller also removes the machine when it hears of such a job.
 
+## For a search for the moment
+
+A [search for the moment](onset.md) at which a flaky step was lost takes more than a replay does:
+
+| Step                                                              | Can be searched                                                                            |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| A covered step that failed, and can run again without a network   | Yes                                                                                        |
+| One that decides by chance, or by which of two processes is first | Yes. A very narrow race can be decided by [the memory of the copy](cold-copies.md) instead |
+| One that fails every time                                         | Yes, and the answer says that no copy passed                                               |
+| One that failed because of the network, or of the time of day     | No. A copy has no network, and each runs at a time of its own                              |
+
+It has been tried on a cluster with steps that were made for it. A search for a step of a real GitHub job has not been recorded.
+
 ## Differences from `shell: bash`
 
 - Each covered step waits for its point.

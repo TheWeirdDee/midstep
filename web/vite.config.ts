@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
-import { comparison, evidenceReport, publicRun, walkthrough } from '@midstep/contract';
+import { comparison, evidenceReport, onsetVerdict, publicRun, walkthrough, type OnsetVerdict } from '@midstep/contract';
 import react from '@vitejs/plugin-react';
 import { Marked } from 'marked';
 import { defineConfig, type Plugin } from 'vite';
@@ -114,6 +114,99 @@ function recording(): Plugin {
   };
 }
 
+interface RecordedSearch {
+  readonly startedAt: string;
+  readonly step: { readonly name: string };
+  readonly verdict: OnsetVerdict;
+  readonly words: { readonly headline: string };
+  readonly truth: { readonly atMs: number } | null;
+  readonly recordings: readonly {
+    readonly exitCode: number | null;
+    readonly runMs: number;
+    readonly captures: readonly { readonly ordinal: number; readonly atMs: number; readonly readyMs: number }[];
+  }[];
+  readonly runs: readonly { readonly kind: string; readonly capture: number | null; readonly state: string }[];
+}
+interface RecordedRace {
+  readonly offsetUs: number;
+  readonly summary: Record<
+    'uncaptured' | 'copies',
+    { readonly passed: number; readonly of: number; readonly first: { readonly median: number } }
+  >;
+}
+
+/** Whether the answer of a search holds what its step noted for itself. The two steps without chance have one right answer. */
+function right({ step, verdict, truth }: RecordedSearch): boolean {
+  if (step.name === 'always-fails') return verdict.kind === 'never';
+  if (step.name === 'always-passes') return verdict.kind === 'did_not_return';
+  if (verdict.kind !== 'between' || verdict.last === null || truth === null) return false;
+  return verdict.last.atMs <= truth.atMs && truth.atMs <= (verdict.first?.untilMs ?? verdict.endMs ?? 0);
+}
+
+/** The searches whose answer is known, and the copies against their original, from results/onset and results/cold. */
+function searches(): Plugin {
+  const NAME = 'virtual:searches';
+  const results = join(import.meta.dirname, '..', 'results');
+  const read = <T>(path: string): T => JSON.parse(readFileSync(join(results, path), 'utf8')) as T;
+  return {
+    name: 'midstep-searches',
+    resolveId: (id) => (id === NAME ? `\0${NAME}` : null),
+    load(id) {
+      if (id !== `\0${NAME}`) return null;
+      const all = readdirSync(join(results, 'onset'))
+        .filter((file) => file.endsWith('.json'))
+        .map((file) => {
+          const search = read<RecordedSearch>(`onset/${file}`);
+          // The first three were written before the answer had all of its fields, so only these are taken.
+          const { verdict } = search;
+          const where = file.startsWith('race-released') ? 'released' : file.startsWith('race-patched') ? 'patched' : 'live';
+          return {
+            file,
+            where,
+            step: search.step.name,
+            headline: search.words.headline,
+            trueMs: search.truth?.atMs ?? null,
+            last: verdict.last,
+            first: verdict.first,
+            plain: verdict.control,
+            right: right(search),
+          };
+        });
+      const draw = read<RecordedSearch>('onset/draw.json');
+      const failed = draw.recordings.at(-1)!;
+      const count = (capture: number, state: string) =>
+        draw.runs.filter((run) => run.kind === 'copy' && run.capture === capture && run.state === state).length;
+      const shown = {
+        at: draw.startedAt,
+        endMs: failed.runMs,
+        exitCode: failed.exitCode,
+        trueMs: draw.truth!.atMs,
+        verdict: onsetVerdict.parse(draw.verdict),
+        control: { ...onsetVerdict.parse(draw.verdict).control, running: 0 },
+        moments: failed.captures.map(({ ordinal, atMs, readyMs }) => ({
+          ordinal,
+          atMs,
+          readyMs,
+          passed: count(ordinal, 'passed'),
+          failed: count(ordinal, 'command_failed'),
+          infra: 0,
+          running: 0,
+        })),
+      };
+      const cold = ['live', 'released', 'patched'].map((where) => {
+        const { summary } = read<{ races: RecordedRace[] }>(`cold/${where}.json`).races.find((race) => race.offsetUs === 3000)!;
+        const side = (of: 'uncaptured' | 'copies') => ({
+          passed: summary[of].passed,
+          of: summary[of].of,
+          firstMs: summary[of].first.median,
+        });
+        return { where, original: side('uncaptured'), copies: side('copies') };
+      });
+      return { code: `export default ${JSON.stringify({ all, shown, cold })}`, moduleType: 'js' };
+    },
+  };
+}
+
 /**
  * Asks for the two fonts of every page together with the script. Otherwise a browser learns of them when the page is
  * laid out, does that once with a font of the system and then again, and a slow phone needs seconds for the first.
@@ -162,7 +255,7 @@ function compressed(): Plugin {
 
 export default defineConfig({
   root: import.meta.dirname,
-  plugins: [react(), docs(), recording(), fonts(), compressed()],
+  plugins: [react(), docs(), recording(), searches(), fonts(), compressed()],
   // The page's policy allows no data: fonts or inline scripts, so nothing is inlined.
   build: { assetsInlineLimit: 0, modulePreload: { polyfill: false } },
   server: {

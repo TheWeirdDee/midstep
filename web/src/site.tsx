@@ -59,6 +59,7 @@ function Top() {
           Menu
         </button>
         <nav aria-label="Main" id="links" className={open ? 'open' : undefined}>
+          <Link to="/#virtax">Why virtax</Link>
           <Link to="/#how-it-works">How it works</Link>
           <NavLink to="/report">Evidence</NavLink>
           <NavLink to="/docs">Docs</NavLink>

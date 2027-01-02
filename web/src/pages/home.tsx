@@ -1,3 +1,4 @@
+import { atSeconds, completedOf } from '@midstep/contract/moment';
 import { startTransition, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import workflow from '../../../.github/workflows/midstep-demo.yml?raw';
@@ -6,6 +7,8 @@ import { brief, SOURCE } from '../format.ts';
 import { Flow } from '../home/flow.tsx';
 import { Moments } from '../home/moments.tsx';
 import { Specimen } from '../home/specimen.tsx';
+import { Cold, cold, rightOf, shown as search } from '../known.tsx';
+import { Picture, Tried } from '../searched.tsx';
 import { useStatus } from '../session.tsx';
 import { bad, check, compared, median, orders, packets, passed, recording, stat } from '../recording.ts';
 import { Copy, Output, Source, Table, useTitle } from '../ui.tsx';
@@ -54,7 +57,8 @@ export default function Home() {
             </h1>
             <p className="lead">
               Midstep preserves the runtime state of supported GitHub Actions shell steps on virtax. Inspect the failed environment, test a
-              source fix, and replay just the failing step in an isolated copy.
+              source fix, and replay just the failing step in an isolated copy. If the step is flaky, find the moment at which the run was
+              lost.
             </p>
             <div className="actions">
               {live && (
@@ -69,7 +73,9 @@ export default function Home() {
                 View source
               </a>
             </div>
-            <p className="muted">Open source · Built on virtax</p>
+            <p className="muted">
+              Open source · <Link to="/#virtax">Built on virtax</Link>, and <Link to="/#finding">we found a flaw in it</Link>
+            </p>
           </div>
           <Specimen />
         </div>
@@ -83,12 +89,17 @@ export default function Home() {
 function Rest() {
   return (
     <>
+      <Problem />
       <Lost />
+      <Finding />
+      <Why />
 
       <section aria-labelledby="workflow" className="wrap">
         <h2 id="workflow">From failed test to reproducible experiment.</h2>
         <Moments />
       </section>
+
+      <Flaky />
 
       <section aria-labelledby="how-it-works" className="deep">
         <div className="wrap">
@@ -109,10 +120,10 @@ function Rest() {
               </p>
             </div>
             <div>
-              <h3>A copy never goes on</h3>
+              <h3>A copied runner never goes on</h3>
               <p>
-                It starts with every way out denied, and the broker tells it to hold. In the recorded run the copies sent {packets} packets,
-                and none got past the server.
+                A copy starts with every way out denied, and the broker tells it to hold. At most the one step that you asked for runs in
+                it, without the runner. In the recorded run the copies sent {packets} packets, and none got past the server.
               </p>
             </div>
             <div>
@@ -147,6 +158,186 @@ function Rest() {
         </div>
       </section>
     </>
+  );
+}
+
+const FLAKY = 'https://testing.googleblog.com/2016/05/flaky-tests-at-google-and-how-we.html';
+const HOSTED = 'https://docs.github.com/en/actions/how-tos/manage-runners/github-hosted-runners/use-github-hosted-runners';
+const INSTEAD = [
+  ['You read the log.', 'It says what failed. It does not say why.'],
+  ['You run the test on your computer.', 'It passes. Your computer is not that machine.'],
+  ['You print more, push, and wait for the whole job again.', 'A new machine, built from nothing, to ask one question.'],
+  ['This time it passes.', 'The bug did not go away. The chance to look at it did.'],
+  ['You press “Re-run” until it is green, and merge.', 'The bug ships. It will be back.'],
+] as const;
+
+/** What a failed test costs without Midstep. */
+function Problem() {
+  return (
+    <section aria-labelledby="problem" className="wrap problem">
+      <header className="head">
+        <h2 id="problem">
+          <span>The test failed.</span> <span>The machine that knew why is gone.</span>
+        </h2>
+        <p>
+          The row that was wrong. The process that hung. The value that was only ever in memory. GitHub{' '}
+          <a href={HOSTED}>removes its machine</a> when the job ends, and all of that goes with it. You are left with a log, and a log has
+          only what somebody thought of printing before anything was wrong.
+        </p>
+      </header>
+      <div className="instead">
+        <ol aria-label="What is done instead">
+          {INSTEAD.map(([what, then]) => (
+            <li key={what}>
+              <strong>{what}</strong> {then}
+            </li>
+          ))}
+        </ol>
+        <div>
+          <dl>
+            <div>
+              <dt>of the changes from pass to fail in Google’s CI involved a flaky test</dt>
+              <dd>84%</dd>
+            </div>
+            <div>
+              <dt>of Google’s tests were flaky to some degree</dt>
+              <dd>~16%</dd>
+            </div>
+          </dl>
+          <blockquote cite={FLAKY}>“It is quite common to ignore legitimate failures in flaky tests.”</blockquote>
+          <p className="muted">
+            <a href={FLAKY}>Google Testing Blog</a>, May 2016
+          </p>
+        </div>
+      </div>
+      <p className="turn">
+        A re-run is another machine. So is your laptop. A cache brings back files, and a core dump one process. To know why, you need{' '}
+        <strong>that machine, at that moment, as often as you like.</strong>
+      </p>
+    </section>
+  );
+}
+
+/** What was found in virtax, with the original, the copy and the changed copy side by side. */
+function Finding() {
+  const [live, , patched] = cold;
+  const [before, after] = [rightOf('released'), rightOf('patched')];
+  return (
+    <section aria-labelledby="finding" className="wrap aside finding">
+      <header>
+        <h2 id="finding">We found a flaw in virtax’s copies, and wrote a patch.</h2>
+        <p>
+          A race between two processes was won {live!.original.passed} of {live!.original.of} times in the original machine, and{' '}
+          {live!.copies.passed} of {live!.copies.of} times in copies of it. virtax fetches a copy’s memory when something first touches it,
+          and that takes long enough to change who wins. The failure looks real.
+        </p>
+        <p>
+          We changed virtax so that the memory is there before the copy runs. In our lab, copies then won {patched!.copies.passed} of{' '}
+          {patched!.copies.of}. Searches for the known moment of a flaky failure went from {before.right} of {before.of} right to{' '}
+          {after.right} of {after.of}.
+        </p>
+        <p>
+          <Link to="/docs/cold-copies">The whole story</Link> · <a href={`${SOURCE}/tree/main/patches/virtax-settle`}>The patch</a> ·{' '}
+          <Link to="/report#copies">The evidence</Link>
+        </p>
+      </header>
+      <div>
+        <Cold times />
+        <p className="muted">
+          The patch has a price. In the lab, making a copy took 2.4 s with it instead of 15 ms, and each copy needed 168 MiB that copies
+          otherwise share. It is for virtax 0.1.30 and has run only in our lab, a virtual machine inside our server. This site runs virtax
+          as released. Shown for this race on nested virtual machines, and not measured on bare metal.
+        </p>
+        <p className="muted">
+          <code>npm run cold-copies</code> checks it on your own cluster.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+const NEEDS = [
+  [
+    'Keep a running machine as it is at one moment',
+    'Points, which hold the disk and the memory while the machine goes on',
+    'The database and the processes are gone with the runner',
+  ],
+  [
+    'Run a step again from that moment, many times',
+    'Machines from a point, each with disks and a network of its own',
+    'Every attempt builds the environment anew, and may not get the same one',
+  ],
+  [
+    'Tell the original from its copies',
+    'Host services, which ask the worker and not the machine who is calling',
+    'A copied runner goes on, and the step runs twice',
+  ],
+  [
+    'Keep a copy from reaching anybody',
+    'Egress rules that are part of the request that makes the machine',
+    'A copy can act before a rule is in place',
+  ],
+  [
+    'Look into a machine that has no network',
+    'A management channel for commands and terminals',
+    'The copy needs a way in, and then has a way out',
+  ],
+] as const;
+
+function Why() {
+  return (
+    <section aria-labelledby="virtax" className="wrap">
+      <header className="head">
+        <h2 id="virtax">Why virtax?</h2>
+        <p>
+          A cache brings back files. Midstep has to bring back a machine that was running, as often as it is asked, and make sure that no
+          copy acts as if it were the original. Take virtax away, and what remains is a list of job names.
+        </p>
+      </header>
+      <Table name="What Midstep needs virtax for" head={['Midstep has to', 'virtax has', 'Without it']}>
+        {NEEDS.map(([need, has, without]) => (
+          <tr key={need}>
+            <th scope="row">{need}</th>
+            <td>{has}</td>
+            <td className="no">{without}</td>
+          </tr>
+        ))}
+      </Table>
+      <p>
+        <Link to="/docs/virtax">How Midstep uses virtax, call by call</Link>
+      </p>
+    </section>
+  );
+}
+
+/** A search for the moment at which a run was lost, as it was recorded. */
+function Flaky() {
+  const { last, first } = search.verdict!;
+  return (
+    <section aria-labelledby="flaky" className="wrap flaky">
+      <header className="head">
+        <h2 id="flaky">When did the flaky test go wrong?</h2>
+        <p>
+          A flaky step is often lost long before it fails. Midstep captures it again and again while it runs, until a run fails. Then it
+          starts copies of those moments and lets each run to its end. While some still pass, nothing was lost yet.
+        </p>
+      </header>
+      <Picture search={search} endMs={search.endMs} exitCode={search.exitCode} />
+      <p>
+        This run failed at {atSeconds(search.endMs)}. From {atSeconds(last!.atMs)}, {last!.passed} of {completedOf(last!)} copies still
+        passed. From {atSeconds(first!.atMs)}, {first!.passed} of {completedOf(first!)} did. The step had noted for itself that it was
+        decided at {atSeconds(search.trueMs)}, which the search is not told.
+      </p>
+      <details>
+        <summary>Every moment that was tried</summary>
+        <Tried search={search} endMs={search.endMs} exitCode={search.exitCode} />
+      </details>
+      <p className="muted">
+        Recorded on our server on {day(search.at)}, with a step that we made for this and no GitHub job. An owner starts a search in the
+        console. It says when, and lists what changed then. It does not say why.{' '}
+        <Link to="/docs/onset">How it works, and what it cannot say</Link> · <Link to="/report#searches">Every search</Link>
+      </p>
+    </section>
   );
 }
 

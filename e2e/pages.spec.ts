@@ -24,6 +24,8 @@ const PUBLIC = [
     'benchmarks',
     'capabilities',
     'architecture',
+    'onset',
+    'cold-copies',
   ].map((name) => `/docs/${name}`),
   '/no/such/page',
 ];
@@ -245,6 +247,33 @@ test('when a part of the site cannot be loaded, the rest of it still works', asy
   await page.unroute('**/assets/report-*.js');
   await page.getByRole('button', { name: 'Load it again' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Evidence' })).toBeVisible();
+});
+
+test('the start page and the evidence show the searches as they were recorded, the wrong ones too', async ({ page }) => {
+  const read = (file: string) => JSON.parse(readFileSync(`results/${file}`, 'utf8')) as { verdict: { last: Side; first: Side } };
+  interface Side {
+    passed: number;
+    failed: number;
+  }
+  const { last, first } = read('onset/draw.json').verdict;
+  await page.goto('/');
+  const finding = page.getByRole('region', { name: 'We found a flaw in virtax’s copies, and wrote a patch.' });
+  await expect(finding.getByRole('row', { name: /as released/ })).toHaveCount(2);
+  await expect(finding.getByRole('row', { name: /Our lab, with our patch/ })).toContainText('24 of 24');
+  await expect(page.getByRole('region', { name: 'Why virtax?' }).getByRole('row')).toHaveCount(6);
+  const flaky = page.getByRole('region', { name: 'When did the flaky test go wrong?' });
+  await expect(flaky).toContainText(`${last.passed} of ${last.passed + last.failed} copies still passed`);
+  await expect(flaky).toContainText(`${first.passed} of ${first.passed + first.failed} did`);
+  await flaky.getByText('Every moment that was tried').click();
+  await expect(flaky.getByRole('list', { name: 'Moments of the recorded run' })).toContainText('The pass was lost in here');
+  await holds(page);
+  await flaky.getByRole('link', { name: 'Every search' }).click();
+  const searches = page.getByRole('region', { name: 'Searches for a moment that is known', exact: true });
+  await expect(searches).toContainText('right 7 of 7 times on our server');
+  await expect(searches.getByRole('table')).toHaveCount(4);
+  await expect(searches.getByText('No', { exact: true })).toHaveCount(5);
+  await expect(searches.getByRole('row', { name: /with our patch/ })).toContainText('24 of 24');
+  await holds(page);
 });
 
 test('without a recorded run the pages say so', async ({ page }) => {

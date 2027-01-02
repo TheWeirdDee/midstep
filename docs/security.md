@@ -44,7 +44,7 @@ Somebody who wants to can use these limits up, and then others read "try again i
 1. The deny rule is part of the request that creates the machine.
 2. The machine is read back and compared before use.
 3. The host broker, which a copy can still reach, answers `hold` to every machine that is not labelled as an original.
-4. Every program of the copied runner is ended before an owner gets access, and so is the step shell that was waiting in it. If one is still alive after that, the copy is removed.
+4. Every program of the copied runner is ended before an owner gets access, and so is the step shell that was waiting in it. If one is still alive after that, the copy is removed. In a [search for a moment](onset.md) the recorded step does go on in a copy. That is a copy of a copy: the runner was ended in the first one before the step began there, and each further one is checked for that, and for its network, before its result counts.
 5. Inspection and replay stay off until `make judge` has tried IPv4, IPv6, DNS, the metadata address, the gateway and the original from inside a copy on this cluster's build, and all of them failed. No setting turns this off.
 
 A machine that is started a second time, as after a power cut, never becomes a runner again: it finds the mark of its first start and stops.

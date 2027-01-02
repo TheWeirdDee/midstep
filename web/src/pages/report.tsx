@@ -1,8 +1,11 @@
 import type { EvidenceReport, PublicResults } from '@midstep/contract';
+import { Fragment } from 'react';
+import { Link } from 'react-router';
 import { useLoad } from '../api.ts';
 import { githubUrl, SOURCE } from '../format.ts';
 import { Compared, Host, Measures } from '../measures.tsx';
 import { Capabilities } from '../capabilities.tsx';
+import { Cold, Known, rightOf, WHERE } from '../known.tsx';
 import { Records } from '../records.tsx';
 import { Loading, Mark, Page, Problem, Table } from '../ui.tsx';
 
@@ -70,6 +73,39 @@ function RealJob({ report }: { report: EvidenceReport }) {
   );
 }
 
+/**
+ * Searches for the moment at which a step was lost, where that moment is known. These are the project's own records, built
+ * into the page, and not what this installation has measured.
+ */
+function Searches() {
+  const [live, released, patched] = (['live', 'released', 'patched'] as const).map(rightOf);
+  return (
+    <section aria-labelledby="searches">
+      <h2 id="searches">Searches for a moment that is known</h2>
+      <p>
+        Each step here notes for itself when it was decided, and the <Link to="/docs/onset">search</Link> does not see that note. Its answer
+        was right {live!.right} of {live!.of} times on our server. In our lab it was right {released!.right} of {released!.of} times on
+        virtax as released, and {patched!.right} of {patched!.of} with our patch. These are the project’s records of 2 January 2027, made
+        with planted steps and without GitHub.
+      </p>
+      {(['live', 'released', 'patched'] as const).map((where) => (
+        <Fragment key={where}>
+          <h3>{WHERE[where]}</h3>
+          <Known where={where} />
+        </Fragment>
+      ))}
+      <Raw of="onset" />
+      <h3 id="copies">Copies against the original</h3>
+      <p>
+        Why the lab’s answers were wrong: a copy starts with memory that is not there yet, and that alone decides a narrow race. The first
+        process here starts 3 ms before the second and should always win. <Link to="/docs/cold-copies">The whole story</Link>
+      </p>
+      <Cold times />
+      <Raw of="cold" />
+    </section>
+  );
+}
+
 export default function Report() {
   const results = useLoad<PublicResults>('/api/public/results');
   const report = results.data?.report;
@@ -109,6 +145,7 @@ export default function Report() {
           </section>
         </>
       )}
+      <Searches />
       {results.data !== null && (
         <section aria-labelledby="records">
           <h2 id="records">Every recorded run</h2>
