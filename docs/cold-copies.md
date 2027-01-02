@@ -12,7 +12,7 @@ Two processes wait for the same moment. Then each reads a number, works for less
 
 We ran this in a machine that was never captured. Then we captured one run of it about 2.8 seconds before the two processes wake up, and started 24 copies of that one point.
 
-<img src="images/cold-copies.png" width="760" alt="Each run is one mark. Live server, virtax as released: the original passed 24 of 24, the first process was done after 0.5 ms. Copies of it passed 0 of 24, after 14 ms. Lab, virtax 0.1.30: the original passed 24 of 24, after 0.7 ms. Copies with virtax as released passed 0 of 24, after 76 ms. Copies with our patch passed 24 of 24, after 0.6 ms.">
+<img src="images/cold-copies.png" width="920" alt="Each run is one mark. Live server, virtax as released: the original passed 24 of 24, the first process was done after 0.5 ms. Copies of it passed 0 of 24, after 14 ms. Lab, virtax 0.1.30: the original passed 24 of 24, after 0.7 ms. Copies with virtax as released passed 0 of 24, after 76 ms. Copies with our patch passed 24 of 24, after 0.6 ms.">
 
 | Where                                               | Gap    | Never captured | Copies       | First process done, never captured | First process done, copies |
 | --------------------------------------------------- | ------ | -------------- | ------------ | ---------------------------------- | -------------------------- |

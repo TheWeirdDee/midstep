@@ -152,6 +152,7 @@ Every machine, disk, network and point gets these four in the request that makes
 
 These are not in our code by plan. Each came out of a live run or a test, and each has a line there that deals with it.
 
+- **A copy is slower than its original at first, and that can change what happens in it.** Its memory is fetched page by page when it is first touched. For looking into a failure, or for running a step again from the start, this is a few milliseconds that nobody notices. It decides a race that is open at the moment of the capture. [Copies that do not behave like the original](cold-copies.md) shows it, and the change to virtax that removes it.
 - **The frozen disks of a point carry the labels of the disks they were taken from.** Who looks for a lost disk by its label can find a frozen one instead, or delete a point's disk as an orphan. Midstep leaves them out of its lists.
 - **After a restart of the server, virtax starts the machines again that were running.** For a web server this is right. A CI runner would come back with a registration that is used up, and hold its place for half an hour.
 - **A machine without egress can still ask virtax's name server.** We saw the questions arrive on the worker, get the answer "no such name", and go no further.
