@@ -88,10 +88,11 @@ case ${1-} in
     # Their birth is asked of `stat`, because the `find` of Debian 12 does not know it.
     # A large disk takes longer than there is time for. So the step's own directory and /tmp come first, what is in them
     # is not looked at again on the way through the rest, and a list that was cut short says so.
+    # Each name is written at once: what `find` still keeps to itself is lost when its time is up.
     work=$(cat "$track/cwd" 2>/dev/null)
     [[ $work == /* && -d $work ]] || work=/tmp
     [[ $work == / ]] || work=${work%/}
-    timeout 20 find "$work" /tmp / \( -path /proc -o -path /sys -o -path /dev -o -path "$state" -o -path "$home" \) -prune -o \
+    timeout 20 stdbuf -o0 find "$work" /tmp / \( -path /proc -o -path /sys -o -path /dev -o -path "$state" -o -path "$home" \) -prune -o \
       -newer "$track/began" \( -type f -o -type d -o -type l -o -type p -o -type s \) -printf '%H\0%p\0' 2>/dev/null |
       perl -0 -e '
         my ($work, %seen) = shift;

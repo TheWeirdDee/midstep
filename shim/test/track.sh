@@ -43,6 +43,7 @@ X
 said=$("$track" start --step 1 --timeout 30)
 check 'a step is started and not waited for' has "$said" 'at='
 check 'which says nothing about its end yet' lacks "$said" result
+sleep 0.3 # until it has come to its first sleep
 early=$(scene)
 check 'a step runs once in a machine' eval '! "$track" start --step 1 --timeout 30 2>/dev/null'
 said=$("$track" wait 20)
@@ -56,9 +57,12 @@ check 'the files of the tracker are left out' lacks "$late" "$state/"
 born=$(grep "^file $work/made" <<<"$late" | cut -f4)
 check 'with the time that it was made at' has "$born" "$(date +%s | cut -c1-6)"
 check 'and is listed once' [ "$(grep -c "^file $work/made" <<<"$late")" = 1 ]
-sed -i 's/timeout 20 find/timeout 0.001 find/' "$track"
+# A disk that nobody gets through in the time that there is, and with nothing new on it that would push out the names
+# that were found before.
+sed -i 's/timeout 20 /timeout 2 /; s#"$work" /tmp / #"$work" /tmp $(yes /usr 2>/dev/null | head -n 20000) #' "$track"
 said=$("$track" show | tr '\0' '\n')
 check 'a list that was cut short says so' eval 'grep -qx cut <<<"$said" && grep -q ^end <<<"$said"'
+check 'and still has what the step made' has "$(scene)" "file $work/made"
 
 machine held <<'X'
 for i in $(seq 100); do echo "$i" >n; sleep 0.05; done
@@ -109,7 +113,8 @@ churn unsafe
 sed -i "s/kill('STOP', \$_)/1/; s/^sub still {/sub still { return 1;/" "$settle"
 "$track" start --step 1 --timeout 60 >/dev/null 2>&1
 sleep 1
-for _ in $(seq 20); do "$settle" >/dev/null; done
+# For as long as the step runs: which of the writes hits one of the step's own is chance.
+while lacks "$("$track" look)" result; do "$settle" >/dev/null; done
 check 'without the stop the same test does see lost writes' lacks "$("$track" wait 60)" 'exit=0 '
 
 exit "$bad"
