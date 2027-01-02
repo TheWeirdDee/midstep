@@ -178,8 +178,8 @@ export function table(routes: readonly Route[], answer: Answer): string[] {
       const problems = wrong(lost.copy);
       lines.push(
         problems.length === 0
-          ? `  ${lost.worker} was taken away, with the original on it. Copies still opened on ${route.to}, and the step failed there in the same way.`
-          : `  ${lost.worker} was taken away. Of a copy on ${route.to}: ${problems.join('; ')}.`,
+          ? `  Then ${lost.worker} was taken away after one more failure, before anything was copied. That machine opened on ${route.to} all the same, and its step failed there in the same way.`
+          : `  Then ${lost.worker} was taken away. Of a copy on ${route.to}: ${problems.join('; ')}.`,
       );
     }
     lines.push('');

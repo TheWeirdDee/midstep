@@ -27,7 +27,7 @@ test at once. It needs a cluster with two workers, and no GitHub. Everything tha
   --copies N          copies on each worker for each way, 1 to 50 (5)
   --image REF         the image of the machine (the same Postgres image as npm run judge)
   --json FILE         writes down everything that was seen
-  --lose-with CMD     at the end, a shell command that takes the last way's first worker off the cluster
+  --lose-with CMD     at the end the step fails once more, and this shell command takes the worker that it was on away
   --back-with CMD     and the one that brings it back. Only on a cluster that is yours alone.
 
 Exit codes: 0 everything held, 1 something did not hold or something was left behind, 2 wrong usage,

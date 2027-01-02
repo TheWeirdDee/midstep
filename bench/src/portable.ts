@@ -22,7 +22,7 @@ export interface PortableRun {
   readonly routes: readonly { from: string; to: string }[];
   /** Copies on each of the two workers, for each route. Each has its memory and its database looked at, and another one the step run in it. */
   readonly copies: number;
-  /** Takes the worker of the original away, and gives it back. Done on the last route, after everything else. */
+  /** Takes the worker of the original away, and gives it back. Done at the end, for a failure that nothing was copied of yet. */
   readonly lose?: { readonly away: () => Promise<void>; readonly back: () => Promise<void> };
   readonly patienceMs?: number;
   readonly signal?: AbortSignal;
@@ -97,7 +97,8 @@ class Portable {
         for (const on of round % 2 === 1 ? [to, from] : [from, to]) copies.push(await this.#copy(original, on, round));
       }
       const apart = await this.#apart(original, to);
-      const lost = i === this.#o.routes.length - 1 && this.#o.lose !== undefined ? await this.#loseWorker(original, to) : null;
+      await this.#finish();
+      const lost = i === this.#o.routes.length - 1 && this.#o.lose !== undefined ? await this.#loseWorker(from, to) : null;
       routes.push({
         from,
         to,
@@ -107,8 +108,6 @@ class Portable {
         apart,
         lost,
       });
-      this.#finish();
-      await until('the end of the original', this.#patience, () => this.#r.ledger.used().machines === 0);
     }
     return routes;
   }
@@ -148,7 +147,7 @@ class Portable {
     const [before, after] = [points.find((p) => p.role === 'pre'), points.find((p) => p.role === 'failure')];
     if (before === undefined || after === undefined) throw new CheckFailed('the step has no two points that can be used');
     const state = { facts: await guest.facts(), boot };
-    this.#o.log(`the step failed on ${from} with exit code ${code}; starting copies on both workers`);
+    this.#o.log(`the step failed on ${from} with exit code ${code}`);
     return { from, guest, user, step, before, after, code, output, state, address: facts.nets[0]?.ip ?? '' };
   }
 
@@ -205,10 +204,13 @@ class Portable {
     });
   }
 
-  /** The worker where the step failed is taken away, with the original machine on it. What is left is the points. */
-  async #loseWorker(original: Original, to: string): Promise<Lost> {
+  /**
+   * A step fails once more, and then its worker is taken away with the machine on it. No copy of that failure was opened
+   * before, so the other worker has nothing of it. What is left are the points, in the storage that the workers share.
+   */
+  async #loseWorker(from: string, to: string): Promise<Lost> {
     const { port } = this.#r;
-    const { from } = original;
+    const original = await this.#fail(from);
     this.#o.log(`taking ${from} away`);
     const began = performance.now();
     const gone = async () => (await port.cluster()).nodes.every((node) => node.name !== from || !node.open);
@@ -255,7 +257,12 @@ class Portable {
     }
   }
 
-  #finish(): void {
+  async #finish(): Promise<void> {
+    this.#letGo();
+    await until('the end of the original', this.#patience, () => this.#r.ledger.used().machines === 0);
+  }
+
+  #letGo(): void {
     const { jobs, db, clock } = this.#r;
     for (const id of this.#jobs.splice(0)) {
       jobs.finish(id, 'failed', null, clock.now());
@@ -269,7 +276,7 @@ class Portable {
 
   async clean(): Promise<boolean> {
     const { resources, ledger, forks, port } = this.#r;
-    this.#finish();
+    this.#letGo();
     for (const holder of this.#holders) {
       forks.close(holder);
       ledger.release(holder);

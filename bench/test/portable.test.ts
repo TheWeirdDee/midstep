@@ -161,7 +161,9 @@ test('with the worker of the original gone, a copy opens on the one that is left
   expect(wrong(route!.lost!.copy)).toEqual([]);
   const answer = judge(routes);
   expect(answer.holds).toBe(true);
-  expect(table(routes, answer).join('\n')).toContain('worker-2 was taken away, with the original on it. Copies still opened on worker-1');
+  expect(table(routes, answer).join('\n')).toContain(
+    'Then worker-2 was taken away after one more failure, before anything was copied. That machine opened on worker-1',
+  );
   expect(clean).toBe(true);
 });
 
