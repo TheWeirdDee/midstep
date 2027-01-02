@@ -72,6 +72,27 @@ describe('the SDK adapter against the upstream fake', () => {
     expect(cluster.server.calls.some((call) => /SetEgress/.test(call.method))).toBe(false);
   });
 
+  test('a machine is made on the worker that was asked for, and says where it is', async () => {
+    const { machine, network, disk } = await boot();
+    expect((await port.machine(machine)).on).toBe('worker-1');
+    const point = await port.untilPointReady(await port.capture({ ...tag('op_pt'), machine }), soon());
+    const copy = await port.copyDisk({ ...tag('op_fdisk', 'fork'), disk: point.disks['boot']! }, soon());
+    const fork = await port.startFork({ ...tag('op_fork', 'fork'), point: point.id, network, disks: { boot: copy }, on: 'worker-2' });
+    expect((await port.machine(fork)).on).toBe('worker-2');
+    const own = await port.copyDisk({ ...tag('op_own'), disk }, soon());
+    const second = await port.bootMachine({ ...tag('op_b'), disk: own, network, cpus: 1, memoryMiB: 512, egress: 'none', on: 'worker-2' });
+    expect((await port.machine(second)).on).toBe('worker-2');
+  });
+
+  test('a worker that is kept out of placement is not open', async () => {
+    await client.node.exclude('worker-2');
+    const { nodes } = await port.cluster();
+    expect(nodes.filter((node) => node.worker).map(({ name, open }) => [name, open])).toEqual([
+      ['worker-1', true],
+      ['worker-2', false],
+    ]);
+  });
+
   test('a machine for a job is created with every private network closed to it, and read back as that', async () => {
     const network = await port.createNetwork(tag('op_net'));
     const disk = await port.importImage({ ...tag('op_disk'), reference: 'docker.io/library/busybox:1.37' }, soon());

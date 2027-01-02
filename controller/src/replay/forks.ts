@@ -19,6 +19,8 @@ export interface ForkOptions {
    * So only the mark of the first time is looked for. Isolation is checked as in every other copy.
    */
   readonly carriesStep?: boolean;
+  /** The worker that the copy has to be on. One that the cluster puts elsewhere is refused. */
+  readonly on?: string;
   /** Called as soon as the copy is known to be isolated and runs, before anything else happens in it. */
   readonly first?: (machine: string) => Promise<void>;
 }
@@ -48,7 +50,7 @@ export class Forks {
     holder: string,
     point: Pick<PointRow, 'provider_id'>,
     signal: AbortSignal,
-    { carriesStep = false, first }: ForkOptions = {},
+    { carriesStep = false, on, first }: ForkOptions = {},
   ): Promise<Fork> {
     if (point.provider_id === null) throw new ProviderError('missing', 'no-point', 'the point has no provider id');
     const source = await this.#port.point(point.provider_id);
@@ -63,9 +65,13 @@ export class Forks {
     }
     signal.throwIfAborted();
     const machine = await this.#ops.create(made('machine', 'machine'), (tag) =>
-      this.#port.startFork({ ...tag, point: source.id, network, disks }),
+      this.#port.startFork({ ...tag, point: source.id, network, disks, ...(on === undefined ? {} : { on }) }),
     );
-    assertIsolated(await this.#port.machine(machine), { source, network, disks });
+    const facts = await this.#port.machine(machine);
+    assertIsolated(facts, { source, network, disks });
+    if (on !== undefined && facts.on !== on) {
+      throw new ProviderError('conflict', 'wrong-worker', `the copy was asked for on ${on}, and it is on ${facts.on}`);
+    }
     await this.#port.untilRunning(machine, signal);
     await first?.(machine);
     const command = carriesStep ? ['/usr/bin/test', '-e', QUARANTINED] : [GUEST.quarantine];

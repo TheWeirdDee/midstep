@@ -85,6 +85,7 @@ export function simulateGuests(port: VirtaxPort, faults: Faults = {}, broker: Br
   const end = (memory: Memory, step: Step) => {
     step.question = null;
     memory.files[`/run/midstep/driver/${step.name}.ms`] = '30\n';
+    memory.files[`/run/midstep/driver/${step.name}.out`] = step.script.includes('assert-order.sh') ? '4|refund|-1250\n' : '';
     memory.files[`/run/midstep/driver/${step.name}.code`] = `${step.code}\n`;
   };
   const answered = (memory: Memory, step: Step, line: string) => {
@@ -153,6 +154,7 @@ export function simulateGuests(port: VirtaxPort, faults: Faults = {}, broker: Br
     if (shell.includes('type git')) return result('', faults.noGit === true ? 100 : 0);
     if (shell.includes('setup.sh')) {
       Object.assign(memory, { nonce: randomBytes(16).toString('hex'), keeper: '40:1234', postgres: '2026-12-25 10:00:00+00' });
+      memory.files['/proc/sys/kernel/random/boot_id'] = `${randomBytes(8).toString('hex')}\n`;
       const hash = createHash('sha256').update(memory.nonce).digest('hex');
       return result(`memory_sha256=${hash}\nkeeper=${memory.keeper}\npostgres_started=${memory.postgres}\n`);
     }

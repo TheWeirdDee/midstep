@@ -33,6 +33,13 @@ export const forCold = (config: Config): Config => ({
   infra: { ...config.infra, namespace: `${config.infra.namespace.slice(0, 26)}-cold` },
 });
 
+/** And so does the test of copies on another worker. */
+export const forPortable = (config: Config): Config => ({
+  ...config,
+  database: 'var/portable.db',
+  infra: { ...config.infra, namespace: `${config.infra.namespace.slice(0, 26)}-port` },
+});
+
 /** The approval of the owner comes before the first connection, for every command that makes something. */
 export async function cluster(config: Config): Promise<VirtaxPort> {
   const { infra } = config;

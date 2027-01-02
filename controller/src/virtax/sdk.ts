@@ -135,6 +135,11 @@ export function sdkPort(client: Client, namespace: string): VirtaxPort {
           nodes: nodes.map((node) => ({
             name: node.name,
             worker: node.kind === 'worker',
+            open:
+              node.kind === 'worker' &&
+              node.health !== 'dead' &&
+              node.placement !== 'excluded' &&
+              (node.membership ?? 'serving') === 'serving',
             architecture: 'architecture' in node && typeof node.architecture === 'string' ? node.architecture : null,
           })),
         };
@@ -167,6 +172,7 @@ export function sdkPort(client: Client, namespace: string): VirtaxPort {
           ...(spec.command ? { command: spec.command } : {}),
           ...(spec.args ? { args: spec.args } : {}),
           ...(spec.env ? { env: spec.env } : {}),
+          ...(spec.on === undefined ? {} : { on: spec.on }),
           devices: [client.machine.device.net({ name: 'eth0', network: id.network(spec.network), egress: EGRESS[spec.egress] })],
         });
         return machine.id;
@@ -193,6 +199,7 @@ export function sdkPort(client: Client, namespace: string): VirtaxPort {
           ...described(spec),
           from: await client.image.point(point, { disk: id.disk(boot) }),
           devices: [...nets, ...blocks],
+          ...(spec.on === undefined ? {} : { on: spec.on }),
         });
         return machine.id;
       }),
@@ -203,6 +210,7 @@ export function sdkPort(client: Client, namespace: string): VirtaxPort {
         return {
           id: machine.id,
           phase: machine.phase,
+          on: machine.on,
           role: machine.labels?.[LABEL.role] ?? null,
           nets: machine.devices.flatMap((device) =>
             device.kind === 'net'

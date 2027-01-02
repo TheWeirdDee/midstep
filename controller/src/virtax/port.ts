@@ -53,6 +53,8 @@ export interface BootSpec extends Tagged {
   readonly args?: readonly string[];
   readonly env?: Readonly<Record<string, string>>;
   readonly egress: Exclude<Reach, 'other'>;
+  /** The worker that it has to be on. The cluster chooses when this is left out. */
+  readonly on?: string;
 }
 
 /** Where a net may send to. `internet` is every public address: no private network, no metadata address and no mail. */
@@ -63,12 +65,20 @@ export interface ForkSpec extends Tagged {
   readonly network: string;
   /** Block device name to the writable copy made for this fork alone. */
   readonly disks: Readonly<Record<string, string>>;
+  /** As in `BootSpec`. */
+  readonly on?: string;
 }
 
 export interface ClusterInfo {
   readonly build: string;
   readonly sdkVersion: string;
-  readonly nodes: readonly { name: string; architecture: string | null; worker: boolean }[];
+  readonly nodes: readonly {
+    name: string;
+    architecture: string | null;
+    worker: boolean;
+    /** It is alive and takes new machines. */
+    open: boolean;
+  }[];
 }
 
 export interface OwnedThing {
@@ -82,6 +92,8 @@ export interface OwnedThing {
 export interface MachineFacts {
   readonly id: string;
   readonly phase: 'stopped' | 'running' | 'paused' | 'hibernated';
+  /** The worker that has it. */
+  readonly on: string;
   readonly role: string | null;
   readonly nets: readonly { name: string; network: string; ip: string; egress: Reach }[];
   readonly blocks: readonly { name: string; disk: string }[];
@@ -166,6 +178,7 @@ export async function unlessHeld<T>(call: () => Promise<T>): Promise<T> {
 /** Said by Midstep about a copy it refused to use, and not by the cluster. An owner has to be able to tell these apart. */
 const OURS: ReadonlySet<string> = new Set([
   'isolation-unverified',
+  'wrong-worker',
   'quarantine-failed',
   'helper-failed',
   'look-failed',

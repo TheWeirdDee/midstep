@@ -484,7 +484,7 @@ export class Jobs {
   }
 }
 
-export type OriginalSpec = { readonly image: string } & Pick<BootSpec, 'command' | 'args' | 'env'>;
+export type OriginalSpec = { readonly image: string } & Pick<BootSpec, 'command' | 'args' | 'env' | 'on'>;
 
 /** Boots one original machine from an image. Everything it needs is made under `slot` and goes when `slot` is released. */
 export async function bootOriginal(
