@@ -446,7 +446,7 @@ test('the links at the top lead to their places, and the menu of a phone gets ou
   await button.click();
   await holds(page);
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'How it works' })).toBeFocused();
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Why virtax' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(button).toHaveAttribute('aria-expanded', 'false');
   await expect(button).toBeFocused();
