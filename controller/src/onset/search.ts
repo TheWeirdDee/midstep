@@ -162,12 +162,22 @@ export function conclude(progress: Progress): OnsetVerdict {
   return { kind: kind(), ...verdict };
 }
 
-/** So many captures a machine is given at most. The cluster allows a machine some sixty in its life, and each takes up disk. */
+/** So many captures of a run are kept at a time. Each takes up disk, and a place that a job may need. */
 export const CAPTURES_MAX = 16;
+/** So often a machine is captured at most. The cluster allows some sixty in the life of one. */
+export const CAPTURES_OF_A_MACHINE = 56;
 /** A machine stands still for about 60 ms when it is captured. More often than this, the run would be another one. */
 export const INTERVAL_MIN_MS = 100;
 
 /** One capture at the start of the step and the rest spread over the time that it took in the job. */
 export function intervalFor(durationMs: number, captures: number): number {
   return Math.max(INTERVAL_MIN_MS, Math.ceil(durationMs / Math.max(1, captures)));
+}
+
+/**
+ * Which captures go when there is no place for another one and the run still goes on: every second, but never the first, which
+ * tells a step that always fails, and never the newest. With twice the interval from there on, any run is covered evenly.
+ */
+export function thinned<T>(captures: readonly T[]): T[] {
+  return captures.filter((_, index) => index % 2 === 1 && index < captures.length - 1);
 }

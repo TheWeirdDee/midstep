@@ -27,6 +27,8 @@ export class Resources {
   readonly #clock: Clock;
   /** Live things that the last list did not have, and since when. */
   readonly #missing = new Map<string, number>();
+  /** What is being deleted right now for somebody who waits for it. The sweep leaves these alone. */
+  readonly #going = new Set<string>();
 
   constructor(db: Db, port: VirtaxPort, clock: Clock) {
     this.#db = db;
@@ -52,6 +54,23 @@ export class Resources {
     this.#db
       .prepare(`UPDATE resources SET state = 'deleting', next_attempt_at = 0 WHERE provider_id = ? AND state = 'live'`)
       .run(providerId);
+  }
+
+  /** The same, without waiting for the sweep: somebody needs the place now. What does not go at once is left to the sweep. */
+  async removeOne(providerId: string): Promise<void> {
+    this.releaseOne(providerId);
+    const row = this.#db.prepare(`SELECT * FROM resources WHERE provider_id = ? AND state = 'deleting'`).get(providerId) as
+      ResourceRow | undefined;
+    if (row === undefined || row.operation_id === null || this.#going.has(providerId)) return;
+    this.#going.add(providerId);
+    try {
+      await this.#port.remove(row.kind, providerId, AbortSignal.timeout(CALL_MS));
+      transition(this.#db, 'resource', providerId, 'deleted', { deleted_at: this.#clock.now(), error_code: null });
+    } catch {
+      // It is still marked, and the sweep counts the tries.
+    } finally {
+      this.#going.delete(providerId);
+    }
   }
 
   /** Whether nothing this holder made is on the cluster, or could still turn up there from a call left unanswered. */
@@ -80,7 +99,7 @@ export class Resources {
    */
   async sweep(): Promise<{ kind: ResourceKind; code: string }[]> {
     const going = this.cleanup()
-      .filter((row) => row.operation_id !== null)
+      .filter((row) => row.operation_id !== null && !this.#going.has(row.provider_id))
       .sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
     /** For each holder, the first kind of thing that is still there. What comes after it cannot go yet. */
     const stopped = new Map<string, number>();

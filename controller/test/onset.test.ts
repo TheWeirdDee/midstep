@@ -7,6 +7,7 @@ import { onsetDifferences, onsetVerdict, onsetView, type OnsetVerdict, type Onse
 import { afterEach, describe, expect, test } from 'vitest';
 import { openDatabase } from '../src/db/open.ts';
 import { AppError } from '../src/domain/core.ts';
+import { ProviderError } from '../src/virtax/port.ts';
 import type { JobRow, OnsetCaptureRow, OnsetRow, OnsetRunRow, StepRow } from '../src/domain/rows.ts';
 import type { OnsetRequest } from '../src/onset/onset.ts';
 import { differences, parseScene } from '../src/onset/scene.ts';
@@ -185,6 +186,66 @@ test('the step in a copy of a capture is not ended by what ends a runner, and th
   expect(asked('midstep-quarantine')).toBe(own('recording') + own('plain'));
   expect(asked('/test')).toBe(own('copy') + own('look'));
   expect(runs(id).some(({ exit_code }) => exit_code === 137)).toBe(false);
+});
+
+describe('a run that takes longer than the job did', () => {
+  /** Forty seconds instead of eight, and drawn long after sixteen captures at the interval for eight. */
+  const long: Plan = { ...flaky(), endMs: 40_000, lostAt: () => 31_000 };
+
+  test('gives up every second capture for later ones, and is covered to its end', async () => {
+    const found = await begin(long);
+    let most = 0;
+    h.onExec = () => {
+      most = Math.max(most, h.runtime.ledger.livePoints());
+      return undefined;
+    };
+    const id = ask(found);
+    await finish(id);
+    const given = captures().filter(({ reason }) => reason === 'thinned');
+    const kept = captures().filter(({ reason }) => reason === null);
+    // Sixteen in places for sixteen, and the two points of the failed step.
+    expect(most).toBe(18);
+    expect(given.length).toBeGreaterThan(14);
+    expect(kept.length).toBeGreaterThanOrEqual(8);
+    expect(kept.length).toBeLessThanOrEqual(16);
+    expect(kept[0]).toMatchObject({ ordinal: 1, at_ms: 0 });
+    const { interval_ms: interval } = runs(id).find(({ kind }) => kind === 'recording')!;
+    expect(interval).toBe(4000);
+    const times = [...kept.map(({ at_ms }) => at_ms), 40_000];
+    for (let i = 1; i < times.length; i += 1) expect(times[i]! - times[i - 1]!).toBeLessThanOrEqual(interval! + 100);
+    // No copy was asked of a capture that is gone.
+    expect(runs(id).some(({ capture_id }) => given.some((capture) => capture.id === capture_id))).toBe(false);
+    expect(runs(id).some(({ state }) => state === 'infra_failed')).toBe(false);
+    const verdict = verdictOf(id);
+    expect(verdict.kind).toBe('between');
+    expect(verdict.last!.atMs).toBeLessThan(31_000);
+    expect(verdict.first!.untilMs).toBeGreaterThanOrEqual(31_000);
+    await expectClean();
+  });
+
+  test('goes on with the captures that it has when the cluster does not delete any', async () => {
+    let stuck = false;
+    const found = await begin(long, {
+      wrapPort: (port) => ({
+        ...port,
+        remove: async (kind, id, signal) => {
+          if (stuck && kind === 'point') throw new ProviderError('unavailable', 'busy', 'not now');
+          await port.remove(kind, id, signal);
+        },
+      }),
+    });
+    stuck = true;
+    const id = ask(found);
+    await h.rounds(1);
+    expect(captures()).toHaveLength(16);
+    expect(h.runtime.ledger.livePoints()).toBe(18);
+    stuck = false;
+    h.clock.advance(60_000);
+    await finish(id);
+    // After its last capture there is only the end of the run.
+    expect(verdictOf(id)).toMatchObject({ kind: 'between', first: null, endMs: 40_000 });
+    await expectClean();
+  });
 });
 
 describe('a step that is not flaky', () => {
@@ -403,7 +464,7 @@ describe('over HTTP', () => {
     expect(view.differences!.processes.started).toEqual(['reporter']);
     const { onsets } = jobDetail.parse((await h.get(`/api/jobs/${job.id}`)).json());
     expect(onsets).toMatchObject([{ id, stepId: failed.id, state: 'completed', kind: 'between' }]);
-    expect(onsets[0]!.headline).toMatch(/^The pass was lost between 3\.\d\d s and 4\.\d\d s\.$/);
+    expect(onsets[0]!.headline).toMatch(/^The pass was lost between 4\.00 s and 4\.\d\d s\.$/);
     for (const { provider_id } of captures()) expect(answer.body).not.toContain(provider_id);
   });
 

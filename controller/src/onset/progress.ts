@@ -5,13 +5,18 @@ import type { Moment, Progress, Tally } from './search.ts';
 
 /** A look into a copy that does not work is tried once more. What differs is an extra, and the answer does not wait for it. */
 const LOOK_TRIES = 2;
+/** Why a capture is gone that could have been used: it made room for later ones while the run went on. */
+export const THINNED = 'thinned';
 
 /** What has been seen of a search so far, from the database alone. It decides everything that comes after. */
 export function progressOf(db: Db, search: OnsetRow): Progress {
   const runs = db.prepare('SELECT * FROM onset_runs WHERE search_id = ? ORDER BY ordinal').all(search.id) as OnsetRunRow[];
   const recording = runs.find(({ id }) => id === search.recording_id);
   const captures = db
-    .prepare('SELECT * FROM onset_captures WHERE run_id = ? AND ready_ms IS NOT NULL AND until_ms IS NOT NULL ORDER BY ordinal')
+    .prepare(
+      `SELECT * FROM onset_captures WHERE run_id = ? AND ready_ms IS NOT NULL AND until_ms IS NOT NULL AND reason IS NOT '${THINNED}'
+       ORDER BY ordinal`,
+    )
     .all(search.recording_id) as OnsetCaptureRow[];
   return {
     copies: search.copies,

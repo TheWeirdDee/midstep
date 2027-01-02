@@ -7,6 +7,7 @@ import {
   conclude,
   finished,
   intervalFor,
+  thinned,
   LOST_MAX,
   next,
   type Moment,
@@ -344,4 +345,27 @@ test('captures are spread over the time that the step took, and never come close
   expect(intervalFor(8000, 16)).toBe(500);
   expect(intervalFor(40, 16)).toBe(100);
   expect(intervalFor(0, 16)).toBe(100);
+});
+
+test('captures that make room are every second one, and never the first or the newest', () => {
+  const row = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+  expect(thinned(row(16))).toEqual([2, 4, 6, 8, 10, 12, 14]);
+  expect(thinned(row(3))).toEqual([2]);
+  expect([thinned(row(2)), thinned(row(1)), thinned(row(0))]).toEqual([[], [], []]);
+  // Without an end to it, there is always room again, and what is left stays spread over the whole run.
+  let kept: number[] = [];
+  let [at, interval] = [0, 1];
+  for (let i = 0; i < 56; i += 1) {
+    if (kept.length === 16) {
+      const gone = thinned(kept);
+      kept = kept.filter((t) => !gone.includes(t));
+      interval *= 2;
+      at = kept.at(-1)! + interval;
+    }
+    kept.push(at);
+    at += interval;
+    expect(kept[0]).toBe(0);
+    for (let j = 1; j < kept.length; j += 1) expect(kept[j]! - kept[j - 1]!).toBeLessThanOrEqual(interval);
+  }
+  expect(kept.at(-1)).toBeGreaterThan(400);
 });

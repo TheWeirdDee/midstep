@@ -2,7 +2,7 @@ import { describeOnset, completedOf } from '@midstep/contract/moment';
 import { onsetDifferences, onsetVerdict, type OnsetDifferences, type OnsetVerdict } from '@midstep/contract/onset';
 import { newId, sha256 } from '../../controller/src/domain/core.ts';
 import type { OnsetCaptureRow, OnsetRow, OnsetRunRow, OnsetStop } from '../../controller/src/domain/rows.ts';
-import { progressOf } from '../../controller/src/onset/progress.ts';
+import { progressOf, THINNED } from '../../controller/src/onset/progress.ts';
 import type { Progress } from '../../controller/src/onset/search.ts';
 import type { Runtime } from '../../controller/src/runtime.ts';
 import type { VirtaxPort } from '../../controller/src/virtax/port.ts';
@@ -43,6 +43,7 @@ export interface OnsetFindings {
     readonly state: string;
     readonly exitCode: number | null;
     readonly runMs: number | null;
+    /** How often it was captured at its end. It doubles each time that every second capture is given up. */
     readonly intervalMs: number | null;
     readonly captures: {
       readonly ordinal: number;
@@ -50,6 +51,8 @@ export interface OnsetFindings {
       readonly untilMs: number | null;
       readonly readyMs: number | null;
       readonly problem: string | null;
+      /** Given up for later ones, because the run took longer than its captures were planned for. */
+      readonly thinned: boolean;
     }[];
   }[];
   readonly runs: {
@@ -217,6 +220,7 @@ function gather(runtime: Runtime, search: OnsetRow, options: OnsetRun, ran: { ex
             untilMs: c.until_ms,
             readyMs: c.ready_ms,
             problem: c.ready_ms === null ? c.reason : null,
+            thinned: c.reason === THINNED,
           })),
       })),
     runs: runs.map((run) => ({
@@ -257,16 +261,18 @@ export function timeline({ verdict, words, differences, recordings, runs, truth 
       ? '·'
       : `${done === 0 ? ' '.repeat(20) : bar(passed, done)}  ${passed} of ${done} passed${lost === 0 ? '' : `, ${lost} lost to the cluster`}`;
   const failed = recordings.find(({ state }) => state === 'command_failed' || state === 'timed_out');
-  lines.push(`${'before the step'.padEnd(21)}${shown(count('plain', null))}   (plain replay)`);
-  for (const { ordinal, atMs, untilMs } of failed?.captures ?? []) {
-    if (untilMs === null) continue;
+  lines.push(`${'before the step'.padEnd(38)}${shown(count('plain', null))}   (plain replay)`);
+  for (const { ordinal, atMs, untilMs, readyMs, thinned } of failed?.captures ?? []) {
+    if (untilMs === null || thinned) continue;
     const mark = ordinal === verdict.last?.ordinal ? '┌' : ordinal === verdict.first?.ordinal ? '└' : ' ';
     lines.push(
-      `${mark} #${String(ordinal).padEnd(2)} ${seconds(atMs)}-${seconds(untilMs).trim()} s`.padEnd(21) + shown(count('copy', ordinal)),
+      `${mark} #${String(ordinal).padEnd(2)} ${seconds(atMs)}-${seconds(untilMs).trim()} s`.padEnd(21) +
+        `held ≤ ${readyMs} ms`.padEnd(17) +
+        shown(count('copy', ordinal)),
     );
   }
   if (failed?.runMs != null)
-    lines.push(`      ${seconds(failed.runMs)} s`.padEnd(21) + `the recorded run failed with exit code ${failed.exitCode}`);
+    lines.push(`      ${seconds(failed.runMs)} s`.padEnd(38) + `the recorded run failed with exit code ${failed.exitCode}`);
   lines.push('', words.headline, ...words.notes.map((note) => `  ${note}`));
   if (differences !== null) {
     const { processes, files, output, partial } = differences;

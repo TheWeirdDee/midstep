@@ -13,9 +13,9 @@ import { rejectOnAbort } from '../replay/replays.ts';
 import { unusable, type Retention } from '../retention/retention.ts';
 import { ProviderError, providerCode, type VirtaxPort } from '../virtax/port.ts';
 import { TrackedStep, type Look } from './guest.ts';
-import { progressOf } from './progress.ts';
+import { progressOf, THINNED } from './progress.ts';
 import { differences, scene } from './scene.ts';
-import { CAPTURES_MAX, conclude, finished, intervalFor, next } from './search.ts';
+import { CAPTURES_MAX, CAPTURES_OF_A_MACHINE, conclude, finished, intervalFor, next, thinned } from './search.ts';
 
 const LAUNCH_MS = 60_000;
 /** With fewer captures than this there is nothing to search in. */
@@ -248,7 +248,7 @@ export class Onset {
     if (!this.#mayStart()) return false;
     const id = newId('run');
     // A recorded run also stands still for its captures.
-    const ttl = LAUNCH_MS + limits.replayTimeoutMs + (kind === 'recording' ? CAPTURES_MAX * 5_000 : 0) + 120_000;
+    const ttl = LAUNCH_MS + limits.replayTimeoutMs + (kind === 'recording' ? CAPTURES_OF_A_MACHINE * 5_000 : 0) + 120_000;
     const started = db
       .transaction((): boolean => {
         if (!ledger.reserve(id, 'replay', ttl).admitted) return false;
@@ -377,7 +377,10 @@ export class Onset {
     ) as Pick<PointRow, 'provider_id'>;
   }
 
-  /** Captures the machine while the step runs in it: once at its start, and then as often as the time it takes allows. */
+  /**
+   * Captures the machine while the step runs in it: once at its start, and then as often as the time it takes allows. Nobody
+   * knows how long this run will be. When it outlasts its captures, every second one is given up for later ones.
+   */
   async #record(
     search: OnsetRow,
     run: OnsetRunRow,
@@ -395,19 +398,53 @@ export class Onset {
                     COALESCE((SELECT MAX(run_ms) FROM onset_runs WHERE search_id = @search AND kind = 'recording'), 0)) AS took`,
       )
       .get({ step: search.step_id, search: search.id }) as { took: number };
-    const interval = search.interval_ms ?? intervalFor(took, captures);
-    db.prepare('UPDATE onset_runs SET interval_ms = ? WHERE id = ?').run(interval, run.id);
+    let interval = search.interval_ms ?? intervalFor(took, captures);
+    const say = () => db.prepare('UPDATE onset_runs SET interval_ms = ? WHERE id = ?').run(interval, run.id);
+    say();
+    let due = 0;
+    let ordinal = 1;
     let look = start;
-    for (let ordinal = 1; ordinal <= captures && look.ended === null; ordinal += 1) {
-      const due = (ordinal - 1) * interval;
+    while (look.ended === null && ordinal <= CAPTURES_OF_A_MACHINE) {
+      signal.throwIfAborted();
       if (look.atMs < due) {
         await Promise.race([this.#pause(due - look.atMs), rejectOnAbort(signal)]);
         look = await step.look();
-        if (look.ended !== null) return;
+        continue;
       }
-      signal.throwIfAborted();
-      look = await this.#capture(run.id, ordinal, machine, step, look.atMs, signal);
+      if (this.#held(run.id).length < captures) {
+        look = await this.#capture(run.id, ordinal, machine, step, look.atMs, signal);
+        ordinal += 1;
+        due += interval;
+        continue;
+      }
+      const newest = await this.#thin(run.id);
+      // Null when some of the last ones are still being deleted. Then it only waits for their places.
+      if (newest !== null) {
+        interval *= 2;
+        say();
+      }
+      due = (newest ?? look.atMs) + interval;
+      look = await step.look();
     }
+  }
+
+  /** Captures of a run that take up a place, oldest first. */
+  #held(runId: string): OnsetCaptureRow[] {
+    return this.#captures(runId).filter(({ state, provider_id }) => state !== 'deleted' && (state !== 'failed' || provider_id !== null));
+  }
+
+  /** Makes room for later captures of a run that goes on. Answers with when the newest one was made, or null if none can go. */
+  async #thin(runId: string): Promise<number | null> {
+    const held = this.#held(runId);
+    if (held.some(({ state }) => state === 'deleting')) return null;
+    const ready = held.filter(({ state }) => state === 'ready');
+    const unusable = held.filter(({ state }) => state === 'failed');
+    const going = [...unusable, ...thinned(ready)];
+    for (const { id } of going) this.#giveBack(id, THINNED);
+    // The cluster keeps what a later point still needs of an earlier one.
+    await Promise.all(going.map(({ provider_id }) => this.#d.resources.removeOne(provider_id!)));
+    this.#gone();
+    return held.at(-1)!.at_ms;
   }
 
   /**
@@ -522,6 +559,12 @@ export class Onset {
       .all() as Pick<OnsetCaptureRow, 'id' | 'run_id'>[];
     // While the run is being ended its last capture may still be on its way.
     for (const { id, run_id } of rows) if (!this.isActive(run_id)) this.#giveBack(id);
+    this.#gone();
+  }
+
+  /** Writes down which captures are not on the cluster any more. */
+  #gone(): void {
+    const { db } = this.#d;
     for (const { id } of db
       .prepare(
         `SELECT c.id FROM onset_captures c JOIN resources r ON r.provider_id = c.provider_id WHERE c.state = 'deleting' AND r.state = 'deleted'`,
@@ -531,7 +574,7 @@ export class Onset {
     }
   }
 
-  #giveBack(captureId: string): void {
+  #giveBack(captureId: string, reason: string | null = null): void {
     const { db, resources } = this.#d;
     db.transaction(() => {
       const capture = db.prepare('SELECT * FROM onset_captures WHERE id = ?').get(captureId) as OnsetCaptureRow;
@@ -540,7 +583,7 @@ export class Onset {
         transition(db, 'onsetCapture', captureId, 'failed', { reason: 'abandoned' });
       }
       if (capture.provider_id === null) return;
-      transition(db, 'onsetCapture', captureId, 'deleting');
+      transition(db, 'onsetCapture', captureId, 'deleting', capture.state === 'ready' && reason !== null ? { reason } : {});
       resources.releaseOne(capture.provider_id);
     }).immediate();
   }
