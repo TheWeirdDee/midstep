@@ -131,6 +131,8 @@ class Portable {
     const user = await guest.install(false, { git: false });
     await guest.must(['/bin/bash', '-c', 'cd /work && exec ./fixtures/demo/setup.sh'], { user, timeoutMs: 90_000 });
     await guest.startRunner();
+    // Linux makes this up when it is first read, so that has to be before the capture.
+    const boot = await bootOf(guest);
 
     const pump = this.#stage.answerQuestions(guest);
     let code: number;
@@ -145,7 +147,7 @@ class Portable {
     const points = db.prepare(`SELECT * FROM points WHERE step_id = ? AND state = 'ready'`).all(step.id) as PointRow[];
     const [before, after] = [points.find((p) => p.role === 'pre'), points.find((p) => p.role === 'failure')];
     if (before === undefined || after === undefined) throw new CheckFailed('the step has no two points that can be used');
-    const state = { facts: await guest.facts(), boot: await bootOf(guest) };
+    const state = { facts: await guest.facts(), boot };
     this.#o.log(`the step failed on ${from} with exit code ${code}; starting copies on both workers`);
     return { from, guest, user, step, before, after, code, output, state, address: facts.nets[0]?.ip ?? '' };
   }
